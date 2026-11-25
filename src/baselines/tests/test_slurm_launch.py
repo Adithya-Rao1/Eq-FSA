@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import inspect
+import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -19,7 +21,7 @@ BASE = dict(job_name="j", partition="gpu_v100s", image="/s/mlip-mpnn.sif", run_d
 def test_template_renders_directives_binds_and_commands():
     text = launch.render_sbatch(**BASE)
     for needle in ("#SBATCH --job-name=j", "#SBATCH --partition=gpu_v100s", "#SBATCH --gres=gpu:1", "#SBATCH --time=5-00:00:00",
-                   'IMAGE="/s/mlip-mpnn.sif"', '--bind "/s:/s"', '--bind "/s/Eq-FSA:/repo:ro"', "/opt/image_digest.txt:ro", "echo hi",
+                   'IMAGE="/s/mlip-mpnn.sif"', '--bind "$SCRATCH_REAL:/s"', '--bind "$REPO_REAL:/repo:ro"', "--no-home", "/opt/image_digest.txt:ro", "echo hi",
                    'export SINGULARITYENV_PYTHONPATH="/repo/src"', 'export APPTAINERENV_PYTHONPATH="/repo/src"',
                    'command -v apptainer || command -v singularity', 'exec --nv "${BINDS[@]}"', "#SBATCH --output=logs/%x_%j.out"):
         assert needle in text, needle
@@ -33,6 +35,35 @@ def test_multiline_commands_appear_once_and_never_in_the_header_comment():
         assert text.count(cmd) == 1, cmd
     header = text.split("set -euo pipefail")[0]
     assert "second_cmd" not in header and "first_cmd" not in header
+
+
+def test_binds_use_the_canonical_scratch_path_when_scratch_is_a_symlink(tmp_path):
+    # Regression (Burgundy CPU nodes): $HOME/scratch is a symlink into /gpfs1, which the container does not have there, so binding the symlink and
+    # letting the automatic home mount restore it made every scratch path fail inside. The bind source must be the resolved directory, mounted
+    # at the path the job commands use, and the home mount must be off.
+    real = tmp_path / "real"
+    (real / "Eq-FSA").mkdir(parents=True)
+    (real / "mlip-mpnn.sif").write_text("")
+    link = tmp_path / "home" / "scratch"
+    link.parent.mkdir()
+    link.symlink_to(real)
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    (bin_dir / "apptainer").write_text('#!/bin/bash\nprintf "%s\\n" "$@" > "$ARGS_OUT"\n')
+    (bin_dir / "srun").write_text('#!/bin/bash\nexec "$@"\n')
+    for f in bin_dir.iterdir():
+        f.chmod(0o755)
+    script = launch.render_sbatch(**{**BASE, "scratch_root": str(link), "repo_dir": str(link / "Eq-FSA"), "image": str(link / "mlip-mpnn.sif"),
+                                     "run_dir": str(link / "runs" / "r"), "commands": ["sing true"]})
+    (tmp_path / "job.sh").write_text(script)
+    args_out = tmp_path / "args.txt"
+    env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "SLURM_CPUS_PER_TASK": "1", "ARGS_OUT": str(args_out)}
+    done = subprocess.run(["bash", str(tmp_path / "job.sh")], capture_output=True, text=True, cwd=tmp_path, env=env)
+    assert done.returncode == 0, done.stderr
+    args = args_out.read_text().splitlines()
+    assert "--no-home" in args
+    assert f"{real.resolve()}:{link}" in args and f"{(real / 'Eq-FSA').resolve()}:/repo:ro" in args
+    assert f"{link}:{link}" not in args  # the symlink itself is never the bind source
 
 
 def test_cpu_job_has_no_gres_and_no_nv_flag():

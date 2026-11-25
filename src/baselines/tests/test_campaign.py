@@ -134,9 +134,10 @@ def test_every_rendered_script_is_valid_bash_with_no_unfilled_placeholders(tmp_p
 def test_binds_repo_and_scratch_in_every_job_type():
     for phase in campaign.PHASES:
         script = _render(campaign.expand_phase(phase)[0])
-        assert f'--bind "{SCRATCH}:{SCRATCH}"' in script and f'--bind "{REPO}:/repo:ro"' in script
+        assert f'--bind "$SCRATCH_REAL:{SCRATCH}"' in script and '--bind "$REPO_REAL:/repo:ro"' in script and "--no-home" in script
+        assert f'SCRATCH_REAL="$(readlink -f "{SCRATCH}")"' in script and f'REPO_REAL="$(readlink -f "{REPO}")"' in script
         assert 'export SINGULARITYENV_PYTHONPATH="/repo/src"' in script
-    assert '--bind "/elsewhere/repo:/repo:ro"' in _render(campaign.expand_phase("phase0_smoke")[0], repo="/elsewhere/repo")
+    assert 'REPO_REAL="$(readlink -f "/elsewhere/repo")"' in _render(campaign.expand_phase("phase0_smoke")[0], repo="/elsewhere/repo")
 
 
 def _code(script: str) -> str:

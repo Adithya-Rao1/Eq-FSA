@@ -39,7 +39,9 @@ export OMP_NUM_THREADS="$SLURM_CPUS_PER_TASK"
 # The repo checkout is bound read-only at /repo and put on PYTHONPATH; the image only carries the third-party libraries.
 export SINGULARITYENV_PYTHONPATH="/repo/src"
 export APPTAINERENV_PYTHONPATH="/repo/src"
-BINDS=(--bind "$TPL_SCRATCH_ROOT:$TPL_SCRATCH_ROOT" --bind "$TPL_REPO_DIR:/repo:ro")
+SCRATCH_REAL="$(readlink -f "$TPL_SCRATCH_ROOT")"
+REPO_REAL="$(readlink -f "$TPL_REPO_DIR")"
+BINDS=(--no-home --bind "$SCRATCH_REAL:$TPL_SCRATCH_ROOT" --bind "$REPO_REAL:/repo:ro")
 if [[ -r "$DIGEST_SIDECAR" ]]; then
     BINDS+=(--bind "$DIGEST_SIDECAR:/opt/image_digest.txt:ro")
 fi
