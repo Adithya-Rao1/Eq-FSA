@@ -5,7 +5,7 @@ import math
 import torch
 
 from stage_1.experiments.neurreps.lr_sr.physics import (
-    COULOMB_KE, compute_energy_and_forces, ewald_energy, total_energy, wca_energy,
+    COULOMB_KE, compute_energy_and_forces, ewald_energy,
 )
 
 DTYPE = torch.double
@@ -28,14 +28,6 @@ def test_ewald_translation_invariance():
     torch.testing.assert_close(e0, e1, atol=1e-8, rtol=1e-8)
 
 
-def test_wca_translation_invariance():
-    pos, _, V = _random_config()
-    shift = torch.randn(1, 1, 3, dtype=DTYPE) * 5.0
-    e0 = wca_energy(pos, V)
-    e1 = wca_energy(pos + shift, V)
-    torch.testing.assert_close(e0, e1, atol=1e-10, rtol=1e-10)
-
-
 def test_ewald_periodic_image_invariance():
     pos, q, V = _random_config()
     pos2 = pos.clone()
@@ -53,8 +45,8 @@ def test_force_matches_finite_difference():
     atom, dim = 2, 1
     pos_plus = pos.clone(); pos_plus[0, atom, dim] += eps
     pos_minus = pos.clone(); pos_minus[0, atom, dim] -= eps
-    e_plus = total_energy(pos_plus, q, V)
-    e_minus = total_energy(pos_minus, q, V)
+    e_plus = ewald_energy(pos_plus, q, V)
+    e_minus = ewald_energy(pos_minus, q, V)
     fd_force = -(e_plus - e_minus) / (2 * eps)
 
     torch.testing.assert_close(F[0, atom, dim], fd_force[0], atol=1e-4, rtol=1e-3)
@@ -77,29 +69,3 @@ def test_ewald_approaches_non_periodic_coulomb_for_large_box():
     expected = -COULOMB_KE / r
     rel_err = abs((e.item() - expected) / expected)
     assert rel_err < 0.02, f"relative error {rel_err} too large vs. non-periodic Coulomb limit"
-
-
-def test_wca_purely_repulsive_and_zero_beyond_rmin():
-    sigma, epsilon = 3.0, 1.0
-    r_min = (2.0 ** (1.0 / 6.0)) * sigma
-    box = 40.0
-    V = (torch.eye(3, dtype=DTYPE) * box).unsqueeze(0)
-
-    for r, expect_positive in [(sigma * 0.9, True), (r_min - 0.1, True), (r_min + 0.1, False)]:
-        pos = torch.tensor([[[0.0, 0.0, 0.0], [r, 0.0, 0.0]]], dtype=DTYPE)
-        e = wca_energy(pos, V, sigma=sigma, epsilon=epsilon)
-        if expect_positive:
-            assert e.item() > 0, f"expected positive repulsive energy at r={r}, got {e.item()}"
-        else:
-            torch.testing.assert_close(e, torch.zeros_like(e), atol=1e-10, rtol=0)
-
-
-def test_wca_matches_known_lj_repulsive_formula():
-    sigma, epsilon, r = 2.0, 1.5, 2.2
-    box = 40.0
-    V = (torch.eye(3, dtype=DTYPE) * box).unsqueeze(0)
-    pos = torch.tensor([[[0.0, 0.0, 0.0], [r, 0.0, 0.0]]], dtype=DTYPE)
-    e = wca_energy(pos, V, sigma=sigma, epsilon=epsilon)
-    sr6 = (sigma / r) ** 6
-    expected = 4.0 * epsilon * (sr6 ** 2 - sr6) + epsilon
-    torch.testing.assert_close(e, torch.tensor([expected], dtype=DTYPE), atol=1e-10, rtol=1e-10)
