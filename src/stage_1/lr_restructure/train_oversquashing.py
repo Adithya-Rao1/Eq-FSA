@@ -10,11 +10,21 @@ from utils.se3_utils import RadialNetwork
 from stage_1.experiments.neurreps.oversquashing.synthetic_dataset import (
     GraphTransferDataset, GeometricGraphTransferDataset, graph_transfer_collate_fn,
 )
-from stage_1.experiments.neurreps.oversquashing.train_graph_transfer import _avg_num_neighbors
 from stage_1.experiments.neurreps.oversquashing.metrics import (
     EmbeddingCapture, jacobian_sensitivity, mi_lower_bound,
 )
 from stage_1.lr_restructure.oversquashing_classifier import LRRestructureClassifier
+from stage_1.lr_restructure.seeds import realization_seeds
+
+BASELINES = ("dimenet", "nequip_allegro")
+CONTROLS = ("mean_pool", "attn_pool")
+
+
+def _avg_num_neighbors(positions: torch.Tensor, cutoff: float) -> float:
+    dist = torch.cdist(positions, positions)
+    n = positions.shape[0]
+    within_cutoff = (dist <= cutoff) & ~torch.eye(n, dtype=torch.bool, device=positions.device)
+    return max(1.0, float(within_cutoff.sum(dim=-1).float().mean().item()))
 
 
 def build_dataset(task, topology, r, classes, samples, seed, cutoff, class_spacing, max_retries=20):
@@ -48,6 +58,12 @@ def build_model(variant: str, dataset, config: dict):
             num_node_types=dataset.num_atom_types, classes=config["classes"], num_layers=num_layers,
             cutoff=config["cutoff"], avg_num_neighbors=avg_num_neighbors,
         )
+    if variant in CONTROLS:
+        from stage_1.experiments.neurreps.oversquashing.trivial_pool_classifier import TrivialPoolClassifier
+        return TrivialPoolClassifier(
+            num_atom_types=dataset.num_atom_types, classes=config["classes"], embed_dim=config["feature_dim"],
+            hidden_dim=config["hidden_dim"], pool="mean" if variant == "mean_pool" else "attn",
+        )
     return LRRestructureClassifier(
         radial_net=RadialNetwork, num_atom_types=dataset.num_atom_types, max_degree=2,
         num_layers=config["num_layers"], feature_dim=config["feature_dim"],
@@ -65,8 +81,13 @@ def _to_device(batch: dict, device: torch.device) -> dict:
 
 def call_model(model, variant: str, batch: dict, device: torch.device):
     batch = _to_device(batch, device)
-    if variant in ("dimenet", "nequip_allegro"):
+    if variant in BASELINES:
         return model(batch["x"], batch["types"], batch["mask"], batch["target_idx"], edge_feats=batch["edge_feats"])
+    if variant in CONTROLS:
+        return model(
+            batch["x"], batch["types"], batch["masses"], batch["mask"], batch["V"],
+            batch["mol_props"], batch["edge_feats"], batch["target_idx"],
+        )
     return model(
         batch["x"], batch["types"], batch["masses"], batch["mask"], batch["V"],
         batch["mol_props"], batch["edge_feats"], batch["target_idx"],
@@ -100,7 +121,7 @@ def train_one(topology, r, variant, config: dict, device: torch.device) -> dict:
     opt = torch.optim.Adam(model.parameters(), lr=config["lr"], fused=(device.type == "cuda"))
 
     train_model = model
-    if config.get("torch_compile") and variant not in ("dimenet", "nequip_allegro"):
+    if config.get("torch_compile") and variant not in BASELINES + CONTROLS:
         torch._dynamo.config.capture_dynamic_output_shape_ops = True
         compile_mode = config.get("compile_mode")
         if compile_mode == "reduce-overhead":
@@ -150,7 +171,7 @@ def main():
     parser.add_argument("--task", type=str, default="geometric", choices=["type", "geometric"])
     parser.add_argument("--topologies", type=str, nargs="+", default=["chain"])
     parser.add_argument("--r-values", type=int, nargs="+", default=[2, 6, 8])
-    parser.add_argument("--variants", type=str, nargs="+", default=["eqfsa"],choices=["eqfsa", "dimenet", "nequip_allegro"],)
+    parser.add_argument("--variants", type=str, nargs="+", default=["eqfsa"],choices=["eqfsa", *BASELINES, *CONTROLS])
     parser.add_argument("--baseline-layer-margin", type=int, default=4)
     parser.add_argument("--classes", type=int, default=5)
     parser.add_argument("--samples-per-config", type=int, default=240)
@@ -204,9 +225,7 @@ def main():
             "variant", "topology", "r", "realization", "seed", "weight_seed",
             "val_error", "jacobian_sensitivity", "mi_lower_bound",
         ])
-        seeds = list(args.seeds) if args.seeds else [
-            args.seed + i * 7919 for i in range(args.num_realizations)
-        ]
+        seeds = realization_seeds(args.seed, args.num_realizations, args.seeds)
         if args.weight_seeds:
             assert len(args.weight_seeds) == len(seeds), (
                 f"--weight-seeds ({len(args.weight_seeds)}) must match the number of data seeds "

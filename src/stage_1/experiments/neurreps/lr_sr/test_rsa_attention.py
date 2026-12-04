@@ -19,7 +19,7 @@ def _make_inputs(B=2, N=8, C=6, box=10.0, seed=0):
 
 def test_translation_invariance():
     torch.manual_seed(42)
-    mod = RSAAttention(feature_dim=6, n_max=1, sigma=5.0, hidden_dim=16).to(DTYPE)
+    mod = RSAAttention(feature_dim=6, r_cut=5.0).to(DTYPE)
     mod.eval()
     f_in0, x, mask, V = _make_inputs()
     shift = torch.randn(1, 1, 3, dtype=DTYPE) * 3.0
@@ -31,7 +31,7 @@ def test_translation_invariance():
 
 def test_periodic_image_invariance():
     torch.manual_seed(42)
-    mod = RSAAttention(feature_dim=6, n_max=1, sigma=5.0, hidden_dim=16).to(DTYPE)
+    mod = RSAAttention(feature_dim=6, r_cut=5.0).to(DTYPE)
     mod.eval()
     f_in0, x, mask, V = _make_inputs()
     x2 = x.clone()
@@ -44,7 +44,7 @@ def test_periodic_image_invariance():
 
 def test_forward_backward_finite():
     torch.manual_seed(1)
-    mod = RSAAttention(feature_dim=6, n_max=1, sigma=5.0, hidden_dim=16).to(torch.float32)
+    mod = RSAAttention(feature_dim=6, r_cut=5.0).to(torch.float32)
     f_in0, x, mask, V = _make_inputs()
     f_in0, x, V = f_in0.float(), x.float(), V.float()
     out = mod(f_in0, x, mask, V)
@@ -82,7 +82,7 @@ def test_factorised_forward_matches_direct_reference_with_padded_modes_and_maske
 
     torch.manual_seed(7)
     B, N, C = 3, 9, 8
-    mod = RSAAttention(feature_dim=C, n_max=None, sigma=None, r_cut=5.0, hidden_dim=16).to(DTYPE)
+    mod = RSAAttention(feature_dim=C, r_cut=5.0).to(DTYPE)
     g = torch.Generator().manual_seed(1)
     f_in0 = torch.randn(B, N, C, 1, dtype=DTYPE, generator=g)
     x = torch.rand(B, N, 3, dtype=DTYPE, generator=g) * 16.0
@@ -96,22 +96,9 @@ def test_factorised_forward_matches_direct_reference_with_padded_modes_and_maske
     torch.testing.assert_close(out, ref, atol=1e-12, rtol=1e-12)
 
 
-def test_legacy_mode_is_unchanged_in_value_and_keeps_the_output_norm():
-    torch.manual_seed(5)
-    mod = RSAAttention(feature_dim=6, n_max=1, sigma=5.0, hidden_dim=16).to(DTYPE)
-    assert mod.out_norm is not None
-    f_in0, x, mask, V = _make_inputs()
-    kvecs, w_k = mod._kspace(V, None, 2, x)
-    mod.out_norm = None
-    out = mod(f_in0, x, mask, V)
-    ref = _direct_reference(mod, f_in0, x, mask, kvecs, w_k)
-    torch.testing.assert_close(out, ref, atol=1e-12, rtol=1e-12)
-
-
-def test_official_mode_has_no_output_norm_and_is_translation_and_periodic_invariant():
+def test_translation_and_periodic_invariance_on_the_selected_grid():
     torch.manual_seed(11)
-    mod = RSAAttention(feature_dim=6, n_max=None, sigma=None, r_cut=5.0).to(DTYPE).eval()
-    assert mod.out_norm is None
+    mod = RSAAttention(feature_dim=6, r_cut=5.0).to(DTYPE).eval()
     f_in0, x, mask, V = _make_inputs(box=14.0)
     shift = torch.randn(1, 1, 3, dtype=DTYPE) * 3.0
     x2 = x.clone()

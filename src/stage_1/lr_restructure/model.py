@@ -12,7 +12,13 @@ from utils.se3_utils import scalar_ffn, init_sequential_, init_linear_
 from utils.spherical_harm import warm_spherical_harmonics_cache
 from utils.calc_props import _MOL_FEAT_DIM
 
+from stage_1.experiments.neurreps.lr_sr.lr_kspace import select_kspace
 from stage_1.lr_restructure.layer import LRLayer
+
+
+@torch._dynamo.disable()
+def _select_kspace_eager(V: torch.Tensor, r_cut: float):
+    return select_kspace(V, r_cut)
 
 
 def _next_pow2(n: int) -> int:
@@ -75,8 +81,10 @@ class LREnergyModel(nn.Module):
         use_norms: bool = True,
         use_long_range: bool = True,
         sr_num_basis: int = 32,
+        kspace_r_cut: Optional[float] = None,
     ):
         super().__init__()
+        self.kspace_r_cut = kspace_r_cut
         self.max_degree = max_degree
         self.n_master_nodes = n_master_nodes
         self.use_long_range = use_long_range
@@ -161,9 +169,13 @@ class LREnergyModel(nn.Module):
 
         if self.use_long_range:
             x_com, _ = masked_weighted_com(x_wrapped, atomic_masses, node_mask, V=V, V_inv=V_inv)
-            kvecs, _, mode_mask = make_wavevectors(
-                V, self.n_max, self.pw_e_cutoff, V_inv=V_inv, indices=self.miller_indices,
-            )
+            if self.kspace_r_cut is not None:
+                ks = _select_kspace_eager(V, self.kspace_r_cut)
+                kvecs, mode_mask = ks.kvecs, ks.mask
+            else:
+                kvecs, _, mode_mask = make_wavevectors(
+                    V, self.n_max, self.pw_e_cutoff, V_inv=V_inv, indices=self.miller_indices,
+                )
         else:
             x_com = None
             kvecs = mode_mask = None

@@ -1,5 +1,6 @@
 import argparse
 import csv
+import math
 import os
 
 import torch
@@ -8,27 +9,40 @@ import torch.nn.functional as F
 from stage_1.experiments.neurreps.lr_sr.invariant_energy_data import (
     DEFAULT_BOX, generate_batch, make_wavevector_grid,
 )
-from stage_1.experiments.neurreps.lr_sr.invariant_energy_model import RSAEncoder
-from stage_1.experiments.neurreps.lr_sr.train_invariant_energy import build_lr_scheduler
-from stage_1.lr_restructure.lr_sr_encoder import LRRestructureEncoder
+from stage_1.lr_restructure.lr_sr_encoder import LRRestructureEncoder, RSAEncoder
+from stage_1.lr_restructure.seeds import realization_seeds
 
 
-def build_model(variant: str, config: dict, sigma: float):
+def build_lr_scheduler(optimizer: torch.optim.Optimizer, train_steps: int, warmup_frac: float):
+    warmup_steps = max(1, int(train_steps * warmup_frac))
+
+    def lr_lambda(step: int) -> float:
+        if step < warmup_steps:
+            return (step + 1) / warmup_steps
+        progress = (step - warmup_steps) / max(1, train_steps - warmup_steps)
+        return 0.5 * (1.0 + math.cos(math.pi * min(progress, 1.0)))
+
+    return torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda)
+
+
+def build_model(variant: str, config: dict):
+    # neither model is told the target's smearing sigma: both derive their k grid from the short-range cutoff
     if variant == "rsa":
         return RSAEncoder(
             feature_dim=config["feature_dim"], hidden_dim=config["hidden_dim"],
-            n_max=config["n_max"], sigma=sigma, num_outputs=1,
+            r_cut=config["edge_cutoff"], num_outputs=1,
         )
     return LRRestructureEncoder(
         num_master_nodes=config["num_master_nodes"], feature_dim=config["feature_dim"],
         hidden_dim=config["hidden_dim"], n_max=config["n_max"], num_outputs=1,
-        num_layers=config["num_layers"], edge_cutoff=config["edge_cutoff"], sigma=sigma,
+        num_layers=config["num_layers"], edge_cutoff=config["edge_cutoff"], sigma=None,
+        kspace_r_cut=config["edge_cutoff"],
     )
 
 
 def train_one(n_atoms: int, sigma: float, config: dict, device: torch.device) -> float:
     torch.manual_seed(config["seed"])
-    model = build_model(config["variant"], config, sigma).to(device)
+    model = build_model(config["variant"], config).to(device)
     opt = torch.optim.Adam(model.parameters(), lr=config["lr"], fused=(device.type == "cuda"))
     scheduler = (
         build_lr_scheduler(opt, config["train_steps"], config["lr_warmup_frac"])
@@ -120,6 +134,7 @@ def main():
     parser.add_argument("--num-realizations", type=int, default=3)
     parser.add_argument("--log-every", type=int, default=0)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--seeds", type=int, nargs="+", default=None, help="explicit per-realization seeds (overrides --seed/--num-realizations)")
     parser.add_argument("--outdir", type=str, default="stage_1/lr_restructure/results_lr_sr")
     parser.add_argument("--device", type=str, default=None)
     parser.add_argument("--smoke-test", action="store_true")
@@ -153,8 +168,7 @@ def main():
         writer.writerow(["variant", "n_atoms", "sigma", "realization", "seed", "nmse"])
         for variant in args.variants:
             for n_atoms in args.n_values:
-                for r in range(args.num_realizations):
-                    seed = args.seed + r * 7919
+                for r, seed in enumerate(realization_seeds(args.seed, args.num_realizations, args.seeds)):
                     config = dict(vars(args))
                     config["seed"] = seed
                     config["variant"] = variant

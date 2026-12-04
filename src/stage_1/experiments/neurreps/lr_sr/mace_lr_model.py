@@ -201,8 +201,7 @@ class RSALRLayer(nn.Module):
 
     def __init__(self, feature_dim: int, r_cut: float, sigma, n_max, eps_real: float, eps_k: float, eps_mass: float):
         super().__init__()
-        self.attn = RSAAttention(feature_dim, n_max=n_max, sigma=sigma, r_cut=r_cut, out_norm=False,
-                                 eps_real=eps_real, eps_k=eps_k, eps_mass=eps_mass)
+        self.attn = RSAAttention(feature_dim, r_cut, sigma=sigma, n_max=n_max, eps_real=eps_real, eps_k=eps_k, eps_mass=eps_mass)
 
     def forward(self, f0: torch.Tensor, positions: torch.Tensor, mask: torch.Tensor, V: torch.Tensor, kspace) -> torch.Tensor:
         return self.attn(f0.unsqueeze(-1), positions, mask, V, kspace=kspace).squeeze(-1)

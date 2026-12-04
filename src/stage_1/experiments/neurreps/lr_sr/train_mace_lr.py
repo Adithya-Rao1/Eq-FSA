@@ -9,6 +9,7 @@ import time
 import torch
 from torch.utils.data import DataLoader, random_split
 
+from stage_1.lr_restructure.seeds import realization_seeds
 from stage_1.experiments.neurreps.lr_sr.dataset import (
     LRSRDataset, N_ATOMS, POSITIVE_TYPE_IDX, lr_sr_collate_fn,
 )
@@ -219,11 +220,12 @@ def run_variant(
     dataset_cache: "dict | None" = None,
 ) -> dict:
     base_seed = config["seed"]
-    num_realizations = 1 if variant == "none" else config["num_realizations"]
+    seeds = realization_seeds(base_seed, config["num_realizations"], config.get("seeds"))
+    seeds = seeds[:1] if variant == "none" else seeds
+    num_realizations = len(seeds)
     keys = ["energy_mae_mev_per_atom", "force_mae_mev", "energy_nmse", "force_nmse", "n_trainable_params"]
     per_realization = {k: [] for k in keys}
-    for i in range(num_realizations):
-        seed = base_seed + i * 7919
+    for i, seed in enumerate(seeds):
         t0 = time.time()
         result = train_one(variant, mace_model, mace_init_state, z_table, config, seed=seed,
                             dataset_cache=dataset_cache)
@@ -295,6 +297,7 @@ def main():
     parser.add_argument("--val-fraction", type=float, default=0.2)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--num-realizations", type=int, default=3)
+    parser.add_argument("--seeds", type=int, nargs="+", default=None, help="explicit per-realization seeds (overrides --seed/--num-realizations)")
     parser.add_argument("--outdir", type=str, default="stage_1/experiments/neurreps/lr_sr/results_mace_lr")
     parser.add_argument("--device", type=str, default=None)
     parser.add_argument("--smoke-test", action="store_true")

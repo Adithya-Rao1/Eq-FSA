@@ -30,8 +30,9 @@ def test_generated_configs_respect_min_separation_and_charge_balance():
 
 
 def test_collate_fn_shapes():
-    batch = [generate_configuration(seed=i) for i in range(4)]
+    batch = [{**generate_configuration(seed=i), "idx": i} for i in range(4)]
     out = lr_sr_collate_fn(batch)
+    assert out["idx"].tolist() == [0, 1, 2, 3]
     assert out["x"].shape == (4, N_ATOMS, 3)
     assert out["types"].shape == (4, N_ATOMS)
     assert out["V"].shape == (4, 3, 3)
