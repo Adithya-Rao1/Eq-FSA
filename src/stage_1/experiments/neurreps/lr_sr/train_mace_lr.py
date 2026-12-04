@@ -53,11 +53,11 @@ def build_model(
     return MaceLRModel(
         mace_model, variant, feature_dim=config["feature_dim"], hidden_dim=config["hidden_dim"],
         n_max=config["n_max"], num_master_nodes=config["num_master_nodes"], rsa_sigma=config["rsa_sigma"],
-        num_lr_layers=config.get("num_lr_layers", 1),
         num_broadcast_heads=config["num_broadcast_heads"],
         rbf_num_basis=config["rbf_num_basis"], rbf_min=config["rbf_min"], rbf_cutoff=config["rbf_cutoff"],
         lr_sigma=config.get("lr_sigma"), alpha_floor=config["alpha_floor"],
-        from_scratch=from_scratch, charge_to_element=charge_to_element,
+        eps_real=config["lr_eps_real"], eps_k=config["lr_eps_k"], eps_mass=config["lr_eps_mass"],
+        eqfsa_out_scale_init=config["eqfsa_out_scale_init"], from_scratch=from_scratch, charge_to_element=charge_to_element,
     ).to(device)
 
 
@@ -91,6 +91,8 @@ def train_one(
     energy_mean, energy_std, force_rms = energy_force_stats(dataset, train_ds.indices)
 
     torch.manual_seed(seed)
+    # standard MACE scale/shift: RMS force and mean energy per atom
+    config = {**config, "atomic_inter_scale": force_rms, "atomic_inter_shift": energy_mean / N_ATOMS}
     model = build_model(
         variant, mace_model, mace_init_state, config, device,
         from_scratch=config.get("mace_from_scratch", False), z_table=z_table,
@@ -253,22 +255,25 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--variants", type=str, nargs="+", default=["sr_only", "eqfsa_lr", "rsa"],)
     parser.add_argument("--mace-model-size", type=str, default="small", help="[frozen backbone only]")
-    parser.add_argument("--mace-from-scratch", action="store_true",)
+    parser.add_argument("--mace-from-scratch", action=argparse.BooleanOptionalAction, default=True, help="train MACE from random init (required for rsa / eqfsa_lr); --no-mace-from-scratch uses MACE-OFF (none / sr_only)")
     parser.add_argument("--mace-r-max", type=float, default=5.0, help="[--mace-from-scratch only]")
     parser.add_argument("--mace-num-interactions", type=int, default=2, help="[--mace-from-scratch only]")
     parser.add_argument("--mace-correlation", type=int, default=3, help="[--mace-from-scratch only]")
     parser.add_argument("--avg-num-neighbors-samples", type=int, default=50,)
     parser.add_argument("--relax-batch-size", type=int, default=64,)
     parser.add_argument("--num-configs", type=int, default=2000)
-    parser.add_argument("--n-max", type=int, default=2)
+    parser.add_argument("--n-max", type=int, default=None, help="None: official automatic k grid; int: fixed cube {-n..n}^3 (legacy)")
     parser.add_argument("--num-master-nodes", type=int, default=4)
-    parser.add_argument("--rsa-sigma", type=float, default=5.0)
-    parser.add_argument("--num-lr-layers", type=int, default=1,)
+    parser.add_argument("--rsa-sigma", type=float, default=None, help="None: derived from the MACE cutoff (official); else fixed sigma in A")
+    parser.add_argument("--lr-eps-real", type=float, default=1e-3, help="sets sigma = 1/(sqrt2 alpha), alpha = sqrt(-ln eps)/r_cut")
+    parser.add_argument("--lr-eps-k", type=float, default=1e-4, help="sets the k-grid extent k_max = 2 alpha sqrt(-ln eps)")
+    parser.add_argument("--lr-eps-mass", type=float, default=1e-3, help="drop the lightest modes holding this fraction of the weight")
     parser.add_argument("--num-broadcast-heads", type=int, default=4,)
     parser.add_argument("--rbf-num-basis", type=int, default=12,)
     parser.add_argument("--rbf-min", type=float, default=0.3, help="[--variants eqfsa_lr only]")
     parser.add_argument("--rbf-cutoff", type=float, default=25.0, help="[--variants eqfsa_lr only]")
-    parser.add_argument("--lr-sigma", type=float, default=None, help="[--variants eqfsa_lr only]")
+    parser.add_argument("--lr-sigma", type=float, default=None, help="[--variants eqfsa_lr only] fixed damping sigma; None = learned")
+    parser.add_argument("--eqfsa-out-scale-init", type=float, default=0.01, help="[eqfsa_lr only] initial gain on each Eq-FSA layer output, about the scalar-feature scale of a fresh MACE")
     parser.add_argument("--alpha-floor", type=float, default=1e-4, help="[--variants eqfsa_lr only]")
     parser.add_argument("--feature-dim", type=int, default=32)
     parser.add_argument("--hidden-dim", type=int, default=64)
@@ -296,6 +301,10 @@ def main():
     args = parser.parse_args()
     config = vars(args)
     config["_device"] = detect_device(config["device"])
+    if config["mace_from_scratch"] and "none" in config["variants"]:
+        parser.error("variant 'none' is the pretrained zero-shot baseline; run it with --no-mace-from-scratch")
+    if not config["mace_from_scratch"] and any(v in ("rsa", "eqfsa_lr") for v in config["variants"]):
+        parser.error("rsa / eqfsa_lr are trained end to end with MACE; drop --no-mace-from-scratch")
     print(f"Using device: {config['_device']}", flush=True)
     if config["_device"].type == "cuda":
         torch.set_float32_matmul_precision("high")

@@ -1,94 +1,120 @@
 from __future__ import annotations
 
+import pytest
 import torch
-import torch.nn as nn
 
-from stage_1.experiments.neurreps.lr_sr.mace_lr_model import MaceLRModel
-from stage_1.model import masked_mean, masked_weighted_com, seed_equivariant_features
-from utils.pw_bases import minimum_image
+try:  # mace needs a working torchvision; skip where it is broken
+    from stage_1.experiments.neurreps.lr_sr import mace_lr_model as M
+except Exception as e:  # noqa: BLE001
+    pytest.skip(f"mace is not importable here: {e}", allow_module_level=True)
+
+from stage_1.experiments.neurreps.lr_sr.dataset import POSITIVE_TYPE_IDX
 
 DTYPE = torch.double
 torch.set_default_dtype(DTYPE)
+CFG = dict(feature_dim=8, hidden_dim=16, avg_num_neighbors=3.0, mace_r_max=3.0, mace_num_interactions=2, mace_correlation=2)
+BOX, N, B = 8.0, 6, 2
 
 
-class _StubMace(nn.Module):
-    def __init__(self):
-        super().__init__()
-        self.readouts = nn.ModuleList([nn.Linear(4, 4)])
+def _model(variant, **kw):
+    torch.manual_seed(0)  # MACE is built first, so every variant gets the same backbone weights
+    z = M.build_scratch_z_table()
+    mace = M.build_scratch_mace(z, CFG, "cpu")
+    model = M.MaceLRModel(mace, variant, feature_dim=8, hidden_dim=16, num_master_nodes=3, num_broadcast_heads=2, from_scratch=True,
+                          charge_to_element=M.CHARGE_TO_ELEMENT_SCRATCH, **kw).to(DTYPE).eval()
+    return model, z
 
 
-def _make_inputs(B=2, N=6, box=10.0, seed=0):
+def _batch(seed=0):
     g = torch.Generator().manual_seed(seed)
-    n_pos = N // 2
-    charges_1d = torch.cat([torch.ones(n_pos, dtype=DTYPE), -torch.ones(N - n_pos, dtype=DTYPE)])
-    charges = charges_1d.unsqueeze(0).expand(B, -1).clone()
-    for b in range(B):
-        perm = torch.randperm(N, generator=g)
-        charges[b] = charges_1d[perm]
-    node_energy = torch.randn(B, N, dtype=DTYPE, generator=g)
-    positions = torch.rand(B, N, 3, dtype=DTYPE, generator=g) * box
-    mask = torch.ones(B, N, dtype=torch.bool)
-    V = (torch.eye(3, dtype=DTYPE) * box).unsqueeze(0).expand(B, 3, 3).contiguous()
-    return node_energy, charges, positions, mask, V
+    x = torch.rand(B, N, 3, dtype=DTYPE, generator=g) * BOX
+    types = torch.stack([torch.randperm(N, generator=g) % 2 for _ in range(B)])
+    charges = torch.where(types == POSITIVE_TYPE_IDX, 1.0, -1.0).to(DTYPE)
+    return x, types, charges, torch.full((B,), BOX, dtype=DTYPE)
 
 
-def test_num_lr_layers_one_matches_manual_single_shot():
-    torch.manual_seed(1)
-    model = MaceLRModel(
-        _StubMace(), "eqfsa_lr", feature_dim=8, hidden_dim=16, n_max=1, num_master_nodes=3,
-    ).to(DTYPE)
-    model.eval()
-    node_energy, charges, positions, mask, V = _make_inputs()
+def _energy(model, z, x, types, charges, boxes):
+    return model(x, types, charges, boxes, z, 3.0, "cpu", idx=None)
 
+
+@pytest.mark.parametrize("variant", ["rsa", "eqfsa_lr"])
+def test_gate_fully_on_the_backbone_recovers_the_plain_mace_energy(variant):
+    base, z = _model("sr_only")
+    lr, _ = _model(variant)
+    lr.alpha_lr_sr.data.fill_(1e3)  # gate = 1
+    x, types, charges, boxes = _batch()
     with torch.no_grad():
-        out_loop = model._lr_correction(node_energy, charges, positions, mask, V)
-
-        from utils.pw_bases import make_wavevectors
-
-        f_in0 = model.embed(node_energy, charges)
-        B = charges.shape[0]
-        masses = mask.float()
-        x_com, _ = masked_weighted_com(positions, masses, mask)
-        x_wrapped = minimum_image(positions, V)
-        seeded = seed_equivariant_features(f_in0.squeeze(-1), model.seed_radial_net, positions, masses, mask, V)
-        f_atoms = {0: f_in0, 1: seeded[1], 2: seeded[2]}
-
-        g_a = model.g_a_init.unsqueeze(0).expand(B, -1, -1).unsqueeze(-1).clone()
-        X_a = x_com.unsqueeze(1).expand(B, model.num_master_nodes, -1).clone()
-        kvecs, _, mode_mask = make_wavevectors(V, model.n_max, None, indices=model.lr_miller_indices)
-
-        pooled, X_a_new = model.lr_aggregator(g_a.squeeze(-1), f_atoms[0].squeeze(-1), x_wrapped, X_a, mask, V)
-        g_a_new = model.lr_update(pooled, X_a_new, V, kvecs, mode_mask)
-        g_a_out = model.master_ln(model.W_master_self(g_a) + g_a_new.unsqueeze(-1))
-        fusion_out = model.lr_broadcast(f_atoms, g_a_out, X_a_new, x_wrapped, mask, V)
-        fusion_scalar = model.fusion_pool(fusion_out[0], fusion_out[1], fusion_out[2]).squeeze(-1)
-        fusion_pooled = masked_mean(fusion_scalar, mask)
-        decoder_in = torch.cat([g_a_out.squeeze(-1).reshape(B, -1), fusion_pooled], dim=-1)
-        out_manual = model.decoder(decoder_in).squeeze(-1)
-
-    torch.testing.assert_close(out_loop, out_manual, atol=0.0, rtol=0.0)
+        torch.testing.assert_close(_energy(lr, z, x, types, charges, boxes), _energy(base, z, x, types, charges, boxes), atol=0.0, rtol=0.0)
 
 
-def test_num_lr_layers_forward_backward_finite():
-    torch.manual_seed(2)
-    model = MaceLRModel(
-        _StubMace(), "eqfsa_lr", feature_dim=8, hidden_dim=16, n_max=1, num_master_nodes=3, num_lr_layers=3,
-    ).to(DTYPE)
-    node_energy, charges, positions, mask, V = _make_inputs()
-
-    out = model._lr_correction(node_energy, charges, positions, mask, V)
-    assert torch.isfinite(out).all()
-    loss = out.pow(2).sum()
-    loss.backward()
-    for p in model.parameters():
-        if p.grad is not None:
-            assert torch.isfinite(p.grad).all()
+@pytest.mark.parametrize("variant", ["rsa", "eqfsa_lr"])
+def test_long_range_branch_changes_the_energy_and_leaves_no_hook_state(variant):
+    base, z = _model("sr_only")
+    lr, _ = _model(variant)
+    x, types, charges, boxes = _batch()
+    with torch.no_grad():
+        e_lr, e_base = _energy(lr, z, x, types, charges, boxes), _energy(base, z, x, types, charges, boxes)
+    assert torch.isfinite(e_lr).all() and not torch.allclose(e_lr, e_base)
+    assert lr._ctx is None and lr._scalars_in == {} and len(lr.lr_layers) == 2
 
 
-def test_rsa_variant_unaffected_by_master_attn_rename():
-    torch.manual_seed(3)
-    model = MaceLRModel(_StubMace(), "rsa", feature_dim=8, hidden_dim=16, n_max=1, rsa_sigma=5.0).to(DTYPE)
-    node_energy, charges, positions, mask, V = _make_inputs()
-    out = model._lr_correction(node_energy, charges, positions, mask, V)
-    assert torch.isfinite(out).all()
-    assert not hasattr(model, "master_attn")
+@pytest.mark.parametrize("variant", ["rsa", "eqfsa_lr"])
+def test_energy_is_invariant_to_rigid_translation(variant):
+    model, z = _model(variant)
+    x, types, charges, boxes = _batch(1)
+    shift = torch.tensor([1.234, -0.77, 2.5], dtype=DTYPE)
+    with torch.no_grad():
+        e0, e1 = _energy(model, z, x, types, charges, boxes), _energy(model, z, x + shift, types, charges, boxes)
+    torch.testing.assert_close(e0, e1, atol=1e-8, rtol=1e-8)
+
+
+@pytest.mark.parametrize("variant", ["rsa", "eqfsa_lr"])
+def test_forces_are_finite_and_every_parameter_gets_a_gradient(variant):
+    model, z = _model(variant)
+    model.train()
+    x, types, charges, boxes = _batch(2)
+    U, F = M.compute_energy_and_forces(model, x, types, charges, boxes, z, 3.0, "cpu", idx=None)
+    assert torch.isfinite(F).all() and F.abs().max() > 0
+    (U.sum() + F.pow(2).sum()).backward()
+    missing = [n for n, p in model.named_parameters() if p.requires_grad and p.grad is None]
+    assert not missing, missing
+    assert model.alpha_lr_sr.grad is not None and torch.isfinite(model.alpha_lr_sr.grad)
+    assert all(torch.isfinite(p.grad).all() for p in model.parameters() if p.grad is not None)
+
+
+def test_both_long_range_variants_share_one_k_grid_per_forward(monkeypatch):
+    calls = []
+    real = M.select_kspace
+    monkeypatch.setattr(M, "select_kspace", lambda *a, **k: calls.append(1) or real(*a, **k))
+    x, types, charges, boxes = _batch()
+    for variant in ("rsa", "eqfsa_lr"):
+        calls.clear()
+        model, z = _model(variant)
+        with torch.no_grad():
+            _energy(model, z, x, types, charges, boxes)
+        assert len(calls) == 1
+
+
+def test_long_range_variants_refuse_a_frozen_backbone():
+    z = M.build_scratch_z_table()
+    mace = M.build_scratch_mace(z, CFG, "cpu")
+    with pytest.raises(ValueError, match="mace-from-scratch"):
+        M.MaceLRModel(mace, "rsa", feature_dim=8, from_scratch=False)
+
+
+def test_the_backbone_is_trainable_in_every_scratch_variant():
+    for variant in ("sr_only", "rsa", "eqfsa_lr"):
+        model, _ = _model(variant)
+        assert all(p.requires_grad for p in model.mace_model.parameters()), variant
+
+
+def test_eqfsa_output_gain_starts_small_so_the_backbone_is_not_swamped_at_init():
+    model, z = _model("eqfsa_lr")
+    assert all(float(layer.out_scale) == 0.01 for layer in model.lr_layers)
+    x, types, charges, boxes = _batch()
+    seen = []
+    for layer in model.lr_layers:
+        layer.register_forward_hook(lambda m, a, out: seen.append(out.detach().pow(2).mean().sqrt().item()))
+    with torch.no_grad():
+        _energy(model, z, x, types, charges, boxes)
+    assert len(seen) == 2 and max(seen) < 0.1

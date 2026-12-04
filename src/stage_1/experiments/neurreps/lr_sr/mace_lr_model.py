@@ -1,17 +1,20 @@
+"""MACE with a per-layer long-range branch (RSA or Eq-FSA). The branch reads each interaction layer's
+input scalars and is mixed into the layer's output scalars as g*sr + (1-g)*lr, g = sigmoid(alpha_lr_sr). Done with forward hooks."""
 from __future__ import annotations
+
+import functools
 
 import torch
 import torch.nn as nn
 
+from stage_1.experiments.neurreps.lr_sr.lr_kspace import select_kspace
 from stage_1.experiments.neurreps.lr_sr.rsa_attention import RSAAttention
 from stage_1.lr_restructure.aggregation import MasterNodeAggregator
 from stage_1.lr_restructure.broadcast import MasterBroadcastAttention
 from stage_1.lr_restructure.update import MasterNodeUpdate
-from stage_1.model import masked_mean, masked_weighted_com, seed_equivariant_features
-from utils.pw_bases import make_miller_indices, make_wavevectors, minimum_image
-from utils.se3_utils import (
-    AggregateFeatures, EquivariantLinear, EquivariantRMSNorm, RadialNetwork, init_sequential_, scalar_ffn,
-)
+from stage_1.model import masked_weighted_com, seed_equivariant_features
+from utils.pw_bases import minimum_image
+from utils.se3_utils import AggregateFeatures, EquivariantLinear, EquivariantRMSNorm, RadialNetwork
 
 MACE_OFF_MODEL_SIZE = "small"
 MACE_OFF_DTYPE = "float32"
@@ -145,8 +148,8 @@ def build_scratch_mace(z_table, config: dict, device):
         distance_transform="None",
         radial_MLP=[config["hidden_dim"]] * 3,
         radial_type="bessel",
-        atomic_inter_scale=1.0,
-        atomic_inter_shift=0.0,
+        atomic_inter_scale=config.get("atomic_inter_scale", 1.0),
+        atomic_inter_shift=config.get("atomic_inter_shift", 0.0),
         heads=None,
         embedding_specs=None,
         use_embedding_readout=False,
@@ -156,139 +159,150 @@ def build_scratch_mace(z_table, config: dict, device):
     return model.to(device=device, dtype=torch.get_default_dtype())
 
 
-class ChargeReadoutEmbedding(nn.Module):
-    def __init__(self, feature_dim: int, hidden_dim: int):
-        super().__init__()
-        self.net = nn.Sequential(nn.Linear(2, hidden_dim), nn.SiLU(), nn.Linear(hidden_dim, feature_dim))
+class EqFSALRLayer(nn.Module):
+    """Eq-FSA branch for one MACE layer: master-node pooling, Fourier-space update, broadcast back, reduced to per-atom scalars."""
 
-    def forward(self, node_energy: torch.Tensor, charges: torch.Tensor) -> torch.Tensor:
-        x = torch.stack([node_energy, charges], dim=-1) 
-        return self.net(x).unsqueeze(-1)  
+    def __init__(
+        self, feature_dim: int, hidden_dim: int, num_master_nodes: int, num_broadcast_heads: int, rbf_num_basis: int,
+        rbf_min: float, rbf_cutoff: float, lr_sigma, alpha_floor: float, max_degree: int = 2, out_scale_init: float = 0.01,
+    ):
+        super().__init__()
+        self.num_master_nodes = num_master_nodes
+        self.out_scale = nn.Parameter(torch.tensor(float(out_scale_init)))
+        self.seed_radial_net = RadialNetwork(num_basis=1, hidden_dim=hidden_dim)
+        self.g_a_init = nn.Parameter(torch.randn(num_master_nodes, feature_dim) * 0.1)
+        self.lr_aggregator = MasterNodeAggregator(feature_dim, num_master_nodes, hidden_dim, rbf_num_basis, rbf_min, rbf_cutoff)
+        self.lr_update = MasterNodeUpdate(sigma=lr_sigma, alpha_floor=alpha_floor)
+        self.W_master_self = EquivariantLinear(feature_dim, feature_dim)
+        self.master_ln = EquivariantRMSNorm(feature_dim, degree=0)
+        self.lr_broadcast = MasterBroadcastAttention(RadialNetwork, max_degree, feature_dim, hidden_dim, num_heads=num_broadcast_heads)
+        self.fusion_pool = AggregateFeatures(out_feat_dim=feature_dim, inp_feat_dim=feature_dim, hidden_dim=hidden_dim)
+
+    def forward(self, f0: torch.Tensor, positions: torch.Tensor, mask: torch.Tensor, V: torch.Tensor, kspace) -> torch.Tensor:
+        B = f0.shape[0]
+        f_in0 = f0.unsqueeze(-1)
+        masses = mask.to(positions.dtype)
+        x_com, _ = masked_weighted_com(positions, masses, mask)
+        x_wrapped = minimum_image(positions, V)
+        seeded = seed_equivariant_features(f0, self.seed_radial_net, positions, masses, mask, V)
+        f_atoms = {0: f_in0, 1: seeded[1], 2: seeded[2]}
+
+        g_a = self.g_a_init.unsqueeze(0).expand(B, -1, -1).unsqueeze(-1).clone()
+        X_a = x_com.unsqueeze(1).expand(B, self.num_master_nodes, -1).clone()
+        pooled, X_a_new = self.lr_aggregator(g_a.squeeze(-1), f0, x_wrapped, X_a, mask, V)
+        g_a_new = self.lr_update(pooled, X_a_new, V, kspace.kvecs, kspace.mask)
+        g_a_out = self.master_ln(self.W_master_self(g_a) + g_a_new.unsqueeze(-1))
+        fusion = self.lr_broadcast(f_atoms, g_a_out, X_a_new, x_wrapped, mask, V)
+        return self.out_scale * self.fusion_pool(fusion[0], fusion[1], fusion[2]).squeeze(-1)
+
+
+class RSALRLayer(nn.Module):
+    """RSA branch for one MACE layer, no output norm as in the official code."""
+
+    def __init__(self, feature_dim: int, r_cut: float, sigma, n_max, eps_real: float, eps_k: float, eps_mass: float):
+        super().__init__()
+        self.attn = RSAAttention(feature_dim, n_max=n_max, sigma=sigma, r_cut=r_cut, out_norm=False,
+                                 eps_real=eps_real, eps_k=eps_k, eps_mass=eps_mass)
+
+    def forward(self, f0: torch.Tensor, positions: torch.Tensor, mask: torch.Tensor, V: torch.Tensor, kspace) -> torch.Tensor:
+        return self.attn(f0.unsqueeze(-1), positions, mask, V, kspace=kspace).squeeze(-1)
+
+
+LR_VARIANTS = ("eqfsa_lr", "rsa")
 
 
 class MaceLRModel(nn.Module):
+    """variant: none (frozen MACE-OFF), sr_only, rsa, eqfsa_lr (last three trained from scratch). n_max / rsa_sigma = None use the
+    official auto k grid and sigma. feature_dim must equal MACE's number of 0e channels."""
+
     def __init__(
         self, mace_model, variant: str, feature_dim: int = 32, hidden_dim: int = 64,
-        n_max: int = 2, num_master_nodes: int = 4, rsa_sigma: float = 5.0,
-        max_degree: int = 2, num_broadcast_heads: int = 4, num_lr_layers: int = 1,
+        n_max=None, num_master_nodes: int = 4, rsa_sigma=None, num_broadcast_heads: int = 4,
         rbf_num_basis: int = 12, rbf_min: float = 0.3, rbf_cutoff: float = 25.0,
-        lr_sigma: "float | None" = None, alpha_floor: float = 1e-4,
-        from_scratch: bool = False, charge_to_element: "dict | None" = None,
+        lr_sigma=None, alpha_floor: float = 1e-4, eps_real: float = 1e-3, eps_k: float = 1e-4, eps_mass: float = 1e-3,
+        eqfsa_out_scale_init: float = 0.01, from_scratch: bool = False, charge_to_element: "dict | None" = None,
     ):
         super().__init__()
-        assert variant in ("none", "sr_only", "eqfsa_lr", "rsa")
+        assert variant in ("none", "sr_only") + LR_VARIANTS
         self.mace_model = mace_model
         self.variant = variant
-        self.n_max = n_max
-        self.num_lr_layers = num_lr_layers
+        self.feature_dim = feature_dim
+        self.n_max, self.rsa_sigma = n_max, rsa_sigma
+        self.eps = (eps_real, eps_k, eps_mass)
         self.from_scratch = from_scratch
         self.charge_to_element = charge_to_element if charge_to_element is not None else CHARGE_TO_ELEMENT
         self._graph_cache: dict = {}
-        if from_scratch:
-            for p in self.mace_model.parameters():
-                p.requires_grad_(True)
-        else:
-            for p in self.mace_model.parameters():
-                p.requires_grad_(False)
+        self._ctx = None
+        self._scalars_in: dict = {}
+        for p in self.mace_model.parameters():
+            p.requires_grad_(from_scratch)
         if variant == "none":
             return
         if variant == "sr_only":
             if not from_scratch:
                 unfreeze_readouts(self.mace_model)
             return
-
         if not from_scratch:
-            unfreeze_readouts(self.mace_model)
-        self.embed = ChargeReadoutEmbedding(feature_dim, hidden_dim)
-        if variant == "eqfsa_lr":
-            self.num_master_nodes = num_master_nodes
-            self.max_degree = max_degree
-            self.seed_radial_net = RadialNetwork(num_basis=1, hidden_dim=hidden_dim)
-            self.g_a_init = nn.Parameter(torch.randn(num_master_nodes, feature_dim) * 0.1)
-            self.lr_aggregator = MasterNodeAggregator(
-                feature_dim, num_master_nodes, hidden_dim, rbf_num_basis, rbf_min, rbf_cutoff,
-            )
-            self.lr_update = MasterNodeUpdate(sigma=lr_sigma, alpha_floor=alpha_floor)
-            self.W_master_self = EquivariantLinear(feature_dim, feature_dim)
-            self.master_ln = EquivariantRMSNorm(feature_dim, degree=0)
-            self.lr_broadcast = MasterBroadcastAttention(
-                RadialNetwork, max_degree, feature_dim, hidden_dim, num_heads=num_broadcast_heads,
-            )
-            self.register_buffer(
-                "lr_miller_indices", make_miller_indices(n_max, dtype=torch.get_default_dtype()),
-            )
-            self.fusion_pool = AggregateFeatures(
-                out_feat_dim=feature_dim, inp_feat_dim=feature_dim, hidden_dim=hidden_dim,
-            )
-            self.decoder = nn.Sequential(
-                nn.Linear(num_master_nodes * feature_dim + feature_dim, hidden_dim),
-                nn.SiLU(), nn.Linear(hidden_dim, 1),
-            )
+            raise ValueError(f"variant {variant!r} is trained end to end with MACE (as in the official RSA code); use --mace-from-scratch")
+
+        self.r_cut = float(mace_model.r_max)
+        self.alpha_lr_sr = nn.Parameter(torch.tensor(0.0))
+        num_layers = len(mace_model.interactions)
+        if variant == "rsa":
+            layers = [RSALRLayer(feature_dim, self.r_cut, rsa_sigma, n_max, eps_real, eps_k, eps_mass) for _ in range(num_layers)]
         else:
-            self.lr_attn = RSAAttention(feature_dim, n_max, sigma=rsa_sigma, hidden_dim=hidden_dim)
-            self.decoder = nn.Sequential(nn.Linear(feature_dim, hidden_dim), nn.SiLU(), nn.Linear(hidden_dim, 1))
+            layers = [EqFSALRLayer(feature_dim, hidden_dim, num_master_nodes, num_broadcast_heads, rbf_num_basis, rbf_min, rbf_cutoff,
+                                   lr_sigma, alpha_floor, out_scale_init=eqfsa_out_scale_init) for _ in range(num_layers)]
+        self.lr_layers = nn.ModuleList(layers)
+        for i, (interaction, product) in enumerate(zip(mace_model.interactions, mace_model.products)):
+            interaction.register_forward_pre_hook(functools.partial(self._capture_scalars, i), with_kwargs=True)
+            product.register_forward_hook(functools.partial(self._mix_lr, i), with_kwargs=True)
 
-    def _lr_correction(self, node_energy, charges, positions, mask, V):
-        f_in0 = self.embed(node_energy, charges)
-        if self.variant == "eqfsa_lr":
-            B = charges.shape[0]
-            masses = mask.float()
-            x_com, _ = masked_weighted_com(positions, masses, mask)
-            x_wrapped = minimum_image(positions, V)
+    def _capture_scalars(self, i, module, args, kwargs):
+        if self._ctx is None:
+            return None
+        node_feats = kwargs["node_feats"] if "node_feats" in kwargs else args[1]
+        self._scalars_in[i] = node_feats[:, : self.feature_dim]
+        return None
 
-            seeded = seed_equivariant_features(
-                f_in0.squeeze(-1), self.seed_radial_net, positions, masses, mask, V,
-            )
-            f_atoms = {0: f_in0, 1: seeded[1], 2: seeded[2]}
-
-            g_a = self.g_a_init.unsqueeze(0).expand(B, -1, -1).unsqueeze(-1).clone()
-            X_a = x_com.unsqueeze(1).expand(B, self.num_master_nodes, -1).clone()
-            kvecs, _, mode_mask = make_wavevectors(V, self.n_max, None, indices=self.lr_miller_indices)
-
-            fusion_accum = {l: torch.zeros_like(f_atoms[l]) for l in f_atoms}
-            for _ in range(self.num_lr_layers):
-                pooled, X_a_new = self.lr_aggregator(g_a.squeeze(-1), f_atoms[0].squeeze(-1), x_wrapped, X_a, mask, V)
-                g_a_new = self.lr_update(pooled, X_a_new, V, kvecs, mode_mask)
-                g_a_out = self.master_ln(self.W_master_self(g_a) + g_a_new.unsqueeze(-1))
-                layer_fusion = self.lr_broadcast(f_atoms, g_a_out, X_a_new, x_wrapped, mask, V)
-                fusion_accum = {l: fusion_accum[l] + layer_fusion[l] for l in fusion_accum}
-                g_a, X_a = g_a_out, X_a_new
-            fusion_scalar = self.fusion_pool(fusion_accum[0], fusion_accum[1], fusion_accum[2]).squeeze(-1)
-            fusion_pooled = masked_mean(fusion_scalar, mask)
-
-            decoder_in = torch.cat([g_a.squeeze(-1).reshape(B, -1), fusion_pooled], dim=-1)
-            return self.decoder(decoder_in).squeeze(-1)
-        per_atom = self.lr_attn(f_in0, positions, mask, V).squeeze(-1)
-        pooled = (per_atom * mask.unsqueeze(-1)).sum(dim=1)
-        return self.decoder(pooled).squeeze(-1)
+    def _mix_lr(self, i, module, args, kwargs, output):
+        if self._ctx is None:
+            return None
+        ctx, C = self._ctx, self.feature_dim
+        s_in = self._scalars_in.pop(i)
+        assert s_in.shape == (ctx["B"] * ctx["N"], C), (s_in.shape, ctx["B"], ctx["N"], C)
+        lr = self.lr_layers[i](s_in.reshape(ctx["B"], ctx["N"], C), ctx["positions"], ctx["mask"], ctx["V"], ctx["kspace"])
+        gate = torch.sigmoid(self.alpha_lr_sr)
+        mixed = gate * output[:, :C] + (1.0 - gate) * lr.reshape(-1, C)
+        return torch.cat([mixed, output[:, C:]], dim=-1)
 
     def forward(self, positions_batch: torch.Tensor, types_batch, charges_batch, boxes, z_table, cutoff: float,
                 device, idx=None):
+        # charges_batch is unused: the charge sign reaches the LR branch through the element it maps to
         mace_batch = batch_configurations(
             positions_batch.detach(), types_batch, boxes, z_table, cutoff, device,
             idx_batch=idx, graph_cache=self._graph_cache, charge_to_element=self.charge_to_element,
         )
-        N = positions_batch.shape[1]
+        B, N = positions_batch.shape[0], positions_batch.shape[1]
         mace_batch.positions = positions_batch.reshape(-1, 3)
+        data_dict = mace_batch.to_dict()
 
-        data_dict = mace_batch.to_dict()  
-        out = self.mace_model(data_dict, training=self.training, compute_force=False)
-        node_energy = out["node_energy"].reshape(positions_batch.shape[0], N)  
-        node_energy = node_energy.to(positions_batch.dtype)
+        if self.variant in LR_VARIANTS:
+            V = torch.stack([torch.eye(3, device=device, dtype=positions_batch.dtype) * float(b) for b in boxes], dim=0)
+            kspace = select_kspace(V, self.r_cut, sigma=self.rsa_sigma, n_max=self.n_max,
+                                   eps_real=self.eps[0], eps_k=self.eps[1], eps_mass=self.eps[2])
+            self._ctx = dict(B=B, N=N, positions=positions_batch, V=V, kspace=kspace,
+                             mask=torch.ones(B, N, dtype=torch.bool, device=device))
+        try:
+            out = self.mace_model(data_dict, training=self.training, compute_force=False)
+        finally:
+            self._ctx = None
+            self._scalars_in.clear()
+        node_energy = out["node_energy"].reshape(B, N).to(positions_batch.dtype)
 
         node_e0 = self.mace_model.atomic_energies_fn(data_dict["node_attrs"]).squeeze(-1)
-        node_e0 = node_e0.reshape(positions_batch.shape[0], N).to(positions_batch.dtype)
-        node_energy = node_energy - node_e0
-
-        total_sr_energy = node_energy.sum(dim=1)
-
-        if self.variant in ("none", "sr_only"):
-            return total_sr_energy
-
-        mask = torch.ones(positions_batch.shape[0], N, dtype=torch.bool, device=device)
-        V = torch.stack([torch.eye(3, device=device, dtype=positions_batch.dtype) * float(b) for b in boxes], dim=0)
-        e_lr = self._lr_correction(node_energy, charges_batch, positions_batch, mask, V)
-        return total_sr_energy + e_lr
+        node_e0 = node_e0.reshape(B, N).to(positions_batch.dtype)
+        return (node_energy - node_e0).sum(dim=1)
 
 
 def compute_energy_and_forces(model: MaceLRModel, positions_batch, types_batch, charges_batch, boxes, z_table, cutoff, device, idx=None):
