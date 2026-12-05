@@ -118,3 +118,27 @@ def test_eqfsa_output_gain_starts_small_so_the_backbone_is_not_swamped_at_init()
     with torch.no_grad():
         _energy(model, z, x, types, charges, boxes)
     assert len(seen) == 2 and max(seen) < 0.1
+
+
+@pytest.mark.parametrize("n_moved", [1, 3])
+def test_eqfsa_branch_is_invariant_to_wrapping_atoms_by_lattice_vectors(n_moved):
+    from stage_1.experiments.neurreps.lr_sr.lr_kspace import select_kspace
+
+    torch.manual_seed(0)
+    n, c = 16, 8
+    box = 12.0
+    V = torch.eye(3, dtype=DTYPE).unsqueeze(0) * box
+    pos = torch.rand(1, n, 3, dtype=DTYPE) * box
+    f0 = torch.randn(1, n, c, dtype=DTYPE)
+    mask = torch.ones(1, n, dtype=torch.bool)
+    layer = M.EqFSALRLayer(c, 16, 2, 2, 6, 0.3, 25.0, None, 1e-4).to(DTYPE)
+    layer.out_scale.data.fill_(1.0)  
+    ks = select_kspace(V, 5.0)
+
+    base = layer(f0, pos, mask, V, ks)
+    moved = pos.clone()
+    shifts = [(box, 0.0, 0.0), (0.0, -box, 0.0), (0.0, 0.0, box)]
+    for i in range(n_moved):
+        moved[0, 3 + i] += torch.tensor(shifts[i], dtype=DTYPE)
+    out = layer(f0, moved, mask, V, ks)
+    assert torch.allclose(out, base, atol=1e-12, rtol=1e-12), (out - base).abs().max().item()

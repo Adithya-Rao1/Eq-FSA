@@ -182,7 +182,7 @@ class EqFSALRLayer(nn.Module):
         B = f0.shape[0]
         f_in0 = f0.unsqueeze(-1)
         masses = mask.to(positions.dtype)
-        x_com, _ = masked_weighted_com(positions, masses, mask)
+        x_com, _ = masked_weighted_com(positions, masses, mask, V=V)  # periodic (circular) mean, so wrapping an atom changes nothing
         x_wrapped = minimum_image(positions, V)
         seeded = seed_equivariant_features(f0, self.seed_radial_net, positions, masses, mask, V)
         f_atoms = {0: f_in0, 1: seeded[1], 2: seeded[2]}

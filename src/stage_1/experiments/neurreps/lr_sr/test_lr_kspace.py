@@ -55,3 +55,21 @@ def test_kept_modes_cover_the_requested_weight_and_dropped_modes_are_lighter():
 def test_fixed_cube_mode_reproduces_the_legacy_grid():
     ks = select_kspace(_cubic(10.0), 5.0, sigma=5.0, n_max=2)
     assert ks.mask.sum().item() == 5 ** 3 - 1
+
+
+def test_select_kspace_matches_the_repo_column_convention_for_a_non_cubic_cell():
+    # Lattice vectors are the columns of V (utils.pw_bases.make_wavevectors). Every k must satisfy exp(i k.a_j)=1 for each
+    # lattice vector a_j, and the k-set must match make_wavevectors' k-set for the same Miller cube.
+    import math
+    from utils.pw_bases import make_wavevectors
+
+    torch.manual_seed(0)
+    V = (torch.eye(3, dtype=torch.double) * 10.0 + 1.5 * torch.randn(3, 3, dtype=torch.double)).unsqueeze(0)
+    ks = select_kspace(V, 5.0, n_max=2)
+    k = ks.kvecs[0][ks.mask[0]]
+    phase = k @ V[0]  # (M,3): k . a_j for each column a_j
+    frac = phase / (2 * math.pi)
+    assert (frac - frac.round()).abs().max().item() < 1e-12
+    ref, _, _ = make_wavevectors(V, 2)
+    ref = ref[0][ref[0].norm(dim=-1) > 1e-9]
+    assert torch.cdist(k, ref, compute_mode="donot_use_mm_for_euclid_dist").min(dim=1).values.max().item() < 1e-12

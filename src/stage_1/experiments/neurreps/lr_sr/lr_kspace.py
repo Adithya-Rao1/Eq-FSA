@@ -24,7 +24,7 @@ def select_kspace(
     V: torch.Tensor, r_cut: float, sigma: Optional[float] = None, n_max: Optional[int] = None,
     eps_real: float = 1e-3, eps_k: float = 1e-4, eps_mass: float = 1e-3,
 ) -> KSpace:
-    """V: (B,3,3) cell, lattice vectors as rows. sigma=None derives it from r_cut; n_max=None selects modes by weight mass,
+    """V: (B,3,3) cell, lattice vectors as COLUMNS (the repo convention, same as utils.pw_bases). sigma=None derives it from r_cut; n_max=None selects modes by weight mass,
     an int uses the fixed cube {-n_max..n_max}^3 with no cut."""
     B = V.shape[0]
     dtype, device = V.dtype, V.device
@@ -32,7 +32,7 @@ def select_kspace(
     sig = float(sigma) if sigma is not None else auto_sigma(r_cut, eps_real)
     alpha = 1.0 / (math.sqrt(2.0) * sig)
     k_max = 2.0 * alpha * math.sqrt(-math.log(eps_k))
-    b_len = recip.norm(dim=-1)
+    b_len = recip.norm(dim=-2)  # reciprocal vectors are the COLUMNS of recip, like the rest of the repo
 
     per_k, per_w = [], []
     for b in range(B):
@@ -42,7 +42,7 @@ def select_kspace(
             extents = [int(n_max)] * 3
         axes = [torch.arange(-n, n + 1, device=device) for n in extents]
         n_vec = torch.stack(torch.meshgrid(*axes, indexing="ij"), dim=-1).reshape(-1, 3).to(dtype)
-        kvec = n_vec @ recip[b]
+        kvec = n_vec @ recip[b].T
         k2 = (kvec * kvec).sum(dim=-1)
         nonzero = k2 > 1e-12
         kvec, k2 = kvec[nonzero], k2[nonzero]
