@@ -11,6 +11,8 @@ import os
 import subprocess
 import sys
 
+from baselines.trainers.ckpt_guard import drop_unreadable
+
 MODEL_NAME = "mace"
 
 
@@ -21,7 +23,7 @@ def final_model_path(run_dir: str, name: str = MODEL_NAME) -> str:
 def build_command(
     data_dir: str, run_dir: str, seed: int, *, device: str = "cuda", epochs: int = 1, batch_size: int = 32, lr: float = 0.01,
     r_max: float = 5.0, num_channels: int = 128, max_l: int = 2, num_interactions: int = 2, energy_weight: float = 1.0,
-    forces_weight: float = 100.0, e0s: str = "average", dtype: str = "float64", name: str = MODEL_NAME, ema: bool = True,
+    forces_weight: float = 100.0, eval_interval: int = 1, e0s: str = "average", dtype: str = "float64", name: str = MODEL_NAME, ema: bool = True,
     extra: list[str] | None = None,
 ) -> list[str]:
     # The 128x0e+128x1o (+128x2e) hidden_irreps follow from num_channels and max_l inside MACE
@@ -38,7 +40,7 @@ def build_command(
         "--model", "MACE", "--hidden_irreps", hidden, "--r_max", str(r_max), "--num_interactions", str(num_interactions),
         "--batch_size", str(batch_size), "--valid_batch_size", str(batch_size), "--max_num_epochs", str(epochs), "--lr", str(lr),
         "--energy_weight", str(energy_weight), "--forces_weight", str(forces_weight),
-        "--default_dtype", dtype, "--device", device, "--restart_latest", "--error_table", "PerAtomMAE",
+        "--eval_interval", str(eval_interval), "--default_dtype", dtype, "--device", device, "--restart_latest", "--error_table", "PerAtomMAE",
     ]
     if ema:
         cmd += ["--ema", "--ema_decay", "0.99"]
@@ -51,6 +53,7 @@ def run(data_dir: str, run_dir: str, seed: int, dry_run: bool = False, **kw) -> 
         print(f"[mace] final model exists in {run_dir}; nothing to do")
         return 0
     os.makedirs(run_dir, exist_ok=True)
+    drop_unreadable(os.path.join(run_dir, "checkpoints", "*.pt"))
     cmd = build_command(data_dir, run_dir, seed, **kw)
     print("[mace] " + " ".join(cmd))
     return 0 if dry_run else subprocess.call(cmd)
@@ -77,6 +80,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--num-interactions", type=int, default=2)
     p.add_argument("--forces-weight", type=float, default=100.0)
     p.add_argument("--energy-weight", type=float, default=1.0)
+    p.add_argument("--eval-interval", type=int, default=1, help="validate every N epochs (MD22 validation can cost more than the epoch)")
     p.add_argument("--dry-run", action="store_true", help="print the command and exit")
     return p
 
@@ -86,7 +90,7 @@ def main(argv: list[str] | None = None) -> int:
     return run(
         a.data_dir, a.run_dir, a.seed, a.dry_run, device=a.device, epochs=a.epochs, batch_size=a.batch_size, lr=a.lr, r_max=a.r_max,
         num_channels=a.num_channels, max_l=a.max_l, num_interactions=a.num_interactions, forces_weight=a.forces_weight,
-        energy_weight=a.energy_weight,
+        energy_weight=a.energy_weight, eval_interval=a.eval_interval,
     )
 
 

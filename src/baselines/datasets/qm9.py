@@ -1,9 +1,9 @@
-# Ramakrishnan, Dral, Rupp, von Lilienfeld, "Quantum chemistry structures and properties of 134 kilo molecules," Sci. Data 1, 140022 (2014). 
-# Standard 110,000/10,000/10,831 split: Gilmer et al., ICML 2017 (arXiv:1704.01212), reused by Schütt et al.'s SchNet paper
+# QM9: Ramakrishnan et al., Sci. Data 1, 140022 (2014); standard 110,000/10,000/10,831 split from Gilmer et al., ICML 2017 (arXiv:1704.01212).
 from __future__ import annotations
 
 import glob
 import os
+import re
 from dataclasses import dataclass
 
 import torch
@@ -16,13 +16,16 @@ QM9_PROPERTY_NAMES: tuple[str, ...] = (
 )
 QM9_U0_INDEX = QM9_PROPERTY_NAMES.index("U0")  # Hartree; internal energy at 0K, used as the energy target
 
-QM9_FULL_SIZE_AFTER_EXCLUSION = 130_831  # 134k raw minus the 3,054 "uncharacterized" molecules
+QM9_FULL_SIZE_AFTER_EXCLUSION = 130_831
 QM9_TRAIN_SIZE = 110_000
 QM9_VAL_SIZE = 10_000
 QM9_TEST_SIZE = 10_831
 QM9_SPLIT_SEED = 0
+QM9_FULL_SIZE = 133_885
+QM9_N_UNCHARACTERIZED = 3_054
+UNCHARACTERIZED_FILENAME = "uncharacterized.txt"  # figshare article 3195389 (the file id is believed to be 3195404, unverified)
 
-_ELEMENT_TO_Z = {"H": 1, "C": 6, "N": 7, "O": 8, "F": 9}  # QM9's only allowed elements
+_ELEMENT_TO_Z = {"H": 1, "C": 6, "N": 7, "O": 8, "F": 9}
 
 
 @dataclass(frozen=True)
@@ -54,7 +57,7 @@ def parse_qm9_molecule_file(path: str) -> QM9Molecule:
         positions.append(coords)
 
     # QM9 has no forces --> dummy zero tensor is fed through so energy still goes through the project-wide convention instead of calling hartree_to_ev directly.
-    energy_ev, _ = to_ev_angstrom(torch.tensor(u0_hartree, dtype=torch.float64), torch.zeros(n_atoms, 3), "hartree_bohr")  # float64 until the final .float(): totals are ~1e4 eV
+    energy_ev, _ = to_ev_angstrom(torch.tensor(u0_hartree, dtype=torch.float64), torch.zeros(n_atoms, 3), "hartree_bohr")
 
     return QM9Molecule(
         positions=torch.tensor(positions, dtype=torch.float32),
@@ -92,8 +95,42 @@ def qm9_fixed_permutation(n: int, seed: int = QM9_SPLIT_SEED) -> list[int]:
     return torch.randperm(n, generator=generator).tolist()
 
 
-def load_qm9(root: str, seed: int = QM9_SPLIT_SEED) -> tuple[Dataset, Dataset, Dataset]:
+def parse_uncharacterized_indices(path: str) -> set[int]:
+    """Indices from uncharacterized.txt (first token an integer); the count must be 3,054, so a different file layout fails loudly."""
+    indices: set[int] = set()
+    with open(path) as f:
+        for line in f:
+            tokens = line.split()
+            if tokens and tokens[0].isdigit():
+                indices.add(int(tokens[0]))
+    if len(indices) != QM9_N_UNCHARACTERIZED:
+        raise ValueError(
+            f"{path}: parsed {len(indices)} molecule indices but QM9 has {QM9_N_UNCHARACTERIZED} uncharacterized molecules; "
+            "check the file (is it the figshare uncharacterized.txt?) before using it"
+        )
+    return indices
+
+
+def _molecule_index(path: str) -> int:
+    match = re.search(r"_(\d+)\.xyz$", path)
+    if match is None:
+        raise ValueError(f"cannot read the molecule index from {path!r}; expected a name like dsgdb9nsd_000001.xyz")
+    return int(match.group(1))
+
+
+def load_qm9(root: str, seed: int = QM9_SPLIT_SEED, uncharacterized_file: str | None = None) -> tuple[Dataset, Dataset, Dataset]:
+    """Standard split: drop the 3,054 uncharacterized molecules, then 110,000/10,000/10,831 (seeded). Raises on the full 133,885 files without the list; other sizes split proportionally."""
     paths = _discover_molecule_files(root)
+    unc_path = uncharacterized_file or os.path.join(root, UNCHARACTERIZED_FILENAME)
+    if os.path.isfile(unc_path):
+        excluded = parse_uncharacterized_indices(unc_path)
+        paths = [p for p in paths if _molecule_index(p) not in excluded]
+    elif len(paths) == QM9_FULL_SIZE:
+        raise FileNotFoundError(
+            f"{root!r} holds all {QM9_FULL_SIZE} QM9 molecules but {unc_path!r} is missing; the standard split excludes the "
+            f"{QM9_N_UNCHARACTERIZED} uncharacterized ones. Download uncharacterized.txt from the same figshare article as the "
+            "GDB-9 xyz archive (figshare article 3195389) into that directory."
+        )
     molecules = [parse_qm9_molecule_file(p) for p in paths]
     n = len(molecules)
 

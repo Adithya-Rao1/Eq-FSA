@@ -61,3 +61,11 @@ def test_cli_prints_mae_summary(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(run_eval, "build_calculator", lambda *a: Zero())
     assert run_eval.main(["--model", "mace", "--data-dir", str(tmp_path), "--run-dir", str(tmp_path / "r"), "--out", str(tmp_path / "r" / "m.json"), "--device", "cpu"]) == 0
     assert "energy_mae_meV" in capsys.readouterr().out
+
+
+def test_train_time_lines_are_summed_and_a_cut_line_is_ignored(tmp_path):
+    from baselines.evaluation.run_eval import read_train_time
+
+    assert read_train_time(str(tmp_path)) is None
+    (tmp_path / "train_time.jsonl").write_text('{"seconds": 100, "ok": false}\n{"seconds": 50.5, "ok": true}\n{"seconds": 7')
+    assert read_train_time(str(tmp_path)) == {"train_time_s": 150.5, "train_invocations": 2, "train_invocations_failed": 1}

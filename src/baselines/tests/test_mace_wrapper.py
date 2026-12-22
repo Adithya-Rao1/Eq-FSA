@@ -70,3 +70,11 @@ def test_native_trainer_trains_and_calculator_evaluates(tmp_path, forces):
 def test_single_interaction_is_rejected_up_front():
     with pytest.raises(ValueError, match="num_interactions"):
         mw.build_command("D", "R", 0, num_interactions=1)
+
+
+def test_eval_interval_reaches_the_command():
+    from baselines.trainers import mace_wrapper as w
+
+    cmd = w.build_command("D", "R", 0, eval_interval=5)
+    assert cmd[cmd.index("--eval_interval") + 1] == "5"
+    assert w.build_command("D", "R", 0)[w.build_command("D", "R", 0).index("--eval_interval") + 1] == "1"

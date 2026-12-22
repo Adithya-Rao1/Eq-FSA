@@ -1,0 +1,33 @@
+#!/bin/bash
+# Worker allocation for the task queue (slurm/worker.py). One allocation runs many tasks, one per GPU, so the benchmark fits a per-user limit
+# of a few submitted jobs. SIGUSR1 arrives 10 minutes before the walltime: the worker stops claiming, lets the running tasks reach the kill time,
+# releases them (the trainers resume from their last checkpoint), and asks Slurm to requeue this job if tasks remain.
+
+#SBATCH --job-name=$TPL_JOB_NAME
+#SBATCH --partition=$TPL_PARTITION
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task=$TPL_CPUS_PER_TASK
+#SBATCH --mem=$TPL_MEM
+#SBATCH --time=$TPL_TIME
+#SBATCH --signal=B:USR1@600
+#SBATCH --requeue
+#SBATCH --open-mode=append
+#SBATCH --output=logs/%x_%j.out
+#SBATCH --error=logs/%x_%j.err
+$TPL_GRES_DIRECTIVE
+set -uo pipefail
+
+export PYTHONPATH="$TPL_REPO_DIR/src"
+cd "$TPL_QUEUE_DIR"
+
+# --signal=B: delivers to this batch shell only, so the signal is forwarded to the python worker, which does the actual stopping.
+$TPL_PYTHON -m baselines.slurm.worker --queue "$TPL_QUEUE_DIR" --resource $TPL_RESOURCE $TPL_WORKER_ARGS &
+WORKER_PID=$!
+trap 'kill -USR1 "$WORKER_PID" 2>/dev/null' USR1
+trap 'kill -TERM "$WORKER_PID" 2>/dev/null' TERM
+while kill -0 "$WORKER_PID" 2>/dev/null; do
+    wait "$WORKER_PID"
+    CODE=$?
+done
+exit "${CODE:-0}"

@@ -155,3 +155,6 @@ Most likely first problems: partition names or missing `--time` (the renderer re
 - All other hyperparameters and epoch counts are not tested. 
 - `--epochs` defaults to 1 for this test run. 
 - Per-model loss weights differ between libraries (SchNetPack 0.01 / 0.99, NequIP 1 / 1, MACE 1 / 100, EquiformerV2 20 / 100 for energy / forces) and have not been tuned yet.
+
+## 8. Full benchmark
+The full 5-seed benchmark (task queue, tuning, safety tests, open items) now has its own file: `RUNBOOK_FULL.md`. Do steps 1-4 here first.

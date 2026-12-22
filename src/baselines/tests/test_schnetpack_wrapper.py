@@ -124,3 +124,34 @@ def test_native_trainer_trains_and_calculator_evaluates(tmp_path, monkeypatch, m
     m = evaluate_file(sw.load_calculator(run), os.path.join(data, "test.xyz"), os.path.join(run, "metrics.json"))
     assert m["n_structures"] == 3 and np.isfinite(m["energy_mae_meV"])
     assert ("force_mae_meV_per_A" in m) == forces
+
+
+def test_restart_passes_last_checkpoint_as_ckpt_path(tmp_path, monkeypatch):
+    # The database step is stubbed: this test is about the config the wrapper writes, and needs neither schnetpack 2.x nor a dataset.
+    pytest.importorskip("yaml")
+    import yaml
+
+    summary = {"db": "d.db", "split": "s.npz", "n_train": 1, "n_val": 1, "n_test": 1, "has_forces": True, "fixed_composition": True}
+    monkeypatch.setattr(sw, "build_database", lambda data_dir, out_dir: summary)
+    run_dir = tmp_path / "run"
+
+    def written_ckpt_path():
+        with open(run_dir / "spk_configs" / "experiment" / "baseline.yaml") as f:
+            f.readline()
+            return yaml.safe_load(f)["run"].get("ckpt_path")
+
+    assert sw.run("schnet", "D", str(run_dir), 0, dry_run=True) == 0
+    assert written_ckpt_path() is None                       # a first start trains from scratch
+    last = sw.last_checkpoint_path(str(run_dir))
+    os.makedirs(os.path.dirname(last))
+    open(last, "wb").close()
+    assert sw.run("schnet", "D", str(run_dir), 0, dry_run=True) == 0
+    assert written_ckpt_path() == last                       # a restart resumes from the newest epoch
+
+
+def test_loss_weights_reach_the_experiment():
+    summary = {"db": "d.db", "split": "s.npz", "n_train": 1, "n_val": 1, "n_test": 1, "has_forces": True, "fixed_composition": True}
+    exp = sw.build_experiment(summary, "R", 0, energy_weight=0.5, forces_weight=2.0)
+    weights = {o["name"] if "name" in o else str(o): o for o in exp["task"]["outputs"]}
+    text = str(exp["task"]["outputs"])
+    assert "0.5" in text and "2.0" in text

@@ -136,6 +136,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--lr", type=float, default=0.005)
     p.add_argument("--r-max", type=float, default=5.0)
     p.add_argument("--model-dtype", default="float32", choices=["float32", "float64"])
+    p.add_argument("--energy-coeff", type=float, default=1.0, help="loss weight of the energy term")
+    p.add_argument("--forces-coeff", type=float, default=1.0, help="loss weight of the force term")
     p.add_argument("--dry-run", action="store_true", help="write the config, print the command, do not train")
     return p
 
@@ -143,7 +145,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     a = build_parser().parse_args(argv)
     return run(a.model, a.data_dir, a.run_dir, a.seed, a.dry_run, device=a.device, epochs=a.epochs, batch_size=a.batch_size,
-               lr=a.lr, r_max=a.r_max, model_dtype=a.model_dtype)
+               lr=a.lr, r_max=a.r_max, model_dtype=a.model_dtype, energy_coeff=a.energy_coeff, forces_coeff=a.forces_coeff)
 
 
 if __name__ == "__main__":

@@ -94,8 +94,10 @@ def test_unknown_model_and_force_field_and_image_rejected():
 
 
 def test_train_commands_pass_seed_epochs_extra_args_and_quote_paths():
-    train, evaluate = launch.train_commands("mace", "/e x", "/r", 4, 9, "--lr 0.001")[1:]
-    assert "--data-dir '/e x'" in train and "--seed 4" in train and "--epochs 9" in train and train.endswith("--lr 0.001")
+    cmds = launch.train_commands("mace", "/e x", "/r", 4, 9, "--lr 0.001")
+    train = next(c for c in cmds if "--run-dir" in c and "run_eval" not in c)
+    evaluate = cmds[-1]
+    assert "train_time.jsonl" in train and "--data-dir '/e x'" in train and "--seed 4" in train and "--epochs 9" in train and "--lr 0.001 ||" in train
     assert evaluate.startswith("[[ -f /r/metrics.json ]] || ") and "--seed 4" in evaluate
 
 
@@ -116,3 +118,30 @@ def test_launch_never_calls_sbatch_subprocess():
     call_pattern = re.compile(r"subprocess\.(run|call|Popen|check_call|check_output)\s*\(\s*\[\s*[\"']sbatch[\"']")
     code_only = "\n".join(ln for ln in inspect.getsource(launch).splitlines() if not ln.strip().startswith("#"))
     assert call_pattern.search(code_only) is None and "import subprocess" not in code_only
+
+
+def _run_train_script(tmp_path, train_exit):
+    import subprocess
+
+    from baselines.slurm.launch import train_commands
+
+    export, run = tmp_path / "export", tmp_path / "run"
+    export.mkdir()
+    (export / "split.json").write_text("{}")
+    lines = ["set -e", f"sing() {{ sleep 0.1; return {train_exit}; }}"] + train_commands("mace", str(export), str(run), 0, 1)
+    # the evaluation step is not under test: make `sing` succeed for it and create metrics.json
+    script = "\n".join(lines[:2] + [l.replace("sing python -m baselines.evaluation.run_eval", "touch " + str(run / "metrics.json") + " #") for l in lines[2:]])
+    return subprocess.run(["bash", "-c", script], capture_output=True, text=True), run
+
+
+def test_train_script_records_wall_time_on_success_and_on_failure(tmp_path):
+    import json
+
+    ok, run = _run_train_script(tmp_path / "a", 0) if (tmp_path / "a").mkdir() is None else None
+    assert ok.returncode == 0, ok.stderr
+    (rec,) = [json.loads(l) for l in (run / "train_time.jsonl").read_text().splitlines()]
+    assert rec["ok"] is True and rec["seconds"] >= 0 and (run / "metrics.json").exists()
+    (tmp_path / "b").mkdir()
+    bad, run_b = _run_train_script(tmp_path / "b", 3)
+    assert bad.returncode == 1 and not (run_b / "metrics.json").exists()      # a failed training never reaches the evaluation
+    assert json.loads((run_b / "train_time.jsonl").read_text())["ok"] is False

@@ -17,7 +17,7 @@ import pytest
 from baselines.datasets.splits import RMD17_MOLECULES
 from baselines.slurm import campaign, launch
 
-SEEDS = 3
+SEEDS = len(campaign.DEFAULT_SEEDS)  # 5: the default was raised from 3 for the full benchmark
 RMD17_COUNT = 10
 MD22_COUNT = 7
 N_MODELS = 6  # schnet, painn, nequip, allegro, mace, equiformerv2
@@ -33,7 +33,7 @@ def test_job_counts_match_the_hand_derived_matrix():
     n = lambda phase, **kw: len(campaign.expand_phase(phase, **kw))  # noqa: E731
     assert n("phase0_smoke") == 4
     assert n("phase1_export") == 1 + RMD17_COUNT + MD22_COUNT + 1 + 1  # qm9, rmd17, md22, spice, ani1x
-    assert n("phase2_train_calibration") == N_MODELS * (1 + RMD17_COUNT + MD22_COUNT) * SEEDS == 324
+    assert n("phase2_train_calibration") == N_MODELS * (1 + RMD17_COUNT + MD22_COUNT) * SEEDS == 540
     assert n("phase2_train_spice") == N_MODELS * SEEDS
     assert n("phase2_train_ani1x") == N_MODELS * SEEDS
     assert n("phase3_classical") == 2 * (RMD17_COUNT + MD22_COUNT + 1)  # gaff2 + openff, no seeds
@@ -197,7 +197,7 @@ def test_train_script_trains_then_evaluates_and_skips_evaluation_once_metrics_ex
     assert "baselines.trainers.nequip_wrapper --model nequip" in lines[0] and "--epochs 7" in lines[0] and "--seed 0" in lines[0]
     assert "baselines.evaluation.run_eval --model nequip" in lines[1] and "metrics.json" in lines[1]
     run_dir = tmp_path / "runs" / job.phase / job.run_name
-    run_dir.mkdir(parents=True)  # the template's own `mkdir -p "$WORKDIR"` does this before the command list runs
+    run_dir.mkdir(parents=True, exist_ok=True)  # the template's own `mkdir -p "$WORKDIR"` does this before the command list runs
     (run_dir / "metrics.json").write_text("{}")
     again = _run_job_body(script, tmp_path)  # a chained copy of a finished run: training is a wrapper no-op, evaluation is skipped
     assert again.returncode == 0 and sum(ln.startswith("SING") for ln in again.stdout.splitlines()) == 1  # training call only
@@ -213,9 +213,12 @@ def test_a_failed_or_unfinished_training_never_reaches_the_evaluation(tmp_path):
 
 
 def test_wrappers_that_serve_one_model_get_no_model_flag(tmp_path):
-    assert "--model" not in " ".join(launch.train_commands("mace", "/e", "/r", 0, 1)[1].split("--data-dir")[0:1])
-    assert "--model schnet" in launch.train_commands("schnet", "/e", "/r", 0, 1)[1]
-    assert "--model" not in launch.train_commands("equiformerv2", "/e", "/r", 0, 1)[1].split("--data-dir")[0]
+    def train_line(model):
+        return next(c for c in launch.train_commands(model, "/e", "/r", 0, 1) if "--run-dir" in c and "run_eval" not in c)
+
+    assert "--model" not in train_line("mace").split("--data-dir")[0]
+    assert "--model schnet" in train_line("schnet")
+    assert "--model" not in train_line("equiformerv2").split("--data-dir")[0]
 
 
 def test_classical_script_uses_the_charge_cache_and_the_export(tmp_path):

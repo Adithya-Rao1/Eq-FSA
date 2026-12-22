@@ -1,8 +1,7 @@
 from __future__ import annotations
 
 # fairchem-core 1.2.0:
-#  - non-periodic graphs go through torch_geometric.nn.radius_graph, so every structure is placed in a vacuum cell padded by `pad = cutoff` on each side, which keeps
-#    periodic images farther apart than the cutoff and therefore changes no energy or force. The same padding is applied inside the ASE calculator used for evaluation 
+#  - non-periodic graphs run through radius_graph in a vacuum cell padded by `pad = cutoff`, so periodic images never interact; the evaluation calculator pads the same way
 #  - per-element reference energies and normalizers are fitted by the trainer from the training set
 #  - avg_num_nodes / avg_degree default to OC20 constants and measured from the training frames here.
 
@@ -14,6 +13,8 @@ import sys
 
 import numpy as np
 import yaml
+
+from baselines.trainers.ckpt_guard import drop_unreadable
 
 TIMESTAMP_ID = "run"
 TRAIN_DONE = "TRAIN_DONE"
@@ -38,8 +39,7 @@ def read_split_record(data_dir: str) -> dict:
 
 
 def pad_cell(atoms, pad: float):
-    # Returns a copy in an orthorhombic vacuum cell with `pad` of empty space on every side and pbc on. 
-    # Atoms stay at their relative positions (rigid translation only), so any translation-invariant model sees the identical geometry.
+    # Copy in an orthorhombic vacuum cell padded by `pad`, pbc on; rigid translation only, so translation-invariant models see the identical geometry.
     out = atoms.copy()
     pos = out.get_positions()
     lo, hi = pos.min(axis=0), pos.max(axis=0)
@@ -55,7 +55,7 @@ def measure_graph_stats(frames, cutoff: float, max_frames: int = 1000) -> dict:
     frames = frames[:max_frames]
     degrees = []
     for a in frames:
-        i = neighbor_list("i", a, cutoff)  # non-periodic, so no image contributions
+        i = neighbor_list("i", a, cutoff)
         degrees.append(len(i) / len(a))
     return {"avg_num_nodes": float(np.mean([len(a) for a in frames])), "avg_degree": float(np.mean(degrees))}
 
@@ -74,7 +74,7 @@ def build_databases(data_dir: str, out_dir: str, cutoff: float) -> dict:
     for name, items in frames.items():
         path = os.path.join(out_dir, f"{name}.db")
         if os.path.exists(path):
-            os.remove(path)  # rebuilt from the exported files every time
+            os.remove(path)
         with ase.db.connect(path) as db:
             for a in items:
                 padded = pad_cell(a, cutoff)
@@ -135,7 +135,7 @@ def build_config(
     }
     optim.update(optim_overrides or {})
     if optim["eval_every"] is None:
-        del optim["eval_every"]  # library default: once per epoch
+        del optim["eval_every"]
     return {
         "trainer": "forces" if has_forces else "energy",
         "dataset": {"train": {**split("train"), "transforms": transforms}, "val": split("val"), "test": split("test")},
@@ -143,8 +143,7 @@ def build_config(
         "evaluation_metrics": {"metrics": metrics, "primary_metric": "forces_mae" if has_forces else "energy_mae"},
         "model": {"name": "hydra", "backbone": backbone, "heads": heads},
         "optim": optim, "logger": "tensorboard",
-        # the library saves its own test-set predictions in float16 by default, which overflows to -inf beyond |65504| eV
-        # Has ~8 eV resolution near 1e4 eV; evaluation here goes through the calculator.
+        # the library saves test predictions in float16: overflow beyond |65504| eV and ~8 eV resolution near 1e4 eV (evaluation uses the calculator instead)
         "task": {"prediction_dtype": "float32"},
     }
 
@@ -179,6 +178,7 @@ def run(data_dir: str, run_dir: str, seed: int, dry_run: bool = False, cutoff: f
     cfg_path = write_config(cfg, run_dir)
     with open(os.path.join(run_dir, "wrapper.json"), "w") as f:
         json.dump({"cutoff": cutoff, "has_forces": summary["has_forces"]}, f)
+    drop_unreadable(os.path.join(checkpoint_dir(run_dir), "*.pt"))
     resume = os.path.exists(os.path.join(checkpoint_dir(run_dir), "checkpoint.pt"))
     cmd = build_command(cfg_path, run_dir, seed, device, resume)
     print("[equiformerv2] " + " ".join(cmd))

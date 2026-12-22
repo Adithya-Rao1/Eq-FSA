@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-# After running phases (via Slurm or run_local), verify that every job left what it should under the scratch root and that no job log shows an error.
-# Read-only; exits 0 only if everything expected is present and sane. Uses the same phase / filter arguments as slurm.campaign.
 
 import argparse
 import json
@@ -75,11 +73,13 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Check that the jobs of the given phases produced complete, sane outputs under the scratch root.")
     p.add_argument("--phase", nargs="+", required=True, choices=list(campaign.PHASES))
     p.add_argument("--scratch-root", required=True)
-    p.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2])
+    p.add_argument("--seeds", type=int, nargs="+", default=list(campaign.DEFAULT_SEEDS))
     p.add_argument("--models", nargs="+", default=None)
     p.add_argument("--datasets", nargs="+", default=None, choices=list(campaign.DATASET_FAMILIES))
     p.add_argument("--only", nargs="+", default=None, help="exact dataset ids to keep, e.g. rmd17:aspirin")
     p.add_argument("--pilot", action="store_true")
+    p.add_argument("--cap", action="append", default=None, metavar="FAMILY=TRAIN,VAL,TEST", help="same caps that were given to campaign")
+    p.add_argument("--exclude", nargs="+", default=[], help="same --exclude that was given to campaign")
     p.add_argument("--spice-file", default=campaign.SPICE_FILENAME)
     p.add_argument("--ani1x-file", default=campaign.ANI1X_FILENAME)
     p.add_argument("--log-dir", nargs="*", default=None,
@@ -93,7 +93,7 @@ def main(argv: list[str] | None = None) -> int:
     jobs: list[Job] = []
     for phase in a.phase:
         jobs += campaign.expand_phase(phase, tuple(a.seeds), a.spice_file, a.ani1x_file, tuple(a.models) if a.models else None,
-                                      tuple(a.datasets) if a.datasets else None, a.pilot)
+                                      tuple(a.datasets) if a.datasets else None, a.pilot, caps=campaign.parse_caps(a.cap), exclude=tuple(a.exclude))
     if a.only:
         jobs = [j for j in jobs if j.job_type == "smoke_test" or j.dataset in a.only]
     if not jobs:

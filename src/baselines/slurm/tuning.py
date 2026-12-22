@@ -1,0 +1,101 @@
+from __future__ import annotations
+
+# Grid per (model, family) on one representative instance; selection uses validation error only and recomputes the grid to map run tags back to flags. Stdlib only.
+
+import glob
+import itertools
+import json
+import os
+import re
+from typing import Optional
+
+REPRESENTATIVE = {"qm9": "qm9", "rmd17": "rmd17:aspirin", "md22": "md22:Ac-Ala3-NHMe", "ani1x": "ani1x", "spice": "spice"}
+DEFAULT_LR = {"schnet": 1e-3, "painn": 1e-3, "nequip": 5e-3, "allegro": 5e-3, "mace": 1e-2, "equiformerv2": 4e-4}
+ENERGY_FLAG = {"schnet": ("--energy-weight", 0.01), "painn": ("--energy-weight", 0.01), "nequip": ("--energy-coeff", 1.0),
+               "allegro": ("--energy-coeff", 1.0), "mace": ("--energy-weight", 1.0), "equiformerv2": ("--energy-coeff", 20.0)}
+SCOPES = ("none", "short", "full")
+LR_FACTORS = {"short": (0.5, 1.0, 2.0), "full": (0.25, 0.5, 1.0, 2.0)}
+ENERGY_FACTORS = {"short": (1.0,), "full": (1.0, 0.1)}
+DEFAULT_TUNE_EPOCHS = {"short": 3, "full": 10}
+
+
+def _tag_number(x: float) -> str:
+    return f"{x:.3g}".replace("-", "m").replace("+", "").replace(".", "p")
+
+
+def grid(model: str, family: str, scope: str) -> list[tuple[str, dict]]:
+    """[(tag, {flag: value})]; the untuned default comes first, so tuning can only match or beat it."""
+    if scope == "none":
+        return []
+    if scope not in SCOPES:
+        raise ValueError(f"tune scope must be one of {SCOPES}, got {scope!r}")
+    lr0 = DEFAULT_LR[model]
+    flag, e0 = ENERGY_FLAG[model]
+    energy_factors = (1.0,) if family == "qm9" else ENERGY_FACTORS[scope]
+    out = []
+    for lf, ef in itertools.product(LR_FACTORS[scope], energy_factors):
+        args = {"--lr": lr0 * lf}
+        if ef != 1.0:
+            args[flag] = e0 * ef
+        out.append((f"lr{_tag_number(lr0 * lf)}" + (f"_e{_tag_number(e0 * ef)}" if ef != 1.0 else ""), args))
+    out.sort(key=lambda t: (t[0] != f"lr{_tag_number(lr0)}",))
+    return out
+
+
+_TUNE_RUN = re.compile(r"^(?P<model>[a-z0-9]+)_(?P<export>.+)_tune-(?P<tag>[^_]+(?:_e[^_]+)?)_s\d+$")
+
+
+def select(runs_root: str, scope: str, out_dir: str, production_epochs: Optional[int] = None, log=print) -> dict[str, dict]:
+    best: dict[tuple, tuple[float, str, dict]] = {}
+    seen: dict[tuple, int] = {}
+    for path in sorted(glob.glob(os.path.join(runs_root, "phase1b_tune", "*", "metrics.json"))):
+        m = _TUNE_RUN.match(os.path.basename(os.path.dirname(path)))
+        if not m:
+            continue
+        family = next((f for f in REPRESENTATIVE if m["export"] == f or m["export"].startswith((f + "_", f + "-"))), None)
+        if family is None or m["model"] not in DEFAULT_LR:
+            continue
+        args = dict(grid(m["model"], family, scope)).get(m["tag"])
+        if args is None:
+            log(f"[tuning] {path}: tag {m['tag']!r} is not in the {scope} grid; ignored")
+            continue
+        with open(path) as f:
+            val = (json.load(f) or {}).get("val")
+        if not val:
+            continue
+        error = val.get("energy_mae_meV") if family == "qm9" else val.get("force_mae_meV_per_A")
+        if error is None or error != error:
+            continue
+        key = (m["model"], family)
+        seen[key] = seen.get(key, 0) + 1
+        if key not in best or error < best[key][0]:
+            best[key] = (error, m["tag"], args)
+    written: dict[str, dict] = {}
+    os.makedirs(out_dir, exist_ok=True)
+    for (model, family), (error, tag, args) in sorted(best.items()):
+        content = {"args": args, "note": f"tuned on {REPRESENTATIVE[family]} seed 0, best of {seen[(model, family)]} by validation error {error:.4g} (tag {tag})"}
+        if production_epochs is not None:
+            content["epochs"] = production_epochs
+        name = f"{model}_{family}.json"
+        with open(os.path.join(out_dir, name), "w") as f:
+            json.dump(content, f, indent=1)
+        written[name] = content
+        log(f"[tuning] {name}: {tag} ({error:.4g}) of {seen[(model, family)]} finished runs")
+    return written
+
+
+def main(argv: Optional[list[str]] = None) -> int:
+    import argparse
+    p = argparse.ArgumentParser(description="Write <model>_<family>.json hparams files from finished phase1b_tune runs (validation error only).")
+    p.add_argument("--runs-root", required=True)
+    p.add_argument("--out-dir", required=True, help="e.g. $HOME/scratch/tuning; pass it to campaign via --hparams-dir after the repo defaults")
+    p.add_argument("--scope", choices=("short", "full"), required=True, help="the scope the tuning runs were launched with")
+    p.add_argument("--production-epochs", type=int, default=None, help="epochs written into the files (the tuning runs use only a few)")
+    a = p.parse_args(argv)
+    written = select(a.runs_root, a.scope, a.out_dir, a.production_epochs)
+    print(f"[tuning] wrote {len(written)} file(s) to {a.out_dir}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

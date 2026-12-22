@@ -1,7 +1,6 @@
 from __future__ import annotations
 
-# https://docs.python.org/3/library/string.html#template-strings. Every job runs through one template, slurm/templates/job.sbatch.tmpl;
-# this module builds the command list for each job type.
+# Builds the command list per job type; every job renders through slurm/templates/job.sbatch.tmpl (string.Template).
 
 import argparse
 import os
@@ -11,11 +10,12 @@ from typing import NamedTuple
 
 TEMPLATES_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "templates")
 JOB_TEMPLATE = "job.sbatch.tmpl"
+WORKER_TEMPLATE = "worker.sbatch.tmpl"
 
 
 class ModelSpec(NamedTuple):
-    image: str  # image name without .sif
-    module: str  # native-trainer wrapper (python -m <module>)
+    image: str
+    module: str
     takes_model_flag: bool  # SchNetPack and NequIP/Allegro wrappers serve two models and need --model
 
 
@@ -29,16 +29,17 @@ MODEL_SPECS: dict[str, ModelSpec] = {
 }
 CLASSICAL_IMAGE = "mlip-classical"
 CLASSICAL_FORCEFIELDS = ("gaff2", "openff")
-EXPORT_IMAGE = "mlip-mpnn"  # torch (dataset loaders) + ase + h5py + rdkit; the export needs no GPU
+EXPORT_IMAGE = "mlip-mpnn"
 SMOKE_IMAGES = ("mlip-legacy", "mlip-mpnn", "mlip-transformer", "mlip-classical")
 
-# Known Burgundy partitions
 _PARTITION_DEFAULT_TIME = {
     "debugq": "00:30:00",       
     "gpu_a40-test": "02:00:00", 
     "stingy": "05:00:00",        
     "gpu_v100s": "5-00:00:00",   
     "gpu_a100": "5-00:00:00",    
+    "tiny": "5-00:00:00",
+    "batch": "3-00:00:00",
 }
 _SMOKE_TEST_DEFAULT_TIME = "00:15:00"
 _SMOKE_IMPORTS = {
@@ -84,8 +85,7 @@ def _require_export(export_dir: str) -> str:
 
 
 def train_commands(model: str, export_dir: str, run_dir: str, seed: int, epochs: int, extra_args: str = "") -> list[str]:
-    # Train, then evaluate. The wrappers resume from their own checkpoints and exit at once when the run is finished, so re-running this
-    # script (a chained copy after the walltime cap) is safe; set -e keeps a failed or unfinished training from reaching the evaluation.
+    # Wrappers resume and exit at once when finished, so a re-run is safe; set -e keeps a failed training from reaching the evaluation.
     spec = _check_model(model)
     train = ["sing", "python", "-m", spec.module]
     if spec.takes_model_flag:
@@ -95,7 +95,12 @@ def train_commands(model: str, export_dir: str, run_dir: str, seed: int, epochs:
         train.append(extra_args)
     evaluate = ["sing", "python", "-m", "baselines.evaluation.run_eval", "--model", model, "--data-dir", q(export_dir), "--run-dir", q(run_dir),
                 "--out", q(run_dir + "/metrics.json"), "--seed", str(seed)]
-    return [_require_export(export_dir), " ".join(train), f"[[ -f {q(run_dir + '/metrics.json')} ]] || " + " ".join(evaluate)]
+    # Wall time of every training invocation is appended to train_time.jsonl (a resumed run adds a line), and run_eval folds the sum into metrics.json.
+    log = q(run_dir + "/train_time.jsonl")
+    timed = [f"mkdir -p {q(run_dir)}", "T0=$(date +%s)",
+             " ".join(train) + f" || {{ echo \"{{\\\"seconds\\\": $(( $(date +%s) - T0 )), \\\"ok\\\": false}}\" >> {log}; exit 1; }}",
+             f"echo \"{{\\\"seconds\\\": $(( $(date +%s) - T0 )), \\\"ok\\\": true}}\" >> {log}"]
+    return [_require_export(export_dir), *timed, f"[[ -f {q(run_dir + '/metrics.json')} ]] || " + " ".join(evaluate)]
 
 
 def classical_commands(forcefield: str, export_dir: str, run_dir: str, charge_cache: str) -> list[str]:
@@ -122,6 +127,26 @@ def render_sbatch(
         "TPL_IMAGE_PATH": image, "TPL_WORKDIR": run_dir, "TPL_DIGEST_SIDECAR": digest_sidecar or f"{image}.sha256",
         "TPL_SCRATCH_ROOT": scratch_root, "TPL_REPO_DIR": repo_dir, "TPL_COMMANDS": "\n".join(commands),
     }
+    return Template(template_text).safe_substitute(mapping)
+
+
+def render_worker_sbatch(
+    *, job_name: str, partition: str, resource: str, queue_dir: str, repo_dir: str, gpus: int, cpus_per_task: int, mem: str, time: str | None,
+    worker_args: str = "", requeue: bool = True, python: str = "python3",
+) -> str:
+    resolved_time = time or _PARTITION_DEFAULT_TIME.get(partition)
+    if resolved_time is None:
+        raise ValueError(f"--time is required for unknown partition {partition!r} (no default known)")
+    with open(os.path.join(TEMPLATES_DIR, WORKER_TEMPLATE)) as f:
+        template_text = f.read()
+    args = " ".join(part for part in (worker_args, "--requeue" if requeue else "") if part)
+    mapping = {
+        "TPL_JOB_NAME": job_name, "TPL_PARTITION": partition, "TPL_CPUS_PER_TASK": str(cpus_per_task), "TPL_MEM": mem, "TPL_TIME": resolved_time,
+        "TPL_GRES_DIRECTIVE": f"#SBATCH --gres=gpu:{gpus}" if resource == "gpu" and gpus else "", "TPL_RESOURCE": resource,
+        "TPL_QUEUE_DIR": queue_dir, "TPL_REPO_DIR": repo_dir, "TPL_WORKER_ARGS": args, "TPL_PYTHON": python,
+    }
+    if not requeue:
+        template_text = template_text.replace("#SBATCH --requeue\n", "")
     return Template(template_text).safe_substitute(mapping)
 
 

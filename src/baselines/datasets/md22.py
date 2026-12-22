@@ -1,8 +1,8 @@
-# MD22 loader. Chmiela et al., "Accurate global machine learning force fields for molecules with hundreds of atoms," Sci. Adv. 9, eadf0873 (2023) / arXiv:2209.14865.
-# Used paper training set sizes here as a seeded random draw of that many frames per molecule; everything else is split 50/50 val/test.
+# MD22 (Chmiela et al., Sci. Adv. 9, eadf0873, 2023): paper training sizes drawn at random per molecule, the rest split 50/50 into val/test.
 from __future__ import annotations
 
 import os
+import warnings
 
 import numpy as np
 import torch
@@ -24,6 +24,26 @@ MD22_TRAIN_SIZE: dict[str, int] = {
     "double-walled_nanotube": 800,
 }
 MD22_SPLIT_SEED = 0
+_ACCEPTED_LENGTH_UNITS = {"ang", "angstrom", "a", "å"}
+_ACCEPTED_ENERGY_UNITS = {"kcal/mol", "kcal_mol", "kcalmol"}
+
+
+def _label(data, key: str) -> str | None:
+    if key not in data.files:
+        return None
+    return str(np.asarray(data[key]).reshape(-1)[0]).strip().lower()
+
+
+def check_md22_units(data, npz_path: str) -> None:
+    """The loader assumes kcal/mol and Angstrom: a conflicting r_unit/e_unit label stops the run, unlabeled files only warn."""
+    r_unit, e_unit = _label(data, "r_unit"), _label(data, "e_unit")
+    if r_unit is None and e_unit is None:
+        warnings.warn(f"{npz_path}: no r_unit / e_unit labels; assuming Angstrom and kcal/mol", stacklevel=2)
+        return
+    if r_unit is not None and r_unit not in _ACCEPTED_LENGTH_UNITS:
+        raise ValueError(f"{npz_path}: r_unit is {r_unit!r}, the loader assumes Angstrom")
+    if e_unit is not None and e_unit not in _ACCEPTED_ENERGY_UNITS:
+        raise ValueError(f"{npz_path}: e_unit is {e_unit!r}, the loader assumes kcal/mol")
 
 
 class MD22Dataset(Dataset):
@@ -71,6 +91,7 @@ def load_md22(root: str, molecule: str, seed: int = MD22_SPLIT_SEED) -> tuple[Da
         )
 
     data = np.load(npz_path)
+    check_md22_units(data, npz_path)
     positions = torch.from_numpy(np.asarray(data["R"])).float()                
     atomic_numbers = torch.from_numpy(np.asarray(data["z"])).long()
     energies_raw = torch.from_numpy(np.asarray(data["E"])).double().reshape(-1)   

@@ -1,0 +1,210 @@
+\documentclass[10pt]{article}
+\usepackage[margin=2.2cm,landscape]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{booktabs,longtable,array,xcolor}
+\usepackage[hidelinks]{hyperref}
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\newcommand{\st}[1]{\textbf{#1}}
+\title{Paper experiment outline (draft 3)}
+\date{}
+\begin{document}
+\maketitle
+
+Every experiment runs through the baseline pipeline (export, native trainer, shared evaluator, \texttt{metrics.json}, aggregator) on the task queue of \texttt{RUNBOOK\_FULL.md}, with 5 seeds. Eq-FSA joins by adding one model name. Nothing below is built yet; this document is for review.
+
+\textbf{Rules fixed so far:}
+\begin{itemize}
+\item No MD in the paper.
+\item Every number in the paper is produced by us. Literature is used only to choose protocols, datasets and baselines, never to quote results.
+\item The long-range baselines are run by us, and we must be able to recreate each one.
+\item No commercial licenses: COSMO-RS means openCOSMO-RS, not COSMOtherm.
+\end{itemize}
+
+\textbf{Status words:} \st{DONE} runs today; \st{LOADER} needs a dataset loader and export; \st{CODE} needs new code; \st{LOCATE} the data file is not yet confirmed; \st{ASK} needs your decision (last section). Items marked (unverified) were not confirmed against a primary source and must be checked before use.
+
+\textbf{Latest decisions (override anything below that disagrees):}
+\begin{itemize}
+\item The 8 long-range sets stay as listed; OE62 is dropped; 4G-HDNNP stays as a baseline.
+\item SN2: 90/10 split with train and test kept dissimilar (design in \texttt{PLAN\_WAVES.md} section 4).
+\item Solvation: FreeSolv's bundled GAFF column only, no alchemical runs; COSMO-RS and xtb are deferred until an ORCA 6 license is confirmed.
+\item Charge: SpookyNet-style charge embedding for SchNet and PaiNN, plus a ``no charge input'' row.
+\item Work plan, waves and gates: \texttt{PLAN\_WAVES.md}.
+\end{itemize}
+
+\section{Where the benchmarks come from (diversity check)}
+Papers surveyed: RSA (arXiv:2510.13055), LES (2408.15165), LES charges (2412.15455), PSWF-LR (2606.06617), EquiEwald (2603.18389), LES perspective (2512.18029). Sets used by two or more of them are the de facto standard; sets used only by RSA are marked.
+
+\begin{longtable}{P{8.5cm}P{9cm}P{6cm}}
+\toprule
+Set & Papers that use it & Standard?\\
+\midrule\endhead
+Charged and polar dimers, train 5--12~\AA, test 12--15~\AA & RSA, LES, LES charges, PSWF-LR, EquiEwald (different monomers) & yes, 5 papers\\
+Ko et al.\ charge-transfer set (C$_{10}$H$_2$/C$_{10}$H$_3^+$, Ag$_3^{+/-}$, Na$_{8/9}$Cl$^+_8$, Au$_2$--MgO) & LES charges, PSWF-LR, perspective & yes, 3 papers; the perspective notes it may not be hard enough\\
+Random charges & RSA, LES charges, PSWF-LR & yes, 3 papers\\
+Liquid NaCl (1014 configs) & RSA, LES & yes, 2 papers\\
+Bulk water (64 molecules) & RSA, LES, perspective (RPBE-D3, a second dataset) & yes, 3 papers\\
+SPICE polar dipeptides & LES charges, PSWF-LR & yes, 2 papers\\
+SN2 reactions (PhysNet data) & RSA only & no\\
+Phosphorene exfoliation & RSA only & no\\
+OE62 & perspective mentions it via Ewald message passing; numbers not read & candidate, ASK 1\\
+\bottomrule
+\end{longtable}
+
+Six of the eight sets recur across independent groups; SN2 and phosphorene are RSA-specific. Keep them for the direct RSA comparison (you asked to recreate RSA), or swap one for OE62 (ASK 1).
+
+\section{Protocol rules for every experiment}
+\begin{enumerate}
+\item Models: MACE, NequIP, Allegro, SchNet, PaiNN, EquiformerV2, plus the long-range baselines of section~\ref{sec:lr}, then Eq-FSA. 5 seeds.
+\item Metrics: energy and force MAE and RMSE (meV/atom, meV, meV/\AA).
+\item Receptive-field control (RSA style): compare at equal total receptive field, cutoff times layers.
+\item Tiny sets (10 dimer frames): seeds vary initialization only, since the split is fixed by the protocol.
+\item Charge states: see section~\ref{sec:charge}.
+\end{enumerate}
+
+\section{E1 Standard accuracy}
+rMD17 (10 molecules), MD22 (7), QM9 (energy only), ANI-1x (capped), SPICE (capped). All \st{DONE}; MD22 and SPICE caps are ASK 4.
+
+\section{E2 Long-range benchmarks}
+\begin{longtable}{P{0.9cm}P{4.2cm}P{4.3cm}P{2.6cm}P{6.8cm}P{2.6cm}}
+\toprule
+Id & System & Protocol & Reference level & Data location & Status\\
+\midrule\endhead
+E2a & Dimer binding curves, one dimer per class CC, CP, PP, CA, PA, AA (LES and RSA use the first three) & periodic cubic box 30~\AA; train 10 frames at 5--12~\AA, test 3 frames at 12--15~\AA; energy and forces & HSE06 + many-body dispersion (LES) & \texttt{fit-lode/lode-datasets/\{train,test\}-id\{0,2,3,4,5,6\}.xyz} in github.com/BingqingCheng/cace-lr-fit (CC BY-NC 4.0, academic use allowed); origin is the BioFragment Database (Burns et al., JCP 2017); no README in that folder, so class order and provenance must be checked & LOADER\\
+E2b & SN2 reactions, F and I ions & 1-D binding curve along the reaction coordinate (RSA); we need a train/test rule & DSD-BLYP-D3(BJ)/def2-TZVP & Zenodo 10.5281/zenodo.2605341, \texttt{sn2\_reactions.npz}, 119~MB, 452,709 structures, CC BY-4.0 & LOADER; subset rule ASK 5\\
+E2c & Random charges, 128 atoms (64 at $+1\,e$, 64 at $-1\,e$), Coulomb plus repulsive LJ & generator after LODE (Grisafi and Ceriotti 2019); split not given in any paper read & exact classical & none; the RSA repo has no generator (not found) & CODE (generator)\\
+E2d & Liquid NaCl, 64 Na + 64 Cl, 1014 configs & 80\% train / 20\% validation (RSA, LES) & not found & Faller, Kaltak, Kresse, JCP 2024, doi 10.1063/5.0245615; no download link found (the cace-lr-fit \texttt{NaCl.xyz} is in a \texttt{4hdnnp} folder, so it is probably the Na$_{8/9}$Cl$^+$ cluster, not this set; unverified) & LOCATE\\
+E2e & Ko et al.\ set: C$_{10}$H$_2$/C$_{10}$H$_3^+$, Ag$_3^{+/-}$, Na$_{8/9}$Cl$^+_8$, Au$_2$ on MgO(001) & 90\% train / 10\% test & not found & Ko et al., Nat.\ Commun.\ 2021, doi 10.1038/s41467-020-20427-2 (page blocked for me); possibly in cace-lr-fit (\texttt{fit-4hdnnp-NaCl}, \texttt{fit-charged-dimer}; unverified) & LOCATE\\
+E2f & Bulk water, 1593 configs of 64 molecules (RSA, LES) and RPBE-D3 water, 604 train / 50 test (perspective) & learning curves & revPBE0-D3 and RPBE-D3 & \texttt{fit-water/water.xyz} in cace-lr-fit (size and which dataset: unverified); Cheng et al., PNAS 2019 & LOCATE\\
+E2g & SPICE polar dipeptides: 12 dipeptides with one positive and one negative residue, 50 conformers each & test glu-arg, 10\% of the rest as validation (unverified, from a summary) & SPICE level & our SPICE export & LOADER\\
+E2h & Phosphorene exfoliation curve & interlayer separation along [010], layers fixed & DFT + MBD & Deringer, Caro, Cs\'anyi, Nat.\ Commun.\ 2020 (GAP-RSS data); link not found & LOCATE\\
+E2i & Optional: OE62 & not read & not read & Stuke et al., Sci.\ Data 2020; page blocked for me & ASK 1\\
+E2j & Optional: KF(aq) electrolytes, Cu-BTA, AIMD-Chig, buckyball catcher (already in MD22) & from LES charges, PSWF-LR, EquiEwald & various & not located & ASK 3\\
+\bottomrule
+\end{longtable}
+
+\textbf{Cutoff sweep E2k} (\st{CODE}): rerun E2c, E2d, E2f with cutoff 3, 4.5, 6, 8~\AA{} for every baseline, to show a bigger cutoff does not replace a long-range channel.
+
+\textbf{Dropped with MD:} water RDF and dielectric response, interface slabs, runtime-in-MD benchmarks.
+
+\subsection*{RSA code available for inspiration (github.com/rfhari/reciprocal\_space\_attention, MIT; read, not run)}
+\begin{itemize}
+\item \texttt{mace/modules/rsa.py}, class \texttt{ReciprocalSpaceAttention(node\_irreps, r\_max, hidden=64, lebedev\_M=6)}: one linear Q/K/V projection, rotation of Q and K by the phase of each $k$-vector (RoPE style), per-graph sum over atoms, learned scale \texttt{alpha}, LayerNorm and SiLU.
+\item $k$-vectors come from \texttt{EwaldPotentialTriclinic(auto\_sigma=True, eps\_real=1e-3, auto\_cut=True, eps\_k=1e-4, \ldots)} in \texttt{k\_frequencies\_triclinic.py} (not read), so the $k$-count is set by tolerances, not a flag.
+\item It is wired into every MACE interaction layer with a learned sigmoid gate that mixes the short-range and long-range node features.
+\item The repo is a full MACE fork with no requirements file, no datasets, no data loaders, no run instructions, and no RSA-specific tests. From reading the code (not running it): \texttt{MACE.forward} calls \texttt{self.efa[i](node\_feats\_x, data)} with the arguments in the wrong order, \texttt{hidden=None} is passed to a constructor that does \texttt{int(hidden)}, and \texttt{--enable\_cueq} would raise a NameError. \texttt{ScaleShiftMACE} uses the correct call order. Our recreation is therefore a clean reimplementation, not a checkout.
+\end{itemize}
+
+\section{Long-range baselines (we run these ourselves)}\label{sec:lr}
+Survey result: pick four, plus RSA itself since the paper builds on it. ``Best'' is judged from how often the independent papers benchmark a method and what the perspective (2512.18029) says: LES and LOREM have some of the lowest errors on the Ko et al.\ sets, with the caveat that comparisons use different short-range backbones and are largely self-reported.
+
+\begin{longtable}{P{3.2cm}P{5.6cm}P{5.6cm}P{3.6cm}P{5.5cm}}
+\toprule
+Baseline & Mechanism & Code and license & Plug-in backbones & Our plan\\
+\midrule\endhead
+LES (latent Ewald summation) & MLP gives each atom a latent scalar $q$; an Ewald sum of $q$ gives the long-range energy; no charge labels & \texttt{ChengUCB/les} (CC BY-NC 4.0); MACELES lives in ACEsuit/mace main (MIT); NequIP-LES and an Allegro variant exist & MACE, NequIP, Allegro; SchNet and PaiNN not verified & run on MACE and NequIP (native, no new library work); LES on PaiNN and SchNet is CODE\\
+LOREM (metatrain) & long-range equivariant messages & metatrain, BSD-3, pip and conda; only its name and presence were verified, not the model details & its own architecture & run as a standalone baseline; read details before coding\\
+LODE & Coulomb or $1/r^p$ potential fields by Ewald, expanded on local basis functions; no learned charges (Grisafi and Ceriotti, JCP 2019, doi 10.1063/1.5128375; Huguenin-Dumittan 2023 for the equivariant version) & featomic (successor of rascaline, BSD-3) has a LODE spherical expansion; torch-pme (BSD-3) does the Ewald/PME part; no packaged LODE model found & descriptor-based, not message passing & build descriptor + linear or MLP head with featomic, as in the original paper; CODE\\
+Ewald message passing (Kosmala et al., ICML 2023) & learnable filters on the reciprocal-space structure factor of atom features, back-transformed to messages & arXiv ID, code and license not verified & PaiNN and eSCN used in the papers read & find the repo, then implement on SchNet and PaiNN; CODE\\
+RSA & linear-time attention in Fourier space (section 4) & MIT, buggy fork & MACE in the repo; claimed backbone-agnostic & clean reimplementation as an add-on module for MACE, SchNet, PaiNN (CODE)\\
+Optional: 4G-HDNNP (Ko et al.) & charge equilibration with learned electronegativities, trained on reference partial charges & not verified & HDNNP only & drop unless you want it (ASK 2)\\
+Dropped: DPLR & Wannier centers, insulators only, needs Wannier labels & DeePMD-kit & DeePMD & not run\\
+\bottomrule
+\end{longtable}
+
+Two ways to use an add-on: the add-on module on top of a backbone (LES, RSA, Ewald MP on MACE/PaiNN/SchNet) and standalone models (LODE, LOREM). Eq-FSA is compared against both. Which backbones get add-ons is ASK 2.
+
+\section{Charged systems with SchNet and PaiNN (no native charge input)}\label{sec:charge}
+\textbf{What the literature does (verified):}
+\begin{itemize}
+\item SpookyNet adds a total-charge embedding and a spin embedding to the initial atom features, $x^{(0)} = e_Z + e_Q + e_S$, and notes Ag$_3^+$ and Ag$_3^-$ cannot be told apart without it. (How the embedding is spread over atoms came from a summary.)
+\item 4G-HDNNP and CENT use charge equilibration, which conserves total charge.
+\item PolarMACE (a MACE-OMOL family model, MACE docs) takes charge and spin as \texttt{atoms.info} fields and enforces them with Fukui equilibration; MACE-OMOL-0 has a charge and spin embedding. Plain MACE has no charge input in its README.
+\item I could not read how RSA, LES and CACE gave their short-range baselines the charge state (not found), and SchNetPack, NequIP, Allegro and fairchem charge support is unverified.
+\end{itemize}
+
+\textbf{Options for us, in order of preference:}
+\begin{enumerate}
+\item Charge embedding added to the initial node features of SchNet and PaiNN (SpookyNet style), supplied as a per-frame field from the export. Needs a small patch to each backbone's input layer.
+\item A global charge token: one extra pseudo-atom of a reserved species whose type encodes the charge, placed at the centroid with a cutoff that reaches all atoms. Works with unmodified library code but is my own proposal, untested, and changes the receptive field.
+\item Choose sets where composition fixes the charge (C$_{10}$H$_2$ vs C$_{10}$H$_3^+$, the charged dimers), and give SchNet and PaiNN no charge input for Ag$_3^{+/-}$, reporting that as a limitation.
+\item Charge equilibration layer as a long-range baseline (4G-HDNNP style).
+\end{enumerate}
+Proposal: option 1 for SchNet and PaiNN, MACE through its charge support if the pinned version has it (otherwise option 1 as well), and report a ``no charge input'' row so the effect of the embedding is visible.
+
+\section{E3 Generalization (optional)}
+Learning curves on rMD17 aspirin and MD22 Ac-Ala3-NHMe at 4 train sizes. 3BPA and acetylacetone are dropped from the plan since no long-range paper uses them.
+
+\section{E4 Solvation free energy}
+Data in the repo (\texttt{stage\_1/experiments}): FreeSolv (642 molecules, experimental hydration free energies, v0.52, CC-BY-4.0), Solv@TUM (5674 pairs kept of 5952, 146 solvents), combined set (6316 pairs).
+
+\textbf{Split protocols in the literature (what I could verify, and what I could not):}
+\begin{itemize}
+\item MoleculeNet: random 80/10/10 with RMSE as the metric, plus a scaffold split that is much harder; random is recommended for FreeSolv (verified in the MoleculeNet paper).
+\item A 2025 hydration free-energy GNN study (PMC12302205) evaluates random, out-of-distribution and unseen-scaffold splits, which supports reporting several. I did not read it in detail.
+\item For solute-solvent data (CombiSolv, Solv@TUM), Vermeire and Green use random, solute-extrapolation and solvent-extrapolation splits (my recollection; unverified, the paper was not read).
+\item FreeSolv has roughly 0.6~kcal/mol experimental uncertainty, so errors near that are noise-limited.
+\end{itemize}
+
+\textbf{Proposed protocol:}
+\begin{longtable}{P{4cm}P{13cm}P{6cm}}
+\toprule
+Dataset & Splits & Seeds\\
+\midrule\endhead
+FreeSolv & random 80/10/10 (MoleculeNet), and scaffold 80/10/10 & 5; for the random split the seed changes the split and the init\\
+Solv@TUM and combined & random pairs; solute-extrapolation (held-out solutes); solvent-extrapolation (held-out solvents, farthest-point sampling as planned) & 5\\
+\bottomrule
+\end{longtable}
+
+\textbf{Methods we run ourselves:}
+\begin{longtable}{P{3.5cm}P{15cm}P{4.5cm}}
+\toprule
+Group & Methods & Status\\
+\midrule\endhead
+ML & six baselines plus long-range baselines plus Eq-FSA: pretrained backbone, pooled descriptor, readout MLP, fine-tuned on $\Delta G$ (the \texttt{SolvationBaseline} design; today only MACE-OFF small, FieldSchNet and DeePMD are wrapped) & CODE: scalar-target wrappers for all models\\
+Classical, alchemical & GAFF2 and OpenFF with TIP3P water; FreeSolv's own calculated column (GAFF, AM1-BCC, TIP3P) is a free reference & alchemical runs are a large new calculation; the pass-through is DONE; ASK 6\\
+COSMO-RS & openCOSMO-RS 24a (M\"uller et al., arXiv:2407.03434): open source, runs through ORCA 6.0, reports solvation free energy (its own paper reports about 0.45~kcal/mol average error on its own dataset, not FreeSolv). ORCA's license for cluster use not verified & LOCATE; we run it ourselves on FreeSolv and Solv@TUM\\
+Implicit solvent, cheap & xtb GBSA, ALPB and CPCM-X (LGPL-3.0, conda-forge) & run ourselves\\
+\bottomrule
+\end{longtable}
+
+\textbf{Related comparisons found:} ConSolv (arXiv:2606.24983, preprint) compares a solvent-conditional ML potential with COSMO-RS on CombiSolv/Solv@TUM pairs and finds COSMO-RS the more accurate; CombiSolv-QM has about $10^6$ COSMO-RS solvation free energies (11,029 solutes, 284 solvents); Moore, Cole, Cs\'anyi (arXiv:2405.18171) benchmark GAFF, OpenFF and a MACE-based method on a 36-molecule FreeSolv subset. We do not quote their numbers.
+
+\section{Risks and gaps}
+\begin{enumerate}
+\item Data: only the dimers, water and SN2 have a confirmed location (cace-lr-fit and Zenodo). NaCl, the Ko et al.\ set, phosphorene and OE62 do not; the nature.com and pnas.org pages returned login or 403 errors to my fetcher.
+\item Licenses: cace-lr-fit, LES and CACE are CC BY-NC 4.0 (academic use stated) and the LES algorithm has a provisional patent with ``no restriction on academic use''. The RSA arXiv text is CC BY-NC-ND. We cite and recompute; we do not copy tables or figures.
+\item HSE06, PBE0 and DFT+MBD references mean per-dataset reference energies must be fit.
+\item Tiny training sets (10 frames) break the validation split the native trainers need; use a fixed carve-out and say so.
+\item Eq-FSA's $k$-space code uses the lattice-column convention fixed in the last commit; the dimer boxes are 30~\AA.
+\end{enumerate}
+
+\section{E5 Cost and ablations}
+Inference time and memory vs atom count; parameters and time per epoch (already in \texttt{metrics.json}); Eq-FSA ablations (no long-range channel, no 1-hop cap, $k$-cutoff sweep, number of master nodes); composition-only linear baseline row.
+
+\section{Build order (after you approve)}
+\begin{enumerate}
+\item Registry of experiment ids, aggregator tables, selection of sets.
+\item Charge field in export, evaluator and the SchNet and PaiNN input layers.
+\item Loaders: E2g, E2c generator, E2a, E2b, then E2d, E2e, E2f, E2h as files are located.
+\item Long-range add-ons: MACELES and NequIP-LES first (library support exists), then RSA, LES and Ewald MP on SchNet and PaiNN, then LODE and LOREM.
+\item Solvation scalar-target wrappers; FreeSolv splits; GAFF2/OpenFF and openCOSMO-RS runs.
+\item Cutoff sweep, learning curves, cost benchmark.
+\end{enumerate}
+
+\section{Decisions needed}
+\begin{enumerate}
+\item Keep the eight sets as listed (six recurring, SN2 and phosphorene RSA-specific), or swap SN2 or phosphorene for OE62?
+\item Long-range baselines: which backbones get the add-ons (my proposal: MACE and PaiNN for LES, RSA and Ewald MP; LODE and LOREM standalone)? Keep 4G-HDNNP?
+\item Optional sets (E2j) in or out?
+\item Caps for MD22 and SPICE.
+\item SN2 has 452,709 structures; which subset and what train/test rule for the binding curve? (RSA gives none.)
+\item Solvation: run alchemical GAFF2/OpenFF (large) or use FreeSolv's bundled GAFF column only? Is an academic ORCA 6 license available on the cluster for openCOSMO-RS?
+\item Charge handling: go with option 1 (charge embedding) for SchNet and PaiNN?
+\item Dataset files: can you or the collaborator download NaCl, the Ko et al.\ set, phosphorene and (if kept) OE62 from the cluster side? My fetcher is blocked on those publisher pages.
+\end{enumerate}
+
+\end{document}

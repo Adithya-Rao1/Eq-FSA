@@ -21,6 +21,10 @@ def run_subdir(run_dir: str) -> str:
     return os.path.join(run_dir, RUN_ID)
 
 
+def last_checkpoint_path(run_dir: str) -> str:
+    return os.path.join(run_subdir(run_dir), "checkpoints", "last.ckpt")
+
+
 def best_model_path(run_dir: str) -> str:
     return os.path.join(run_subdir(run_dir), "best_model")
 
@@ -168,6 +172,11 @@ def run(model: str, data_dir: str, run_dir: str, seed: int, dry_run: bool = Fals
     os.makedirs(run_dir, exist_ok=True)
     summary = build_database(data_dir, os.path.join(run_dir, "spk_data"))
     exp = build_experiment(summary, run_dir, seed, **kw)
+    last = last_checkpoint_path(run_dir)
+    if os.path.exists(last):
+        # last.ckpt (save_last) is rewritten every epoch; as run.ckpt_path it restores model, optimizer and epoch, so a kill loses at most one epoch.
+        exp["run"]["ckpt_path"] = last
+        print(f"[{model}] resuming from {last}")
     cfg_dir = write_experiment(exp, run_dir)
     with open(os.path.join(run_dir, "wrapper.json"), "w") as f:
         json.dump({"model": model, "cutoff": exp["globals"]["cutoff"], "has_forces": summary["has_forces"]}, f)
@@ -204,6 +213,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--lr", type=float, default=1e-3)
     p.add_argument("--cutoff", type=float, default=5.0)
     p.add_argument("--num-workers", type=int, default=0)
+    p.add_argument("--energy-weight", type=float, default=0.01, help="loss weight of the energy term (used when forces are trained)")
+    p.add_argument("--forces-weight", type=float, default=0.99)
     p.add_argument("--dry-run", action="store_true", help="build the database and experiment file, print the command, do not train")
     return p
 
@@ -211,7 +222,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     a = build_parser().parse_args(argv)
     return run(a.model, a.data_dir, a.run_dir, a.seed, a.dry_run, device=a.device, epochs=a.epochs, batch_size=a.batch_size, lr=a.lr,
-               cutoff=a.cutoff, num_workers=a.num_workers)
+               cutoff=a.cutoff, num_workers=a.num_workers, energy_weight=a.energy_weight, forces_weight=a.forces_weight)
 
 
 if __name__ == "__main__":

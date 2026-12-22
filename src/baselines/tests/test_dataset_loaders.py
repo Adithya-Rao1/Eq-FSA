@@ -721,3 +721,27 @@ def test_units_check_import_time_assertion_rejects_a_corrupted_constant(monkeypa
         monkeypatch.undo()
         importlib.reload(units_check)
     assert getattr(units_check, constant) == getattr(units, constant)
+
+
+def _md22_npz(path, **extra):
+    n, atoms = 4, 3
+    np.savez(path, R=np.zeros((n, atoms, 3)), z=np.array([1, 1, 8]), E=np.zeros((n, 1)), F=np.zeros((n, atoms, 3)), **extra)
+
+
+@pytest.mark.parametrize("extra", [dict(r_unit=np.array("Ang"), e_unit=np.array("kcal/mol")), dict(r_unit=np.array("Angstrom")), dict(e_unit=np.array("kcal/mol"))])
+def test_md22_accepts_the_assumed_unit_labels(tmp_path, extra):
+    _md22_npz(tmp_path / "f.npz", **extra)
+    md22.check_md22_units(np.load(tmp_path / "f.npz"), "f.npz")
+
+
+@pytest.mark.parametrize("extra,match", [(dict(e_unit=np.array("eV")), "e_unit"), (dict(r_unit=np.array("Bohr")), "r_unit"), (dict(r_unit=np.array("Ang"), e_unit=np.array("kJ/mol")), "e_unit")])
+def test_md22_rejects_a_different_unit_label(tmp_path, extra, match):
+    _md22_npz(tmp_path / "f.npz", **extra)
+    with pytest.raises(ValueError, match=match):
+        md22.check_md22_units(np.load(tmp_path / "f.npz"), "f.npz")
+
+
+def test_md22_warns_when_the_file_has_no_unit_labels(tmp_path):
+    _md22_npz(tmp_path / "f.npz")
+    with pytest.warns(UserWarning, match="no r_unit / e_unit"):
+        md22.check_md22_units(np.load(tmp_path / "f.npz"), "f.npz")
