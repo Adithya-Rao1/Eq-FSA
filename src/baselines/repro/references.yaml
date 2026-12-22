@@ -1,0 +1,424 @@
+# Reference values for the reproduction gates G1-G6 and licenses of every data and code source.
+# Gate use only: never quote these numbers in a results table. verified=true means the value was read in the cited source by the author of this file.
+schema_version: 1
+
+gates:
+  G1:
+    description: SchNet and PaiNN on QM9 U0 with the published recipe
+    references:
+      - id: G1-schnet-qm9-u0
+        model: SchNet
+        dataset: QM9 U0, 110k training molecules
+        quantity: test MAE
+        value: 14
+        unit: meV
+        source:
+          paper: "Schuett et al., SchNet - a deep learning architecture for molecules and materials, J. Chem. Phys. 148, 241722 (2018)"
+          table: "Table I (T = 6, 110k training examples, mean of 3 repetitions; printed as 0.014 +/- 0.001 eV)"
+          link: https://arxiv.org/abs/1712.06113
+        verified: true
+        notes: "Read in arXiv v3 PDF. The same 14 meV appears in PaiNN Table II. Precision is two digits, so a tolerance below about 1 meV is not meaningful."
+      - id: G1-painn-qm9-u0
+        model: PaiNN
+        dataset: QM9 U0, 110k training molecules
+        quantity: test MAE
+        value: 5.85
+        unit: meV
+        source:
+          paper: "Schuett, Unke, Gastegger, Equivariant message passing for the prediction of tensorial properties and molecular spectra, ICML 2021"
+          table: "Table II (110k train, averaged over three random splits)"
+          link: https://arxiv.org/abs/2102.03150
+        verified: true
+        notes: "Read in arXiv PDF (dated 8 June 2021). Training split sizes: 110k train, 10k validation, remainder test."
+
+  G2:
+    description: MACE and NequIP on rMD17 aspirin
+    references:
+      - id: G2-mace-rmd17-aspirin-energy
+        model: MACE
+        dataset: rMD17 aspirin, 950 train and 50 validation
+        quantity: test energy MAE
+        value: 2.2
+        unit: meV
+        source:
+          paper: "Batatia et al., MACE: Higher order equivariant message passing neural networks for fast and accurate force fields, NeurIPS 2022"
+          table: "Table 1 (rMD17, trained on 950 configurations, validated on 50)"
+          link: https://arxiv.org/abs/2206.07697
+        verified: true
+        notes: "Read in arXiv PDF."
+      - id: G2-mace-rmd17-aspirin-force
+        model: MACE
+        dataset: rMD17 aspirin, 950 train and 50 validation
+        quantity: test force MAE
+        value: 6.6
+        unit: meV/Angstrom
+        source:
+          paper: "Batatia et al., MACE, NeurIPS 2022"
+          table: "Table 1"
+          link: https://arxiv.org/abs/2206.07697
+        verified: true
+        notes: "Read in arXiv PDF."
+      - id: G2-nequip-rmd17-aspirin-energy
+        model: NequIP
+        dataset: rMD17 aspirin, 950 train and 50 validation
+        quantity: test energy MAE
+        value: 2.3
+        unit: meV
+        source:
+          paper: "Batatia et al., MACE, NeurIPS 2022 (NequIP column); original: Batzner et al., Nat. Commun. 13, 2453 (2022)"
+          table: "MACE Table 1, NequIP column"
+          link: https://arxiv.org/abs/2206.07697
+        verified: false
+        notes: "Read only as a column in the MACE table, not in the NequIP paper. A human must check the NequIP paper or its rMD17 supplement for the same number and the training recipe."
+      - id: G2-nequip-rmd17-aspirin-force
+        model: NequIP
+        dataset: rMD17 aspirin, 950 train and 50 validation
+        quantity: test force MAE
+        value: 8.2
+        unit: meV/Angstrom
+        source:
+          paper: "Batatia et al., MACE, NeurIPS 2022 (NequIP column); original: Batzner et al., Nat. Commun. 13, 2453 (2022)"
+          table: "MACE Table 1, NequIP column"
+          link: https://arxiv.org/abs/2206.07697
+        verified: false
+        notes: "Same as the NequIP energy entry: secondary source only."
+
+  G3:
+    description: LES on the cace-lr-fit dimer and NaCl-cluster fits, shipped checkpoint then retrain
+    references:
+      - id: G3-les-shipped-checkpoints
+        model: LES (CACE)
+        dataset: cace-lr-fit fit-4hdnnp-NaCl and charged-dimer folders
+        quantity: test energy and force MAE of the shipped best_model.pth
+        value: null
+        value_kind: computed
+        unit: meV/atom and meV/Angstrom
+        source:
+          paper: "Cheng, Latent Ewald summation for machine learning of long-range interactions (arXiv:2408.15165); fits in the cace-lr-fit repository"
+          table: "none; reference is the shipped checkpoint evaluated by the cluster gate"
+          link: https://github.com/BingqingCheng/cace-lr-fit
+        verified: true
+        notes: "Verified here: the repository tree contains fit-4hdnnp-NaCl/NaCl.xyz, best_model.pth and fit-cace-nnp.py. No literature number is used; the collaborator records the evaluated value."
+
+  G4:
+    description: RSA random charges and liquid NaCl, short-range vs long-range MACE at equal receptive field
+    references:
+      - id: G4-random-charges-lr-energy
+        model: LR MACE (RSA), 10 A receptive field
+        dataset: random charges, 128 atoms
+        quantity: energy MAE
+        value: 2.5
+        unit: meV/atom
+        source: &rsa
+          paper: "Ramasubramanian et al., Reciprocal Space Attention for Learning Long-Range Interactions, arXiv:2510.13055"
+          table: "Table I"
+          link: https://arxiv.org/abs/2510.13055
+        verified: true
+        notes: "Read in arXiv v1 PDF. Text: SR uses 5 A cutoff with two message-passing layers; LR uses the same receptive field. Hyperparameters beyond that are not published."
+      - id: G4-random-charges-lr-force
+        model: LR MACE (RSA), 10 A receptive field
+        dataset: random charges, 128 atoms
+        quantity: force MAE
+        value: 71.6
+        unit: meV/Angstrom
+        source: *rsa
+        verified: true
+        notes: "Table I."
+      - id: G4-random-charges-sr-energy
+        model: SR MACE, 10 A receptive field
+        dataset: random charges, 128 atoms
+        quantity: energy MAE
+        value: 3.0
+        unit: meV/atom
+        source: *rsa
+        verified: true
+        notes: "Table I."
+      - id: G4-random-charges-sr-force
+        model: SR MACE, 10 A receptive field
+        dataset: random charges, 128 atoms
+        quantity: force MAE
+        value: 97.1
+        unit: meV/Angstrom
+        source: *rsa
+        verified: true
+        notes: "Table I."
+      - id: G4-nacl-lr-energy
+        model: LR MACE (RSA), 6 A receptive field
+        dataset: liquid NaCl, 1014 configurations of 128 atoms
+        quantity: energy MAE
+        value: 6.8
+        unit: meV/atom
+        source: *rsa
+        verified: true
+        notes: "Table I. Text: single message-passing layer, cutoff 6 A. Split 80% train, 20% validation."
+      - id: G4-nacl-lr-force
+        model: LR MACE (RSA), 6 A receptive field
+        dataset: liquid NaCl
+        quantity: force MAE
+        value: 141.9
+        unit: meV/Angstrom
+        source: *rsa
+        verified: true
+        notes: "Table I."
+      - id: G4-nacl-sr-energy
+        model: SR MACE, 6 A receptive field
+        dataset: liquid NaCl
+        quantity: energy MAE
+        value: 8.7
+        unit: meV/atom
+        source: *rsa
+        verified: true
+        notes: "Table I."
+      - id: G4-nacl-sr-force
+        model: SR MACE, 6 A receptive field
+        dataset: liquid NaCl
+        quantity: force MAE
+        value: 175.1
+        unit: meV/Angstrom
+        source: *rsa
+        verified: true
+        notes: "Table I."
+
+  G5:
+    description: 4G-HDNNP on the Ko et al. set
+    references:
+      - id: G5-c10h2-4g-energy
+        model: 4G-HDNNP
+        dataset: C10H2 (DFT-optimized structures)
+        quantity: energy error
+        value: 0.463
+        unit: meV/atom
+        source: &ko
+          paper: "Ko, Finkler, Goedecker, Behler, A fourth-generation high-dimensional neural network potential with accurate electrostatics including non-local charge transfer, Nat. Commun. 12, 398 (2021)"
+          table: "Table I of arXiv v1 (14 Sep 2020), the preprint of the same paper"
+          link: https://arxiv.org/abs/2009.06484
+        verified: false
+        notes: "Read in the arXiv v1 preprint, not in the published Nat. Commun. version (nature.com and PMC refused automated access). A human must compare this value with the published Table 1."
+      - id: G5-c10h2-4g-force
+        model: 4G-HDNNP
+        dataset: C10H2 (DFT-optimized structures)
+        quantity: mean force error
+        value: 0.032
+        unit: eV/Angstrom
+        source: *ko
+        verified: false
+        notes: "Same caveat as G5-c10h2-4g-energy."
+      - id: G5-c10h3p-4g-energy
+        model: 4G-HDNNP
+        dataset: C10H3+ (DFT-optimized structures)
+        quantity: energy error
+        value: 0.176
+        unit: meV/atom
+        source: *ko
+        verified: false
+        notes: "Same caveat."
+      - id: G5-c10h3p-4g-force
+        model: 4G-HDNNP
+        dataset: C10H3+ (DFT-optimized structures)
+        quantity: mean force error
+        value: 0.042
+        unit: eV/Angstrom
+        source: *ko
+        verified: false
+        notes: "Same caveat. The Ag3, Na8Cl8+ and Au2-MgO errors are in the text and figures of the paper and were not transcribed; the preprint text quotes Ag3- 1.166 and Ag3+ 0.320 meV/atom for the 4G model but has a unit typo for the 2G numbers, so check the published version."
+      - id: G5-later-papers
+        model: 4G-HDNNP
+        dataset: Ko et al. set
+        quantity: numbers reported in two later papers
+        value: null
+        value_kind: not_located
+        unit: not_applicable
+        source:
+          paper: "the two later papers named in PLAN_WAVES section 5 were not identified"
+          table: "not read"
+          link: https://arxiv.org/abs/2305.10692
+        verified: false
+        notes: "Placeholder. Link is a candidate (electrostatic embedding follow-up) that was seen in a search but not read. A human must name the two papers and read their tables if they are to be used."
+
+  G6:
+    description: FreeSolv bundled GAFF recomputed from the file, and one standard GNN under the MoleculeNet random split
+    references:
+      - id: G6-gaff-recomputed
+        model: GAFF (FreeSolv calculated column)
+        dataset: FreeSolv v0.52, 642 molecules
+        quantity: MAE and RMSE of calculated vs experimental hydration free energy
+        value: null
+        value_kind: computed
+        unit: kcal/mol
+        source:
+          paper: "Mobley and Guthrie, FreeSolv, J. Comput. Aided Mol. Des. 28, 711 (2014)"
+          table: "none; recomputed from the file by the gate"
+          link: https://github.com/MobleyLab/FreeSolv
+        verified: true
+        notes: "No literature number is used. Dataset license verified (CC-BY-4.0) through the GitHub API."
+      - id: G6-gnn-moleculenet-random
+        model: standard GNN
+        dataset: FreeSolv, random 80/10/10 split
+        quantity: test RMSE band
+        value: null
+        value_kind: band_to_be_set
+        unit: kcal/mol
+        source:
+          paper: "Wu et al., MoleculeNet: a benchmark for molecular machine learning, Chem. Sci. 9, 513 (2018)"
+          table: "not read in this task"
+          link: https://arxiv.org/abs/1703.00564
+        verified: false
+        notes: "EXPERIMENTS.md says the random split is the MoleculeNet recommendation and that FreeSolv experimental uncertainty is about 0.6 kcal/mol; neither was re-read here. A human must read MoleculeNet's FreeSolv table and the noise-floor source before the band is set."
+
+licenses:
+  cace-lr-fit:
+    kind: code and data
+    license: CC-BY-NC-4.0
+    source_url: https://github.com/BingqingCheng/cace-lr-fit
+    verified: true
+    notes: "README license section. README also says UC Berkeley filed a provisional patent on the LES algorithm with no restriction on academic use."
+  LES:
+    kind: code
+    license: CC-BY-NC-4.0
+    source_url: https://github.com/ChengUCB/les
+    verified: true
+    notes: "README license section; same provisional-patent note applies."
+  CACE:
+    kind: code
+    license: CC-BY-NC-4.0
+    source_url: https://github.com/BingqingCheng/cace
+    verified: true
+    notes: "LICENSE file text."
+  RSA repo:
+    kind: code
+    license: MIT
+    source_url: https://github.com/rfhari/reciprocal_space_attention
+    verified: true
+    notes: "GitHub API license field."
+  RSA paper text:
+    kind: paper
+    license: CC-BY-NC-ND
+    source_url: https://arxiv.org/abs/2510.13055
+    verified: false
+    notes: "From EXPERIMENTS.md only; check the arXiv license badge. Cite and recompute; do not copy tables or figures."
+  SN2 Zenodo:
+    kind: dataset
+    license: CC-BY-4.0
+    source_url: https://doi.org/10.5281/zenodo.2605341
+    verified: true
+    notes: "Zenodo API record 2605341 (Unke and Meuwly)."
+  FreeSolv:
+    kind: dataset
+    license: CC-BY-4.0
+    source_url: https://github.com/MobleyLab/FreeSolv
+    verified: true
+    notes: "GitHub API license field."
+  Solv@TUM:
+    kind: dataset
+    license: unknown
+    source_url: not_located
+    verified: false
+    notes: "No source URL or license found; only mentioned in EXPERIMENTS.md as sitting in stage_1/experiments. A human must find the original publication and its data license."
+  SPICE:
+    kind: dataset
+    license: MIT
+    source_url: https://github.com/openmm/spice-dataset
+    verified: false
+    notes: "MIT is the repository license reported by the GitHub API; the data record itself (Zenodo) was not checked."
+  QM9:
+    kind: dataset
+    license: CC0-1.0
+    source_url: https://doi.org/10.6084/m9.figshare.c.978904
+    verified: true
+    notes: "figshare API, article 1057646 (GDB-9 data)."
+  MD22:
+    kind: dataset
+    license: unknown
+    source_url: http://sgdml.org/datasets/md22
+    verified: false
+    notes: "The page returned no license text to the fetcher. A human must read the download page and the Chmiela et al. 2023 paper."
+  rMD17:
+    kind: dataset
+    license: unknown
+    source_url: https://doi.org/10.6084/m9.figshare.12672038
+    verified: false
+    notes: "The figshare record has an empty license field. A human must confirm terms."
+  ANI-1x:
+    kind: dataset
+    license: CC0-1.0
+    source_url: https://doi.org/10.6084/m9.figshare.c.4712477
+    verified: true
+    notes: "figshare API, article 10047041 (ANI-1x Dataset Release)."
+  torch-pme:
+    kind: code
+    license: BSD-3-Clause
+    source_url: https://github.com/lab-cosmo/torch-pme
+    verified: true
+    notes: "GitHub API license field."
+  featomic:
+    kind: code
+    license: BSD-3-Clause
+    source_url: https://github.com/metatensor/featomic
+    verified: true
+    notes: "GitHub API license field."
+  metatrain:
+    kind: code
+    license: BSD-3-Clause
+    source_url: https://github.com/metatensor/metatrain
+    verified: true
+    notes: "GitHub API license field."
+  openCOSMO-RS:
+    kind: code
+    license: unknown
+    source_url: https://www.tuhh.de/v8/softwares/opencosmo-rs
+    verified: false
+    notes: "Repository and license not read. Runs through ORCA 6, whose license is a separate open question."
+  ORCA 6:
+    kind: code
+    license: unknown
+    source_url: https://orcaforum.kofo.mpg.de
+    verified: false
+    notes: "Academic license for cluster use not confirmed (EXPERIMENTS.md ASK 6)."
+  MACE:
+    kind: code
+    license: MIT
+    source_url: https://github.com/ACEsuit/mace
+    verified: true
+    notes: "LICENSE.md text is MIT; the GitHub API reports NOASSERTION."
+  NequIP:
+    kind: code
+    license: MIT
+    source_url: https://github.com/mir-group/nequip
+    verified: true
+    notes: "GitHub API license field."
+  Allegro:
+    kind: code
+    license: MIT
+    source_url: https://github.com/mir-group/allegro
+    verified: true
+    notes: "GitHub API license field."
+  SchNetPack:
+    kind: code
+    license: MIT
+    source_url: https://github.com/atomistic-machine-learning/schnetpack
+    verified: true
+    notes: "LICENSE file text (MIT)."
+  fairchem (EquiformerV2):
+    kind: code
+    license: unknown
+    source_url: https://github.com/facebookresearch/fairchem
+    verified: false
+    notes: "GitHub API reports NOASSERTION; per-model weight licenses may differ. A human must read LICENSE and the model cards."
+  RuNNer (4G-HDNNP):
+    kind: code
+    license: GPL-3.0
+    source_url: https://arxiv.org/abs/2009.06484
+    verified: false
+    notes: "The Ko et al. preprint says RuNNer is freely available under GPL3; the repository was not checked. PLAN_WAVES W3-A must find a maintained implementation and its license."
+  Ewald message passing (Kosmala et al.):
+    kind: code
+    license: unknown
+    source_url: not_located
+    verified: false
+    notes: "Repository not located (EXPERIMENTS.md says unverified)."
+  LODE:
+    kind: method
+    license: not_applicable
+    source_url: https://doi.org/10.1063/1.5128375
+    verified: false
+    notes: "Implemented with featomic and torch-pme; no packaged model."
