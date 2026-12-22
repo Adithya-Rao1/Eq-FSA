@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import socket
@@ -73,6 +74,22 @@ def run_environment(device: str) -> dict:
     return info
 
 
+def data_checksum(data_dir: str, record: dict) -> str:
+    digest = hashlib.sha256()
+    names = ["split.json"] + sorted(info["file"] for info in record["splits"].values() if info["n"])
+    for name in names:
+        with open(os.path.join(data_dir, name), "rb") as f:
+            digest.update(name.encode() + b"\0" + hashlib.sha256(f.read()).digest())
+    return digest.hexdigest()
+
+
+def provenance_block(data_dir: str, record: dict, config: dict) -> dict:
+    from baselines.provenance import env_manifest as em
+
+    git = em._git_info()
+    return {"git_sha": git["commit"], "git_dirty": git["dirty"], "image_digest": em._container_digest(), "data_checksum": data_checksum(data_dir, record), "config": config}
+
+
 def evaluate_run(model: str, data_dir: str, run_dir: str, device: str = "cuda", seed: int | None = None, out_path: str | None = None) -> dict:
     with open(os.path.join(data_dir, "split.json")) as f:
         record = json.load(f)
@@ -88,6 +105,7 @@ def evaluate_run(model: str, data_dir: str, run_dir: str, device: str = "cuda", 
     result["eval_time_s"] = round(time.time() - t0, 1)
     result["environment"] = run_environment(device)
     result.update(read_train_time(run_dir) or {})
+    result["provenance"] = provenance_block(data_dir, record, {"model": model, "seed": seed, "device": device, "data_dir": data_dir, "run_dir": run_dir})
     if out_path:
         os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
         tmp = f"{out_path}.tmp"
