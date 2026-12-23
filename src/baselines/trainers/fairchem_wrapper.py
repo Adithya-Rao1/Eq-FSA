@@ -157,7 +157,7 @@ def write_config(cfg: dict, run_dir: str) -> str:
 
 
 def build_command(cfg_path: str, run_dir: str, seed: int, device: str, resume: bool) -> list[str]:
-    cmd = [sys.executable, "-c", "from fairchem.core._cli import main; main()", "--mode", "train", "--config-yml", cfg_path,
+    cmd = [sys.executable, "-m", "baselines.trainers.fc_launch", "--mode", "train", "--config-yml", cfg_path,
            "--run-dir", os.path.abspath(run_dir), "--identifier", "", "--timestamp-id", TIMESTAMP_ID, "--seed", str(seed),
            "--print-every", "10"]
     if not device.startswith("cuda"):

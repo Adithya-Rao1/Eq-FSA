@@ -13,6 +13,7 @@ import numpy as np
 import yaml
 
 RUN_ID = "spk"
+TRAIN_DONE = "TRAIN_DONE"
 ENERGY, FORCES = "energy", "forces"
 REPRESENTATIONS = {"schnet": "schnet", "painn": "painn"}
 CHARGE_MODES = ("none", "embed")
@@ -173,8 +174,9 @@ def build_command(cfg_dir: str, model: str) -> list[str]:
 
 
 def run(model: str, data_dir: str, run_dir: str, seed: int, dry_run: bool = False, charge: str = "none", **kw) -> int:
-    if os.path.exists(best_model_path(run_dir)):
-        print(f"[{model}] best_model exists in {run_dir}; nothing to do")
+    marker = os.path.join(run_dir, TRAIN_DONE)
+    if os.path.exists(marker):
+        print(f"[{model}] {marker} exists; nothing to do")
         return 0
     if model not in REPRESENTATIONS:
         raise ValueError(f"model must be one of {sorted(REPRESENTATIONS)}, got {model!r}")
@@ -194,7 +196,12 @@ def run(model: str, data_dir: str, run_dir: str, seed: int, dry_run: bool = Fals
         json.dump({"model": model, "cutoff": exp["globals"]["cutoff"], "has_forces": summary["has_forces"], "charge": charge}, f)
     cmd = build_command(cfg_dir, model)
     print(f"[{model}] " + " ".join(cmd))
-    return 0 if dry_run else subprocess.call(cmd)
+    if dry_run:
+        return 0
+    rc = subprocess.call(cmd)
+    if rc == 0:
+        open(marker, "w").close()
+    return rc
 
 
 def load_calculator(run_dir: str, device: str = "cpu"):

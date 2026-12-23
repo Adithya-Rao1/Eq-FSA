@@ -106,7 +106,7 @@ def test_dry_run_writes_config_and_databases_only(tmp_path, monkeypatch, capsys)
     data = _export(tmp_path, monkeypatch)
     assert fw.run(data, str(tmp_path / "run"), 0, dry_run=True, cutoff=3.0, device="cpu") == 0
     assert os.path.exists(tmp_path / "run" / "config.yml") and os.path.exists(tmp_path / "run" / "fc_data" / "train.db")
-    assert not os.path.exists(tmp_path / "run" / fw.TRAIN_DONE) and "fairchem.core._cli" in capsys.readouterr().out
+    assert not os.path.exists(tmp_path / "run" / fw.TRAIN_DONE) and "baselines.trainers.fc_launch" in capsys.readouterr().out
 
 
 def _last(pattern: str, text: str) -> float:
@@ -167,3 +167,19 @@ def test_equiformerv2_uses_the_direct_force_head_and_the_stock_forces_trainer(tm
     assert json.load(open(os.path.join(run, "wrapper.json"))) == {"cutoff": 3.0, "has_forces": True}
     assert "fairchem_conservative" not in " ".join(fw.build_command("c.yml", run, 0, "cpu", False))
     assert not hasattr(fw, "trainer_name") and "--conservative" not in fw.build_parser().format_help()
+
+
+def test_resume_patch_restores_training_state_by_default():
+    from baselines.trainers.fc_launch import patch_resume
+
+    class Trainer:
+        def load_checkpoint(self, checkpoint_path, checkpoint=None, inference_only=None):
+            self.seen = inference_only
+
+    patch_resume(Trainer)
+    patch_resume(Trainer)
+    t = Trainer()
+    t.load_checkpoint("p")
+    assert t.seen is False
+    t.load_checkpoint("p", inference_only=True)
+    assert t.seen is True

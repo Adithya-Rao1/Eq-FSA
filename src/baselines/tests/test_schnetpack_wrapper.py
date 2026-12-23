@@ -97,9 +97,19 @@ def test_forces_experiment_and_fixed_composition(tmp_path, monkeypatch):
 def test_unknown_model_and_finished_run(tmp_path):
     with pytest.raises(ValueError, match="model must be"):
         sw.build_command("cfg", "mace")
-    os.makedirs(tmp_path / "spk")
-    (tmp_path / "spk" / "best_model").write_bytes(b"x")
+    (tmp_path / sw.TRAIN_DONE).write_bytes(b"")
     assert sw.run("schnet", "D", str(tmp_path), 0) == 0  # returns before touching the (nonexistent) data dir
+
+
+def test_partial_best_model_does_not_end_the_run(tmp_path, monkeypatch, capsys):
+    # SchNetPack writes best_model at the first validation improvement, long before training ends
+    _need_schnetpack()
+    data, run = _export(tmp_path, monkeypatch), str(tmp_path / "run")
+    os.makedirs(os.path.join(run, "spk", "checkpoints"))
+    for name in ("best_model", os.path.join("checkpoints", "last.ckpt")):
+        open(os.path.join(run, "spk", name), "wb").write(b"x")
+    assert sw.run("schnet", data, run, 0, dry_run=True, device="cpu", epochs=2, batch_size=3, cutoff=3.0, overrides=TINY) == 0
+    assert "resuming from" in capsys.readouterr().out and not os.path.exists(os.path.join(run, sw.TRAIN_DONE))
 
 
 def test_shim_restores_T_co_when_torch_renamed_it(monkeypatch):
