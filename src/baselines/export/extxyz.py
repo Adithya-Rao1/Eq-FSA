@@ -34,9 +34,26 @@ def _quote(value: str) -> str:
     return f'"{value}"'
 
 
+def _lattice_and_pbc(cell, pbc) -> tuple[str, str]:
+    # cell: (3,3) with lattice vectors as rows (ASE convention); no cell means a molecule
+    if cell is None:
+        if pbc is not None and any(pbc):
+            raise ValueError("pbc is set but the frame has no cell")
+        return "", "F F F"
+    cell = np.asarray(cell, dtype=np.float64)
+    if cell.shape != (3, 3):
+        raise ValueError(f"cell must have shape (3, 3), got {cell.shape}")
+    flags = [True] * 3 if pbc is None else [bool(b) for b in pbc]
+    if len(flags) != 3:
+        raise ValueError(f"pbc must have 3 entries, got {len(flags)}")
+    if any(flags) and abs(np.linalg.det(cell)) == 0.0:
+        raise ValueError("a periodic frame needs a non-singular cell")
+    return f'Lattice="{" ".join(repr(float(v)) for v in cell.reshape(-1))}" ', " ".join("T" if b else "F" for b in flags)
+
+
 def format_frame(
     atomic_numbers: Sequence[int], positions: np.ndarray, energy: float, forces: np.ndarray | None = None, tags: dict[str, str] | None = None,
-    charge: float | None = None,
+    charge: float | None = None, cell: np.ndarray | None = None, pbc: Sequence[bool] | None = None,
 ) -> str:
     positions = np.asarray(positions, dtype=np.float64)
     n_atoms = len(atomic_numbers)
@@ -49,7 +66,8 @@ def format_frame(
             raise ValueError(f"forces must have shape ({n_atoms}, 3), got {forces.shape}")
         properties += f":{FORCES_KEY}:R:3"
     # repr() of a Python float round-trips float64 exactly; fixed-point formatting would drop digits on ~1e4 eV totals.
-    header = f'Properties={properties} {ENERGY_KEY}={float(energy)!r} pbc="F F F"'
+    lattice, pbc_flags = _lattice_and_pbc(cell, pbc)
+    header = f'{lattice}Properties={properties} {ENERGY_KEY}={float(energy)!r} pbc="{pbc_flags}"'
     if charge is not None:
         header += f" {CHARGE_KEY}={float(charge)!r}"
     for key, value in (tags or {}).items():
@@ -64,12 +82,13 @@ def format_frame(
 
 
 def write_extxyz(path: str, frames: Iterable[dict]) -> int:
-    # frames: dicts with atomic_numbers, positions, energy (eV), optional forces (eV/A), tags and total charge (e). Returns the number written.
+    # frames: dicts with atomic_numbers, positions, energy (eV), optional forces (eV/A), tags, total charge (e), cell (rows = lattice vectors, A) and pbc. Returns the number written.
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     count = 0
     with open(path, "w") as f:
         for frame in frames:
-            f.write(format_frame(frame["atomic_numbers"], frame["positions"], frame["energy"], frame.get("forces"), frame.get("tags"), frame.get("charge")))
+            f.write(format_frame(frame["atomic_numbers"], frame["positions"], frame["energy"], frame.get("forces"), frame.get("tags"), frame.get("charge"),
+                                  frame.get("cell"), frame.get("pbc")))
             count += 1
     return count
 
@@ -82,3 +101,7 @@ def read_extxyz(path: str) -> list:
 
 def frame_charge(atoms) -> float:
     return float(atoms.info.get(CHARGE_KEY, 0.0))
+
+
+def frame_is_periodic(atoms) -> bool:
+    return bool(np.any(atoms.pbc))
