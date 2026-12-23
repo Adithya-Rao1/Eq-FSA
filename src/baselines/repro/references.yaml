@@ -422,3 +422,15 @@ licenses:
     source_url: https://doi.org/10.1063/1.5128375
     verified: false
     notes: "Implemented with featomic and torch-pme; no packaged model."
+  MACE-OFF23 weights:
+    kind: pretrained weights
+    license: ASL (Academic Software License, non-commercial)
+    source_url: https://github.com/ACEsuit/mace-off
+    verified: false
+    notes: "Reported by the W2-S agent, not read by the orchestrator. Non-commercial use for this paper approved by the user 2026-12-23. Used only as an optional backbone for the MACE solvation head; the default is a fresh backbone."
+  Ewald message passing code:
+    kind: code
+    license: Hippocratic License 3.0 (not OSI-open; GitHub reports NOASSERTION)
+    source_url: https://github.com/arthurkosmala/ewaldmp
+    verified: false
+    notes: "Reported by the W2-C agent (commit b0a4423, files added to a fork of the OC20 repo, base MIT). Paper: arXiv:2303.04791, ICML 2023. No code was copied; the add-on is written from the paper."
