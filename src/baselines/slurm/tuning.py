@@ -9,10 +9,15 @@ import os
 import re
 from typing import Optional
 
+from baselines.slurm import addon_grids
+
 REPRESENTATIVE = {"qm9": "qm9", "rmd17": "rmd17:aspirin", "md22": "md22:Ac-Ala3-NHMe", "ani1x": "ani1x", "spice": "spice"}
 DEFAULT_LR = {"schnet": 1e-3, "painn": 1e-3, "nequip": 5e-3, "allegro": 5e-3, "mace": 1e-2, "equiformerv2": 4e-4}
 ENERGY_FLAG = {"schnet": ("--energy-weight", 0.01), "painn": ("--energy-weight", 0.01), "nequip": ("--energy-coeff", 1.0),
                "allegro": ("--energy-coeff", 1.0), "mace": ("--energy-weight", 1.0), "equiformerv2": ("--energy-coeff", 20.0)}
+for _model in addon_grids.ADDON_MODELS:  # an add-on trains with the learning rate and energy weight of its base model
+    DEFAULT_LR[_model] = DEFAULT_LR[_model.partition("_")[0]]
+    ENERGY_FLAG[_model] = ENERGY_FLAG[_model.partition("_")[0]]
 SCOPES = ("none", "short", "full")
 LR_FACTORS = {"short": (0.5, 1.0, 2.0), "full": (0.25, 0.5, 1.0, 2.0)}
 ENERGY_FACTORS = {"short": (1.0,), "full": (1.0, 0.1)}
@@ -39,10 +44,10 @@ def grid(model: str, family: str, scope: str) -> list[tuple[str, dict]]:
             args[flag] = e0 * ef
         out.append((f"lr{_tag_number(lr0 * lf)}" + (f"_e{_tag_number(e0 * ef)}" if ef != 1.0 else ""), args))
     out.sort(key=lambda t: (t[0] != f"lr{_tag_number(lr0)}",))
-    return out
+    return out + addon_grids.points(model, scope)
 
 
-_TUNE_RUN = re.compile(r"^(?P<model>[a-z0-9]+)_(?P<export>.+)_tune-(?P<tag>[^_]+(?:_e[^_]+)?)_s\d+$")
+_TUNE_RUN = re.compile(r"^(?P<model>[a-z0-9]+(?:_les|_rsa|_ewald)?)_(?P<export>.+)_tune-(?P<tag>[^_]+(?:_e[^_]+)?)_s\d+$")
 
 
 def select(runs_root: str, scope: str, out_dir: str, production_epochs: Optional[int] = None, log=print) -> dict[str, dict]:

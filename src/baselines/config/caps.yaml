@@ -1,0 +1,5 @@
+# (train, val, test) frame caps per dataset family, applied at export; null keeps that split whole. Provisional.
+caps:
+  ani1x: [100000, 10000, 10000]
+  md22: [null, 5000, 20000]
+  spice: [200000, 5000, 20000]

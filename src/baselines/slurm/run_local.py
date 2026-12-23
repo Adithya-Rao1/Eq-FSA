@@ -11,7 +11,7 @@ import sys
 import time
 from dataclasses import asdict
 
-from baselines.slurm import campaign
+from baselines.slurm import campaign, wave4
 from baselines.slurm.campaign import Job, job_commands, job_layout
 from baselines.slurm.launch import q
 
@@ -108,14 +108,14 @@ def select_jobs(phases: list[str], args: argparse.Namespace) -> list[Job]:
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Run campaign jobs one after another on this machine (no Slurm). Skips finished jobs; safe to restart.")
-    p.add_argument("--phase", nargs="+", required=True, choices=list(campaign.PHASES), help="phases, run in the order given")
+    p.add_argument("--phase", nargs="+", required=True, choices=list(campaign.ALL_PHASES), help="phases, run in the order given")
     p.add_argument("--scratch-root", required=True, help="dir with the .sif images, data/, exports/ and runs/ (e.g. $HOME/scratch)")
     p.add_argument("--repo-dir", default=None, help="repo checkout (default: <scratch-root>/Eq-FSA)")
     p.add_argument("--log-dir", default=None, help="job logs, scripts and results.jsonl (default: <scratch-root>/campaign/local)")
     p.add_argument("--epochs", type=int, default=None, help="default: the epochs in the hparams files, else 1 (pilot)")
     p.add_argument("--seeds", type=int, nargs="+", default=list(campaign.DEFAULT_SEEDS))
     p.add_argument("--models", nargs="+", default=None, help="ML models (or gaff2 / openff for phase3_classical)")
-    p.add_argument("--datasets", nargs="+", default=None, choices=list(campaign.DATASET_FAMILIES))
+    p.add_argument("--datasets", nargs="+", default=None, choices=[*campaign.DATASET_FAMILIES, *wave4.E4_SPLITS])
     p.add_argument("--only", nargs="+", default=None, help="exact dataset ids to keep, e.g. rmd17:aspirin (smoke tests are always kept)")
     p.add_argument("--cap", action="append", default=None, metavar="FAMILY=TRAIN,VAL,TEST", help="override a family's frame caps (see slurm.campaign)")
     p.add_argument("--exclude", nargs="+", default=[], metavar="DATASET", help="drop jobs for these dataset ids or MODEL@DATASET")
