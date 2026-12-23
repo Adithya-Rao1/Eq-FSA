@@ -17,6 +17,7 @@ from baselines.longrange.standalone.hdnnp4g_data import CHARGES_KEY, composition
 from baselines.longrange.standalone.hdnnp4g_descriptors import SymmetryConfig
 from baselines.longrange.standalone.hdnnp4g_train import TrainConfig, train
 from baselines.provenance.seeding import set_seed
+from baselines.trainers import train_fraction as tf
 
 TRAIN_DONE = "TRAIN_DONE"
 MODEL_FILE = "model.pt"
@@ -87,7 +88,8 @@ def run(a: argparse.Namespace) -> int:
         record = json.load(f)
     cfg, tcfg = resolve_configs(record, a)
     charge_key = CHARGES_KEY if a.charge_key == "default" else a.charge_key
-    summary = {"model": MODEL_NAME, "config": cfg.to_dict(), "train": tcfg.__dict__, "charge_key": charge_key}
+    train_dir = tf.prepare_data_dir(a.data_dir, a.run_dir, a.train_fraction, a.seed)
+    summary = {"model": MODEL_NAME, "config": cfg.to_dict(), "train": tcfg.__dict__, "charge_key": charge_key, **tf.record_fields(a.run_dir, a.train_fraction)}
     if a.dry_run:
         print(json.dumps(summary, indent=1))
         return 0
@@ -99,7 +101,10 @@ def run(a: argparse.Namespace) -> int:
         t0, ok = time.time(), False
         try:
             set_seed(a.seed, deterministic=False)
-            frames = {s: load_frames(os.path.join(a.data_dir, record["splits"][s]["file"]), charge_key) if record["splits"][s]["n"] else [] for s in ("train", "val")}
+            with open(os.path.join(train_dir, "split.json")) as f:
+                train_record = json.load(f)
+            frames = {s: load_frames(os.path.join(train_dir, train_record["splits"][s]["file"]), charge_key) if train_record["splits"][s]["n"] else []
+                      for s in ("train", "val")}
             model = build_hdnnp4g(cfg).to(a.device)
             initialize(model, frames["train"])
             out = train(model, frames["train"], frames["val"], a.run_dir, tcfg)
@@ -136,6 +141,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--charge-key", default="default", help="extxyz per-atom array holding reference charges (default REF_charges; absent array = no charge loss)")
     p.add_argument("--ewald-eps", type=float, default=1e-8)
     p.add_argument("--ewald-r-cut", type=float, default=None)
+    tf.add_argument(p)
     p.add_argument("--metrics-out", default=None)
     p.add_argument("--skip-eval", action="store_true")
     p.add_argument("--dry-run", action="store_true", help="print the resolved configuration and exit")

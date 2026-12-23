@@ -9,6 +9,7 @@ from torch import Tensor, nn
 
 from baselines.longrange.addons.les import LatentEwald, LesConfig
 from baselines.trainers import schnetpack_wrapper as sw
+from baselines.trainers import train_fraction as tf
 
 LES_MODES = ("none", "les")
 LES_MODEL_TARGET = "baselines.trainers.painn_les.build_les_nnp"
@@ -86,6 +87,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--num-workers", type=int, default=0)
     p.add_argument("--energy-weight", type=float, default=0.01, help="loss weight of the energy term (used when forces are trained)")
     p.add_argument("--forces-weight", type=float, default=0.99)
+    tf.add_argument(p)
     p.add_argument("--dry-run", action="store_true", help="build the database and experiment file, print the command, do not train")
     d = LesConfig()
     p.add_argument("--les-mode", choices=LES_MODES, default="les", help="none: plain PaiNN")
@@ -102,7 +104,8 @@ def main(argv: list[str] | None = None) -> int:
     cfg = LesConfig(sigma=a.les_sigma, dl=a.les_dl, hidden=tuple(a.les_hidden), output_scale=a.les_output_scale,
                     remove_self_interaction=a.les_remove_self)
     return run(a.data_dir, a.run_dir, a.seed, a.dry_run, a.les_mode, cfg, device=a.device, epochs=a.epochs, batch_size=a.batch_size,
-               lr=a.lr, cutoff=a.cutoff, num_workers=a.num_workers, energy_weight=a.energy_weight, forces_weight=a.forces_weight)
+               lr=a.lr, cutoff=a.cutoff, num_workers=a.num_workers, energy_weight=a.energy_weight, forces_weight=a.forces_weight,
+               train_fraction=a.train_fraction)
 
 
 if __name__ == "__main__":

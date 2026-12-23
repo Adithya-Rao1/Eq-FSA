@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
-from baselines.export.extxyz import ENERGY_KEY, FORCES_KEY, write_extxyz
+from baselines.export.extxyz import CHARGES_KEY, ENERGY_KEY, FORCES_KEY, write_extxyz
 from baselines.export.record import finish_record, new_seen, sha256_file, track
 
 SPLIT_NAMES = ("train", "val", "test")
@@ -28,6 +28,8 @@ def labeled_frames(labeled) -> list[dict]:
     graph = batch.graph_index.numpy()
     positions, numbers = batch.positions.double().numpy(), batch.atomic_numbers.numpy()
     forces = labeled.forces.double().numpy()
+    atom_charges = getattr(labeled, "charges", None)  # per-atom reference charges, only on loaders that carry them
+    atom_charges = None if atom_charges is None else atom_charges.double().numpy()
     frames = []
     for g in range(batch.num_graphs):
         sel = graph == g
@@ -38,6 +40,7 @@ def labeled_frames(labeled) -> list[dict]:
             "atomic_numbers": numbers[sel].tolist(), "positions": positions[sel], "energy": float(labeled.energy[g]), "forces": forces[sel],
             "charge": float(batch.charge[g]), "cell": cell if has_cell else None, "pbc": batch.pbc[g].numpy() if has_cell else None,
             "tags": {k: str(v) for k, v in meta.items()} or None,
+            **({} if atom_charges is None else {"charges": atom_charges[sel]}),
         })
     return frames
 
@@ -75,6 +78,8 @@ def write_splits(frames: dict[str, list[dict]], out_dir: str, dataset: str, spli
         record["splits"][name] = {"file": f"{name}.xyz", "n_source": n, "n": n, "max_n": None, "has_forces": all(f.get("forces") is not None for f in frames[name]),
                                   "indices": "all", "sha256": sha256_file(path)}
     finish_record(record, seen)
+    if all(f.get("charges") is not None for name in SPLIT_NAMES for f in frames[name]):
+        record["keys"]["charges"] = CHARGES_KEY
     with open(os.path.join(out_dir, "split.json"), "w") as fh:
         json.dump(record, fh, indent=1)
     return record
@@ -148,3 +153,26 @@ def export_sn2(path: str, out_dir: str, export_cfg: ExportConfig = ExportConfig(
         } for i in idx]
 
     return write_splits({"train": frames(result.train), "test": frames(result.test)}, out_dir, "e2b_sn2", "dissimilar_90_10", export_cfg, {"dissimilar_counts": result.counts()})
+
+
+def export_ko(name: str, out_dir: str, root: Path | None = None, export_cfg: ExportConfig = ExportConfig(), **kw) -> dict:
+    from baselines.datasets.ko_sets import load_ko
+
+    splits = load_ko(name, root=root, test_fraction=export_cfg.test_fraction, seed=export_cfg.seed, **kw)
+    return write_splits({k: labeled_frames(v) for k, v in splits.items()}, out_dir, name, "random_90_10", export_cfg)
+
+
+def export_ko_c10(out_dir: str, root: Path | None = None, export_cfg: ExportConfig = ExportConfig(), **kw) -> dict:
+    return export_ko("ko_c10", out_dir, root, export_cfg, **kw)
+
+
+def export_ko_ag3(out_dir: str, root: Path | None = None, export_cfg: ExportConfig = ExportConfig(), **kw) -> dict:
+    return export_ko("ko_ag3", out_dir, root, export_cfg, **kw)
+
+
+def export_ko_nacl(out_dir: str, root: Path | None = None, export_cfg: ExportConfig = ExportConfig(), **kw) -> dict:
+    return export_ko("ko_nacl", out_dir, root, export_cfg, **kw)
+
+
+def export_ko_aumgo(out_dir: str, root: Path | None = None, export_cfg: ExportConfig = ExportConfig(), **kw) -> dict:
+    return export_ko("ko_aumgo", out_dir, root, export_cfg, **kw)

@@ -16,6 +16,7 @@ from mace.modules.utils import get_outputs
 
 from baselines.longrange.addons.les import LatentEwald, LesConfig
 from baselines.trainers import mace_wrapper
+from baselines.trainers import train_fraction as tf
 from baselines.trainers.ckpt_guard import drop_unreadable
 
 MODEL_NAME = "mace_les"
@@ -113,12 +114,13 @@ def build_command(data_dir: str, run_dir: str, seed: int, les_config: LesConfig 
     return [sys.executable, "-c", ENTRY_SNIPPET, "--les-json", json.dumps(asdict(cfg))] + cmd[3:]
 
 
-def run(data_dir: str, run_dir: str, seed: int, dry_run: bool = False, les_config: LesConfig | None = None, **kw) -> int:
+def run(data_dir: str, run_dir: str, seed: int, dry_run: bool = False, les_config: LesConfig | None = None, train_fraction: float = 1.0, **kw) -> int:
     if os.path.exists(final_model_path(run_dir)):
         print(f"[mace_les] final model exists in {run_dir}; nothing to do")
         return 0
     os.makedirs(run_dir, exist_ok=True)
     drop_unreadable(os.path.join(run_dir, "checkpoints", "*.pt"))
+    data_dir = tf.prepare_data_dir(data_dir, run_dir, train_fraction, seed)
     cmd = build_command(data_dir, run_dir, seed, les_config, **kw)
     print("[mace_les] " + " ".join(cmd))
     return 0 if dry_run else subprocess.call(cmd)
@@ -163,7 +165,7 @@ def main(argv: list[str] | None = None) -> int:
     return run(
         a.data_dir, a.run_dir, a.seed, a.dry_run, les_config_from_args(a), device=a.device, epochs=a.epochs, batch_size=a.batch_size,
         lr=a.lr, r_max=a.r_max, num_channels=a.num_channels, max_l=a.max_l, num_interactions=a.num_interactions,
-        forces_weight=a.forces_weight, energy_weight=a.energy_weight, eval_interval=a.eval_interval,
+        forces_weight=a.forces_weight, energy_weight=a.energy_weight, eval_interval=a.eval_interval, train_fraction=a.train_fraction,
     )
 
 

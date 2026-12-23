@@ -10,6 +10,7 @@ import numpy as np
 
 ENERGY_KEY = "REF_energy"
 FORCES_KEY = "REF_forces"
+CHARGES_KEY = "REF_charges"
 CHARGE_KEY = "total_charge"
 
 
@@ -53,7 +54,7 @@ def _lattice_and_pbc(cell, pbc) -> tuple[str, str]:
 
 def format_frame(
     atomic_numbers: Sequence[int], positions: np.ndarray, energy: float, forces: np.ndarray | None = None, tags: dict[str, str] | None = None,
-    charge: float | None = None, cell: np.ndarray | None = None, pbc: Sequence[bool] | None = None,
+    charge: float | None = None, cell: np.ndarray | None = None, pbc: Sequence[bool] | None = None, charges: np.ndarray | None = None,
 ) -> str:
     positions = np.asarray(positions, dtype=np.float64)
     n_atoms = len(atomic_numbers)
@@ -65,6 +66,11 @@ def format_frame(
         if forces.shape != (n_atoms, 3):
             raise ValueError(f"forces must have shape ({n_atoms}, 3), got {forces.shape}")
         properties += f":{FORCES_KEY}:R:3"
+    if charges is not None:
+        charges = np.asarray(charges, dtype=np.float64)
+        if charges.shape != (n_atoms,):
+            raise ValueError(f"charges must have shape ({n_atoms},), got {charges.shape}")
+        properties += f":{CHARGES_KEY}:R:1"
     # repr() of a Python float round-trips float64 exactly; fixed-point formatting would drop digits on ~1e4 eV totals.
     lattice, pbc_flags = _lattice_and_pbc(cell, pbc)
     header = f'{lattice}Properties={properties} {ENERGY_KEY}={float(energy)!r} pbc="{pbc_flags}"'
@@ -77,18 +83,20 @@ def format_frame(
         row = f"{_symbol(int(atomic_numbers[i]))} " + " ".join(f"{x:.10f}" for x in positions[i])
         if forces is not None:
             row += " " + " ".join(f"{x:.10f}" for x in forces[i])
+        if charges is not None:
+            row += f" {charges[i]:.10f}"
         lines.append(row)
     return "\n".join(lines) + "\n"
 
 
 def write_extxyz(path: str, frames: Iterable[dict]) -> int:
-    # frames: dicts with atomic_numbers, positions, energy (eV), optional forces (eV/A), tags, total charge (e), cell (rows = lattice vectors, A) and pbc. Returns the number written.
+    # frames: dicts with atomic_numbers, positions, energy (eV), optional forces (eV/A), tags, total charge (e), cell (rows = lattice vectors, A), pbc and per-atom reference charges (e). Returns the number written.
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     count = 0
     with open(path, "w") as f:
         for frame in frames:
             f.write(format_frame(frame["atomic_numbers"], frame["positions"], frame["energy"], frame.get("forces"), frame.get("tags"), frame.get("charge"),
-                                  frame.get("cell"), frame.get("pbc")))
+                                  frame.get("cell"), frame.get("pbc"), frame.get("charges")))
             count += 1
     return count
 

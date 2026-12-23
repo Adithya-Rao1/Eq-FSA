@@ -15,6 +15,7 @@ import sys
 import yaml
 
 from baselines.export.extxyz import ENERGY_KEY, FORCES_KEY
+from baselines.trainers import train_fraction as tf
 from baselines.trainers.ckpt_guard import drop_unreadable
 
 ARCHITECTURE = "experimental.lorem"
@@ -109,15 +110,16 @@ def split_has_forces(data_dir: str) -> bool:
     return all(rec["splits"][name]["has_forces"] for name in ("train", "val") if rec["splits"][name]["n"])
 
 
-def run(data_dir: str, run_dir: str, seed: int, dry_run: bool = False, **kw) -> int:
+def run(data_dir: str, run_dir: str, seed: int, dry_run: bool = False, train_fraction: float = 1.0, **kw) -> int:
     marker = os.path.join(run_dir, TRAIN_DONE)
     if os.path.exists(marker):
         print(f"[lorem] {marker} exists; nothing to do")
         return 0
+    data_dir = tf.prepare_data_dir(data_dir, run_dir, train_fraction, seed)
     kw.setdefault("has_forces", split_has_forces(data_dir))
     opts_path = write_options(build_options(data_dir, seed, **kw), run_dir)
     with open(os.path.join(run_dir, "wrapper.json"), "w") as f:
-        json.dump({"model": "lorem", "architecture": ARCHITECTURE, "versions": package_versions(), "seed": seed}, f)
+        json.dump({"model": "lorem", "architecture": ARCHITECTURE, "versions": package_versions(), "seed": seed, **tf.record_fields(run_dir, train_fraction)}, f)
     restart = newest_checkpoint(run_dir)
     cmd = build_command(opts_path, restart)
     print("[lorem] " + " ".join(cmd))
@@ -161,6 +163,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--forces-weight", type=float, default=0.5)
     p.add_argument("--precision", type=int, default=32, choices=PRECISIONS)
     p.add_argument("--checkpoint-interval", type=int, default=1, help="epochs between restart checkpoints")
+    tf.add_argument(p)
     p.add_argument("--dry-run", action="store_true", help="write the options file, print the command, do not train")
     return p
 

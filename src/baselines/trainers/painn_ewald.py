@@ -12,6 +12,7 @@ from torch import Tensor, nn
 
 from baselines.longrange.addons.ewald_mp import EwaldMP, EwaldMPConfig
 from baselines.trainers import schnetpack_wrapper as sw
+from baselines.trainers import train_fraction as tf
 
 MODEL = "painn"
 MODEL_TARGET = "baselines.trainers.painn_ewald.build_ewald_nnp"
@@ -83,12 +84,13 @@ def build_ewald_nnp(ewald: dict | None = None, **kwargs) -> nn.Module:
     return NeuralNetworkPotential(**kwargs)
 
 
-def run(data_dir: str, run_dir: str, seed: int, dry_run: bool = False, ewald: EwaldMPConfig = EwaldMPConfig(), **kw) -> int:
+def run(data_dir: str, run_dir: str, seed: int, dry_run: bool = False, ewald: EwaldMPConfig = EwaldMPConfig(), train_fraction: float = 1.0, **kw) -> int:
     marker = os.path.join(run_dir, sw.TRAIN_DONE)
     if os.path.exists(marker):
         print(f"[{MODEL}-ewald] {marker} exists; nothing to do")
         return 0
     os.makedirs(run_dir, exist_ok=True)
+    data_dir = tf.prepare_data_dir(data_dir, run_dir, train_fraction, seed)
     summary = sw.build_database(data_dir, os.path.join(run_dir, "spk_data"))
     exp = sw.build_experiment(summary, run_dir, seed, **kw)
     exp["model"]["_target_"] = MODEL_TARGET
@@ -99,7 +101,8 @@ def run(data_dir: str, run_dir: str, seed: int, dry_run: bool = False, ewald: Ew
         print(f"[{MODEL}-ewald] resuming from {last}")
     cfg_dir = sw.write_experiment(exp, run_dir)
     with open(os.path.join(run_dir, "wrapper.json"), "w") as f:
-        json.dump({"model": MODEL, "cutoff": exp["globals"]["cutoff"], "has_forces": summary["has_forces"], "charge": "none", "ewald": asdict(ewald)}, f)
+        json.dump({"model": MODEL, "cutoff": exp["globals"]["cutoff"], "has_forces": summary["has_forces"], "charge": "none", "ewald": asdict(ewald),
+                   **tf.record_fields(run_dir, train_fraction)}, f)
     cmd = sw.build_command(cfg_dir, MODEL)
     print(f"[{MODEL}-ewald] " + " ".join(cmd))
     if dry_run:
@@ -132,7 +135,8 @@ def main(argv: list[str] | None = None) -> int:
         raise ValueError("painn_ewald supports --model painn without --charge")
     cfg = EwaldMPConfig(k_cutoff=a.ewald_k_cutoff, n_rbf=a.ewald_n_rbf, n_shells=a.ewald_n_shells, enabled=a.ewald_gate == "on")
     return run(a.data_dir, a.run_dir, a.seed, a.dry_run, ewald=cfg, device=a.device, epochs=a.epochs, batch_size=a.batch_size, lr=a.lr, cutoff=a.cutoff,
-               num_workers=a.num_workers, energy_weight=a.energy_weight, forces_weight=a.forces_weight)
+               num_workers=a.num_workers, energy_weight=a.energy_weight, forces_weight=a.forces_weight,
+               train_fraction=a.train_fraction)
 
 
 if __name__ == "__main__":

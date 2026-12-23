@@ -16,6 +16,7 @@ from baselines.longrange.standalone.lode import LodeConfig, LodeModel
 from baselines.longrange.standalone.lode_basis import RadialConfig
 from baselines.longrange.standalone.lode_lr import LongRangeConfig
 from baselines.longrange.standalone.lode_sr import ShortRangeConfig
+from baselines.trainers import train_fraction as tf
 from baselines.trainers.ckpt_guard import drop_unreadable
 
 TRAIN_DONE = "TRAIN_DONE"
@@ -118,7 +119,8 @@ def run(a: argparse.Namespace) -> int:
     with open(os.path.join(a.data_dir, "split.json")) as f:
         record = json.load(f)
     dtype, device = getattr(torch, a.dtype), a.device
-    train, val = load_split(a.data_dir, "train"), load_split(a.data_dir, "val")
+    train_dir = tf.prepare_data_dir(a.data_dir, a.run_dir, a.train_fraction, a.seed)
+    train, val = load_split(train_dir, "train"), load_split(train_dir, "val")
     cfg = config_from_args(a, record["atomic_numbers"])
     model = LodeModel(cfg).to(device)
     print(f"[lode] {len(train)} train / {len(val)} val frames, {model.n_features} features, {sum(p.numel() for p in model.parameters())} head parameters")
@@ -216,6 +218,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--hidden", type=int, nargs="*", default=[64, 64], help="MLP widths; none gives a linear head")
     p.add_argument("--no-sr", action="store_true", help="long-range features only")
     p.add_argument("--no-lr", action="store_true", help="short-range features only")
+    tf.add_argument(p)
     p.add_argument("--skip-eval", action="store_true", help="train only; metrics.json is then written by the evaluation step")
     p.add_argument("--dry-run", action="store_true", help="read the data, build the model, print sizes, do not train")
     return p

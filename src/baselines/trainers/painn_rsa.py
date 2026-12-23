@@ -19,6 +19,7 @@ from torch import Tensor, nn
 from baselines.longrange.addons.charge_embed import CHARGE_INPUT, ChargeConditioned
 from baselines.longrange.addons.rsa import ReciprocalSpaceAttention, RSAConfig
 from baselines.trainers import schnetpack_wrapper as sw
+from baselines.trainers import train_fraction as tf
 
 RSA_MODEL_TARGET = "baselines.trainers.painn_rsa.build_rsa_nnp"
 MODEL = "painn"
@@ -145,7 +146,7 @@ def build_experiment(summary: dict, run_dir: str, seed: int, rsa: RSAConfig = RS
     return exp
 
 
-def run(data_dir: str, run_dir: str, seed: int, dry_run: bool = False, charge: str = "none", rsa: RSAConfig = RSAConfig(), **kw) -> int:
+def run(data_dir: str, run_dir: str, seed: int, dry_run: bool = False, charge: str = "none", rsa: RSAConfig = RSAConfig(), train_fraction: float = 1.0, **kw) -> int:
     marker = os.path.join(run_dir, sw.TRAIN_DONE)
     if os.path.exists(marker):
         print(f"[painn_rsa] {marker} exists; nothing to do")
@@ -153,6 +154,7 @@ def run(data_dir: str, run_dir: str, seed: int, dry_run: bool = False, charge: s
     if charge not in sw.CHARGE_MODES:
         raise ValueError(f"charge must be one of {sw.CHARGE_MODES}, got {charge!r}")
     os.makedirs(run_dir, exist_ok=True)
+    data_dir = tf.prepare_data_dir(data_dir, run_dir, train_fraction, seed)
     summary = build_database(data_dir, os.path.join(run_dir, "spk_data"), charge=charge)
     exp = build_experiment(summary, run_dir, seed, rsa, **kw)
     last = sw.last_checkpoint_path(run_dir)
@@ -161,7 +163,8 @@ def run(data_dir: str, run_dir: str, seed: int, dry_run: bool = False, charge: s
         print(f"[painn_rsa] resuming from {last}")
     cfg_dir = sw.write_experiment(exp, run_dir)
     with open(os.path.join(run_dir, "wrapper.json"), "w") as f:
-        json.dump({"model": MODEL, "cutoff": exp["globals"]["cutoff"], "has_forces": summary["has_forces"], "charge": charge, "rsa": True}, f)
+        json.dump({"model": MODEL, "cutoff": exp["globals"]["cutoff"], "has_forces": summary["has_forces"], "charge": charge, "rsa": True,
+                   **tf.record_fields(run_dir, train_fraction)}, f)
     cmd = sw.build_command(cfg_dir, MODEL)
     print("[painn_rsa] " + " ".join(cmd))
     if dry_run:
@@ -193,7 +196,8 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit(f"painn_rsa trains {MODEL} only")
     cfg = RSAConfig(hidden=a.rsa_hidden, k_cutoff=a.rsa_k_cutoff, box_min=a.rsa_box_min, box_pad=a.rsa_box_pad)
     return run(a.data_dir, a.run_dir, a.seed, a.dry_run, charge=a.charge, rsa=cfg, device=a.device, epochs=a.epochs, batch_size=a.batch_size,
-               lr=a.lr, cutoff=a.cutoff, num_workers=a.num_workers, energy_weight=a.energy_weight, forces_weight=a.forces_weight)
+               lr=a.lr, cutoff=a.cutoff, num_workers=a.num_workers, energy_weight=a.energy_weight, forces_weight=a.forces_weight,
+               train_fraction=a.train_fraction)
 
 
 if __name__ == "__main__":
