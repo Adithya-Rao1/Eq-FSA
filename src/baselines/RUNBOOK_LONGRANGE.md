@@ -653,12 +653,12 @@ cd $S/gates/G3/work/fit && srun -p $GPU_PART --gres=gpu:1 -c 8 --mem 40G -t 1-00
 Expected: training logs, then `best_model.pth` and `hydrocarbon-model.pth` in `$S/gates/G3/work/fit` (the script is hard-wired to `cuda`; `import cace` works in the `mlip-mpnn` Python with the clone on the path, which the script sets itself). The shipped checkpoint to compare with is `$S/cace-lr-fit/fit-4hdnnp-NaCl/best_model.pth` (78,242 bytes); the dimer checkpoints are `$S/cace-lr-fit/fit-lode/fit-lode-<class>-r5/model.pth` (classes AA, CA, CC, CP, PA, PP; `-sr` folders are the short-range fits). **There is no command that evaluates a shipped checkpoint and no command that turns the retrain into a gate input** (gap 4): CACE ships `cace.tasks.EvaluateTask(model_path=...)` but nobody has written the evaluation script, so G3 cannot be run to a PASS today. Do the clone and retrain only if Adithya asks; otherwise **REPORT** that G3 is blocked on gap 4.
 
 ### G4: RSA random charges and liquid NaCl, short range (SR) against long range (LR) at equal receptive field
-Qualitative (decision of 2026-12-23): PASS when the long-range model has the lower force MAE than the short-range model on both data sets. RSA's published numbers are context only. The queue cannot run E2 sets yet (gap 2), so the four runs are direct commands (6 A cutoff, one message-passing layer, as in RSA's Table I). MACE is the short-range model and `mace_rsa` the long-range one; `EP` is Adithya's epoch count.
+Qualitative (decision of 2026-12-23): PASS when the long-range model has the lower force MAE than the short-range model on both data sets. RSA's published numbers are context only. The queue cannot run E2 sets yet (gap 2), so the four runs are direct commands (6 A cutoff and two message-passing layers: mace-torch 0.3.9 cannot save a model with one layer, so RSA's one-layer setting cannot be matched). MACE is the short-range model and `mace_rsa` the long-range one; `EP` is Adithya's epoch count.
 ```bash
-for d in random_charges_random_80_10_10 nacl_liquid_mlab_80_20; do srun -p $GPU_PART --gres=gpu:1 -c 8 --mem 40G -t 2-00:00:00 $SING $S/mlip-mpnn.sif python3 -m baselines.trainers.mace_wrapper --data-dir $S/exports/$d --run-dir $S/gates/G4/$d/sr --seed 0 --epochs EP --r-max 6 --num-interactions 1; done
+for d in random_charges_random_80_10_10 nacl_liquid_mlab_80_20; do srun -p $GPU_PART --gres=gpu:1 -c 8 --mem 40G -t 2-00:00:00 $SING $S/mlip-mpnn.sif python3 -m baselines.trainers.mace_wrapper --data-dir $S/exports/$d --run-dir $S/gates/G4/$d/sr --seed 0 --epochs EP --r-max 6 --num-interactions 2 --batch-size 4; done
 ```
 ```bash
-for d in random_charges_random_80_10_10 nacl_liquid_mlab_80_20; do srun -p $GPU_PART --gres=gpu:1 -c 8 --mem 40G -t 2-00:00:00 $SING $S/mlip-mpnn.sif python3 -m baselines.trainers.mace_rsa --data-dir $S/exports/$d --run-dir $S/gates/G4/$d/lr --seed 0 --epochs EP --r-max 6 --num-interactions 1; done
+for d in random_charges_random_80_10_10 nacl_liquid_mlab_80_20; do srun -p $GPU_PART --gres=gpu:1 -c 8 --mem 40G -t 2-00:00:00 $SING $S/mlip-mpnn.sif python3 -m baselines.trainers.mace_rsa --data-dir $S/exports/$d --run-dir $S/gates/G4/$d/lr --seed 0 --epochs EP --r-max 6 --num-interactions 2 --batch-size 4; done
 ```
 Evaluate (writes `metrics.json` next to each model):
 ```bash
@@ -930,6 +930,7 @@ Save for any report: the last 60 lines of the log, the queue `status` line of se
 - LOREM: the evaluator imports the installed sphericart ops before loading `model.pt`; loading both copies aborts the process.
 - MACE 0.3.9 has no charge input; SchNet and PaiNN get the charge embedding unless run as `schnet_nocharge`/`painn_nocharge`.
 - MD22 `buckyball-catcher` hangs in antechamber forever (always pass `--exclude md22:buckyball-catcher` to the classical phase); the 370-atom nanotube ends in seconds with a recorded skip.
+- mace-torch 0.3.9 cannot save a model with one interaction layer; 128-atom frames at batch size 32 ran out of 40 GB (use `--batch-size 4`).
 - float32 cannot hold a total energy of about 1e4 eV better than about 1 meV; the exporters round once in float64.
 - A killed run resumes only from its last epoch-end checkpoint (MACE up to about 36 minutes on QM9 is lost).
 - Never `pkill` by pattern on a shared machine; kill your own job ids with `scancel`.
@@ -958,7 +959,9 @@ Save for any report: the last 60 lines of the log, the queue `status` line of se
 | 6 | queue render of the safety test; worker run | yes | earlier session, hard kill and resume of MACE, NequIP, Allegro, EquiformerV2, SchNet, PaiNN (results in `RUNBOOK_FULL.md` 5a) |
 | 6 | walltime signal test and `scontrol requeue` | no | the box has no `scontrol`; the log line `requeue failed ... use slurm.refill` was seen |
 | 6 | safety test for add-ons and standalone models | no | |
-| 7 | gate selftest and all gates | no | the gate runner is not merged; the training and evaluation commands are tried as far as G4/G5 smoke runs go (see the report) |
+| 7 | gate selftest and all gates | no | the gate runner is not merged, so no gate was evaluated |
+| 7 | G5 training and evaluation commands (4G-HDNNP, Ko C10, 2% of the training set, 1 epoch, CPU) | yes | train 431 s and evaluation 37 s, both exit 0; a full epoch on the 8,115 frames was not finished (see open item 8) |
+| 7 | G4 training and evaluation commands (MACE and MACE-RSA, random charges) | yes | 1 epoch on 20% of the training set, batch size 4, 2 layers: SR run 65 s and LR run 74 s plus evaluations; the first try failed twice (1 layer cannot be saved; batch 32 of 128-atom frames ran out of 40 GB) and the runbook now says 2 layers and batch size 4 |
 | 7 | G3 | no | blocked, gap 4; `import cace` and the cace-lr-fit clone worked |
 | 8 | `campaign --phase phase1b_tune` render, `estimate`, `tuning` | yes | render and `estimate` and `tuning` with no runs; no tuning runs |
 | 9 | `experiments.run --list`, dry-run of every id | yes | |
