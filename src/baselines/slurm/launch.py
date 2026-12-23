@@ -109,10 +109,10 @@ def train_commands(model: str, export_dir: str, run_dir: str, seed: int, epochs:
     train += ["--data-dir", q(export_dir), "--run-dir", q(run_dir), "--seed", str(seed), "--epochs", str(epochs)]
     if backbone(model) != model:
         train.append(NOCHARGE_ARGS)
-    if model in STANDALONE_ARGS:
-        train.append(STANDALONE_ARGS[model])
     if extra_args:
         train.append(extra_args)
+    if model in STANDALONE_ARGS:
+        train.append(STANDALONE_ARGS[model])
     evaluate = ["sing", "python", "-m", spec.eval_module, "--model", backbone(model), "--data-dir", q(export_dir), "--run-dir", q(run_dir),
                 "--out", q(run_dir + "/metrics.json"), "--seed", str(seed)]
     # Wall time of every training invocation is appended to train_time.jsonl (a resumed run adds a line), and run_eval folds the sum into metrics.json.
