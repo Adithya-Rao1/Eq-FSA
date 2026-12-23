@@ -107,3 +107,18 @@ def test_write_reports_makes_csv_markdown_and_latex(tmp_path):
     tex = (out / "tables.tex").read_text()
     assert r"\begin{tabular}{lrr}" in tex and "MACE" in tex and "GAFF2" in tex and "ANI-1x" in tex
     assert (out / "per_run.csv").read_text().splitlines()[0].startswith("model,family,instance,seed")
+
+
+def test_runs_of_other_experiments_are_counted_not_reported_as_unusable(tmp_path):
+    runs = tmp_path / "runs"
+    _ml(runs, "phase2_train_calibration", "mace_qm9_gilmer_s0", 0.0, 5.0)
+    for phase, run in (("phase5_e2a", "E2a__mace__dimer_CC__s0"), ("phase5_e2f", "E2f__schnet__water__s1"), ("phase4_e4_heads", "solvation_schnet_freesolv_s0")):
+        (runs / phase / run).mkdir(parents=True)
+        (runs / phase / run / "metrics.json").write_text("{}")
+    skipped: dict = {}
+    rows, problems = agg.collect(str(runs), skipped)
+    assert len(rows) == 1 and problems == []
+    assert skipped == {"E2": (2, "python -m baselines.report.cli e2-tables"), "E4": (1, "python -m baselines.report.cli e4-tables")}
+    summary = agg.write_reports(str(runs), str(tmp_path / "out"))
+    assert summary["other_experiments"] == {"E2": 2, "E4": 1} and summary["problems"] == []
+    assert "Runs of other experiments" in (tmp_path / "out" / "report.md").read_text()

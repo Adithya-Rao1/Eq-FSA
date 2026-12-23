@@ -27,6 +27,19 @@ _RUN_RE = re.compile(r"^(?P<model>[a-z0-9]+)_(?P<export>.+)_s(?P<seed>\d+)$")
 _INSTANCE_RES = {"rmd17": re.compile(r"^rmd17-(?P<name>.+?)_rmd17_split"), "md22": re.compile(r"^md22-(?P<name>.+?)_md22_")}
 
 
+OTHER_EXPERIMENTS = (
+    ("phase5_e2", "E2", "python -m baselines.report.cli e2-tables"),
+    ("phase4_e4", "E4", "python -m baselines.report.cli e4-tables"),
+    ("phase5_e3", "E3 (deferred)", None),
+    ("phase5_e5", "E5 (deferred)", None),
+)
+
+
+def other_experiment(phase_dir: str) -> Optional[tuple[str, Optional[str]]]:
+    """(label, report command) when a phase directory belongs to an experiment other than E1, whose runs this table does not cover."""
+    return next(((label, cmd) for prefix, label, cmd in OTHER_EXPERIMENTS if phase_dir.startswith(prefix)), None)
+
+
 def parse_run_name(name: str) -> Optional[dict]:
     m = _RUN_RE.match(name)
     if not m or m["model"] not in ML_MODELS + CLASSICAL_MODELS:
@@ -40,10 +53,17 @@ def parse_run_name(name: str) -> Optional[dict]:
     return {"model": m["model"], "family": family, "instance": instance, "seed": int(m["seed"]), "export": export}
 
 
-def collect(runs_root: str) -> tuple[list[dict], list[str]]:
+def collect(runs_root: str, skipped: Optional[dict] = None) -> tuple[list[dict], list[str]]:
+    """skipped, when given, receives {label: (count, report command)} for runs of experiments other than E1."""
     rows, problems = [], []
     for path in sorted(glob.glob(os.path.join(runs_root, "*", "*", "metrics.json"))):
-        if os.path.basename(os.path.dirname(os.path.dirname(path))).startswith("phase1b"):
+        phase = os.path.basename(os.path.dirname(os.path.dirname(path)))
+        if phase.startswith("phase1b"):
+            continue
+        other = other_experiment(phase)
+        if other is not None:
+            if skipped is not None:
+                skipped[other[0]] = (skipped.get(other[0], (0, other[1]))[0] + 1, other[1])
             continue
         run = os.path.basename(os.path.dirname(path))
         info = parse_run_name(run)
@@ -157,7 +177,8 @@ def latex_table(macro_rows: list[dict], key: str, caption: str) -> str:
 
 def write_reports(runs_root: str, out_dir: str, expected_seeds: int = 5) -> dict:
     os.makedirs(out_dir, exist_ok=True)
-    rows, problems = collect(runs_root)
+    skipped: dict = {}
+    rows, problems = collect(runs_root, skipped)
     instances = per_instance(rows)
     macros = macro(rows, instances)
     gaps = missing(instances, expected_seeds)
@@ -173,6 +194,8 @@ def write_reports(runs_root: str, out_dir: str, expected_seeds: int = 5) -> dict
           "## Per instance", "", markdown_table(instances, columns, ["family", "instance", "model", "n_seeds"]), ""]
     if gaps:
         md += ["## Missing seeds", ""] + [f"- {g}" for g in gaps] + [""]
+    if skipped:
+        md += ["## Runs of other experiments (not in this E1 table)", ""] + [f"- {label}: {n} run(s)" + (f"; tables with `{cmd}`" if cmd else "") for label, (n, cmd) in sorted(skipped.items())] + [""]
     if problems:
         md += ["## Unusable files", ""] + [f"- {p}" for p in problems] + [""]
     with open(os.path.join(out_dir, "report.md"), "w") as f:
@@ -180,7 +203,7 @@ def write_reports(runs_root: str, out_dir: str, expected_seeds: int = 5) -> dict
     with open(os.path.join(out_dir, "tables.tex"), "w") as f:
         f.write(latex_table(macros, "force_mae_meV_per_A", "Test force MAE (meV/\\AA), mean $\\pm$ std over seeds; macro average over molecules for rMD17 and MD22.") + "\n\n")
         f.write(latex_table(macros, "energy_mae_meV", "Test energy MAE (meV), mean $\\pm$ std over seeds; classical force fields after removing the constant energy offset.") + "\n")
-    return {"n_runs": len(rows), "n_groups": len(instances), "missing": gaps, "problems": problems, "out_dir": out_dir}
+    return {"n_runs": len(rows), "n_groups": len(instances), "missing": gaps, "problems": problems, "other_experiments": {k: v[0] for k, v in skipped.items()}, "out_dir": out_dir}
 
 
 def main(argv: Optional[list[str]] = None) -> int:
@@ -192,6 +215,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     summary = write_reports(a.runs_root, a.out_dir, a.expected_seeds)
     print(f"[aggregate] {summary['n_runs']} run(s), {summary['n_groups']} (model, instance) group(s); "
           f"{len(summary['missing'])} short of {a.expected_seeds} seeds, {len(summary['problems'])} unusable file(s); wrote {summary['out_dir']}")
+    for label, n in sorted(summary["other_experiments"].items()):
+        print(f"[aggregate] {n} {label} run(s) not in this table (see report.md)")
     return 0
 
 

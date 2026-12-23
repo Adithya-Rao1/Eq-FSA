@@ -310,10 +310,10 @@ licenses:
     notes: "GitHub API license field."
   Solv@TUM:
     kind: dataset
-    license: unknown
-    source_url: not_located
+    license: CC-BY-SA-4.0
+    source_url: https://github.com/hille721/solvatum
     verified: false
-    notes: "No source URL or license found; only mentioned in EXPERIMENTS.md as sitting in stage_1/experiments. A human must find the original publication and its data license."
+    notes: "CC BY-SA 4.0: the license the user set on 2026-12-23, matching the LICENSE file reported for the upstream repository at the pinned commit 711f195c6de5b64a1f62da8d8e525773841bf82a (not re-read by the reference check). The original publication is not located. Share-alike: data we redistribute derived from it must carry the same license."
   SPICE:
     kind: dataset
     license: MIT
