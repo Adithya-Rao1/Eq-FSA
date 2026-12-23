@@ -71,3 +71,18 @@ The conformance file needs rdkit and ase (the `mlip-mpnn` environment); without 
 - `compute_molecular_box` is called in the dataset, outside the model, so the "model" input V for molecules is a data-pipeline product; the adapter reproduces that, and the choice not to differentiate through it follows `compute_energy_and_forces`.
 - Which backbone Eq-FSA means for the paper (`lr_restructure` default in `train_spice.py`, or `production`) is not stated in the code; both were tested and agree.
 - Whether `mol_props` should carry the net charge (RDKit descriptors such as the partial-charge extremes respond to it) is not stated; the model has no explicit charge input.
+
+## main re-run (2026-12-23)
+
+The same suite against `stage_1` on `main` (01eb7e2), through a scratch copy of the adapter without the three constructor keywords `main` dropped; 30 passed, 8 failed, 7 strict xfails, 1 skipped. Details and design notes are in `docs/eqfsa_requirements.md`.
+
+| Finding | On main |
+|---|---|
+| Total charge | FAIL, dE 0.0 for q = +1 and -1 |
+| SMILES-derived inputs | FAIL, random `mol_props` 2.2e-2 eV, `edge_feats` 6.8e-4 eV |
+| Ag, Au (plus Al and He found in the data) | FAIL, same 22-element map |
+| Partial pbc | FAIL, lattice shift E 6.6e-2, F 1.0e-2 |
+| Molecule forces against finite differences | FAIL, 2.1e-8 to 1.9e-7 eV/A, h-independent |
+| Unknown element maps to padding, cutoff shrink, `.pt` files in cwd | FAIL, unchanged |
+| Direct force head, `production` backbone | removed from `main`, tests obsolete |
+| Translation invariance | FAIL, new: E 2.9e-3, F 3.8e-2 |
