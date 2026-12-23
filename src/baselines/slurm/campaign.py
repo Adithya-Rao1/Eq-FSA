@@ -10,7 +10,7 @@ from typing import Optional, Tuple
 from baselines.config.caps import load_caps
 from baselines.datasets.splits import RMD17_MOLECULES
 from baselines.slurm.hparams import DEFAULT_DIR as DEFAULT_HPARAMS_DIR, resolve as resolve_hparams
-from baselines.slurm import e2_phases, only_filter, tuning, wave3, wave4
+from baselines.slurm import e2_phases, only_filter, sweep_jobs, sweeps, tuning, wave3, wave4
 from baselines.slurm.launch import (
     CLASSICAL_FORCEFIELDS, CLASSICAL_IMAGE, EXPORT_IMAGE, MODEL_SPECS, SMOKE_IMAGES, all_specs, classical_commands, export_commands, render_sbatch,
     render_worker_sbatch, smoke_commands, train_commands, write_script,
@@ -157,6 +157,7 @@ def expand_phase(
     models: tuple[str, ...] | None = None, datasets: tuple[str, ...] | None = None, pilot: bool = False, cpu_partition: str = PARTITION["cpu"],
     gpu_partition: str | None = None, caps: dict[str, Caps] | None = None, exclude: tuple[str, ...] = (),
     tune_scope: str = "short", tune_epochs: int | None = None, only: tuple[str, ...] = (), allow_deferred: bool = False, all_images: bool = True,
+    sweep: dict | None = None,
 ) -> list[Job]:
     """only: model, dataset id and experiment id filters (see slurm.only_filter); allow_deferred renders E3/E5; all_images (default) smoke-tests mlip-lode and mlip-lorem too."""
     if phase not in ALL_PHASES:
@@ -165,13 +166,14 @@ def expand_phase(
         return e2_phases.expand(phase, seeds, models, datasets, pilot, cpu_partition, gpu_partition, exclude, only, allow_deferred)
     if phase == "phase0_smoke" and all_images:
         models = tuple(dict.fromkeys((*(models or ()), "lode", "lorem")))
-    jobs = _expand_base(phase, seeds, spice_file, ani1x_file, models, datasets, pilot, cpu_partition, gpu_partition, caps, exclude, tune_scope, tune_epochs)
+    jobs = _expand_base(phase, seeds, spice_file, ani1x_file, models, datasets, pilot, cpu_partition, gpu_partition, caps, exclude, tune_scope, tune_epochs, sweep)
     return only_filter.apply_only(jobs, only)
 
 
 def _expand_base(
     phase: str, seeds: tuple[int, ...], spice_file: str, ani1x_file: str, models: tuple[str, ...] | None, datasets: tuple[str, ...] | None, pilot: bool,
     cpu_partition: str, gpu_partition: str | None, caps: dict[str, Caps] | None, exclude: tuple[str, ...], tune_scope: str, tune_epochs: int | None,
+    sweep: dict | None = None,
 ) -> list[Job]:
     if phase == wave4.E4_PHASE:
         return _drop_excluded(wave4.expand_e4(seeds, models, datasets, pilot, gpu_partition), exclude)
@@ -194,6 +196,9 @@ def _expand_base(
                 for dataset, split, subpath in _dataset_specs(family, spice_file, ani1x_file):
                     jobs.append(Job(phase, "export", EXPORT_IMAGE, "-", dataset, split, cpu_partition, 0, subpath, _note(family), caps_for(family)))
         return _drop_excluded(jobs, exclude)
+
+    if phase == "phase1b_tune" and sweep is not None:
+        return _drop_excluded(sweep_jobs.expand(sweep, models, datasets, pilot, gpu_partition, spice_file, ani1x_file, caps, tune_epochs), exclude)
 
     if phase == "phase1b_tune":
         epochs = tune_epochs or tuning.DEFAULT_TUNE_EPOCHS.get(tune_scope, 0)
@@ -300,7 +305,7 @@ def task_priority(job: Job) -> int:
     if job.job_type == "export":
         return 0
     if job.tag:
-        return 10 + FAMILY_PRIORITY.get(job.family, 9)
+        return 10 + FAMILY_PRIORITY.get(job.family, 5)  # E2 and E4 groups: before E2 training (16)
     if job.job_type == "classical":
         return 50
     if wave4.is_solvation(job.model):
@@ -405,6 +410,8 @@ def build_parser() -> argparse.ArgumentParser:
                    help="directory of <model>[_<family>].json hyperparameter files (repeatable, later overrides earlier; default: the repo's baselines/hparams)")
     p.add_argument("--tune-scope", choices=tuning.SCOPES[1:], default="short", help="phase1b_tune: grid size (short: 3 learning rates, 3 epochs; full: 4 x 2, 10 epochs)")
     p.add_argument("--tune-epochs", type=int, default=None, help="phase1b_tune: epochs per grid point (default from --tune-scope)")
+    p.add_argument("--sweep-file", nargs="?", const=sweeps.SWEEP_PATH, default=None,
+                   help="phase1b_tune: render the trials of this sweep file (bare flag: config/hparam_sweeps.yaml) instead of the --tune-scope grid")
     q = p.add_argument_group("task-queue mode (a few long worker allocations instead of one sbatch job per run)")
     q.add_argument("--queue-dir", default=None,
                    help="write every job as a task in this queue directory (under $HOME/scratch) and render worker scripts; no per-job sbatch scripts")
@@ -466,12 +473,13 @@ def main(argv: list[str] | None = None) -> int:
     try:
         jobs = expand_phase(args.phase, tuple(args.seeds), args.spice_file, args.ani1x_file, tuple(args.models) if args.models else None,
                             tuple(args.datasets) if args.datasets else None, args.pilot, args.cpu_partition, args.gpu_partition,
-                            parse_caps(args.cap), tuple(args.exclude), args.tune_scope, args.tune_epochs, tuple(args.only), args.allow_deferred, args.all_images)
+                            parse_caps(args.cap), tuple(args.exclude), args.tune_scope, args.tune_epochs, tuple(args.only), args.allow_deferred, args.all_images,
+                            sweeps.load_sweep(args.sweep_file) if args.sweep_file else None)
     except ValueError as err:
         print(f"[campaign] error: {err}", file=sys.stderr)
         return 2
     print(f"[campaign] {args.phase}: {ALL_PHASES[args.phase]}")
-    if args.phase == "phase1b_tune":
+    if args.phase == "phase1b_tune" and not args.sweep_file:
         for message in tuning.skip_messages(tuple(args.models) if args.models else None, tuple(args.datasets) if args.datasets else None):
             print(f"[campaign] skipped: {message}")
     if not jobs:

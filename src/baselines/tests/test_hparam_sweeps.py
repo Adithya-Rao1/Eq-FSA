@@ -42,7 +42,7 @@ def test_every_model_is_in_the_registry():
 
 
 @pytest.mark.parametrize("model", MODELS)
-def test_every_flag_exists_in_the_wrapper_and_the_axis_default_is_its_default(model):
+def test_every_flag_exists_in_the_wrapper_and_the_wrapper_default_is_its_default(model):
     try:
         parser = _parser(model)
     except ImportError as e:
@@ -52,14 +52,14 @@ def test_every_flag_exists_in_the_wrapper_and_the_axis_default_is_its_default(mo
         assert axis["flag"] in actions, f"{model}: {axis['flag']} is not a flag of its wrapper"
         default = actions[axis["flag"]].default
         if default is not None:
-            assert axis["default"] == pytest.approx(default) if isinstance(default, float) else axis["default"] == default, (model, axis["flag"])
+            assert axis["wrapper_default"] == pytest.approx(default) if isinstance(default, float) else axis["wrapper_default"] == default, (model, axis["flag"])
 
 
-def test_family_defaults_agree_with_the_builtin_grid_defaults():
+def test_wrapper_defaults_agree_with_the_builtin_grid_defaults():
     for model in ("schnet", "painn", "nequip", "mace", "equiformerv2", "mace_les", "painn_les", "lode"):
         for axis in SWEEP["models"][model]["axes"]:
             if axis["flag"] == "--lr":
-                assert axis["default"] == pytest.approx(tuning.DEFAULT_LR[model]), model
+                assert axis["wrapper_default"] == pytest.approx(tuning.DEFAULT_LR[model]), model
 
 
 def test_groups_cover_the_representative_instances_of_the_tuning_phase():
@@ -68,19 +68,24 @@ def test_groups_cover_the_representative_instances_of_the_tuning_phase():
 
 
 @pytest.mark.parametrize("edit,message", [
-    (lambda s: s["models"]["mace"]["axes"][0].update(low=1.0, high=0.5), "low"),
-    (lambda s: s["models"]["mace"]["axes"][0].update(default=5.0), "default"),
+    (lambda s: s["models"]["mace"]["axes"][0].update(default=None, lit_families=[]), "status"),
+    (lambda s: s["models"]["mace"]["axes"][0].pop("default"), "literature default"),
+    (lambda s: s["models"]["mace"]["axes"][0].pop("wrapper_default"), "wrapper_default missing"),
     (lambda s: s["models"]["mace"]["axes"][1].update(sources=["no-such-paper"]), "unknown source"),
     (lambda s: s["models"]["mace"]["axes"][1].update(flag="lr"), "--"),
-    (lambda s: s["models"]["mace"]["axes"][1].update(values=[5, 5], default=5), "distinct"),
-    (lambda s: s["models"]["mace"]["axes"][1].update(dist="gamma"), "dist"),
-    (lambda s: s["models"]["mace"].update(trials=0), "trials"),
-    (lambda s: s["models"]["mace"].update(families=["nowhere"]), "unknown family"),
+    (lambda s: s["models"]["mace"]["axes"][1].update(factors=[0.5, -2]), "factors"),
+    (lambda s: s["models"]["mace"]["axes"][1].update(status="maybe"), "status"),
+    (lambda s: s["models"]["mace"].update(max_trials=0), "max_trials"),
+    (lambda s: s["models"]["mace"].update(families=["nowhere"]), "families"),
+    (lambda s: s["models"]["mace"].update(trial_caps={"qm9": 0}), "trial cap"),
     (lambda s: s["groups"]["qm9"].update(epochs=0), "positive"),
     (lambda s: s["groups"]["qm9"].update(metric="test_mae"), "metric"),
+    (lambda s: s["groups"]["rmd17"].update(instances=["qm9"]), "also belongs"),
+    (lambda s: s["selection"].update(min_improvement=1.5), "min_improvement"),
+    (lambda s: s["selection"].update(tie="best"), "tie"),
     (lambda s: s["sources"]["mace-2022"].update(status="memory"), "status"),
-    (lambda s: s["models"]["mace"]["axes"][1].update(status="verified", sources=[]), "needs sources"),
-    (lambda s: s["models"]["mace"]["anchors"][0]["flags"].update({"--no-such": 1}), "anchor"),
+    (lambda s: s["models"]["mace_les"].update(inherit_from="nowhere"), "inherit_from"),
+    (lambda s: s["models"]["schnet"].update(combined=[{"--no-such": 2.0}]), "combined"),
 ])
 def test_invalid_files_are_rejected(edit, message):
     bad = copy.deepcopy(SWEEP)
@@ -89,7 +94,7 @@ def test_invalid_files_are_rejected(edit, message):
         sweeps.validate(bad)
 
 
-def test_a_verified_axis_cannot_cite_an_unread_source():
+def test_a_literature_default_cannot_cite_an_unread_source():
     bad = copy.deepcopy(SWEEP)
     bad["sources"]["mace-2022"]["status"] = "unverified"
     with pytest.raises(ValueError, match="was not read"):
@@ -97,52 +102,61 @@ def test_a_verified_axis_cannot_cite_an_unread_source():
 
 
 @pytest.mark.parametrize("model", MODELS)
-def test_trial_lists_have_the_stated_size_and_stay_inside_the_axes(model):
-    for family in SWEEP["models"][model]["families"]:
-        listed = sweeps.trials(SWEEP, model, family)
-        assert len(listed) == sweeps.n_trials(SWEEP, model, family) == SWEEP["models"][model]["trials"]
-        assert [t for t, _ in listed] == [f"sw{i:03d}" for i in range(len(listed))]
-        assert len({json.dumps(p, sort_keys=True) for _, p in listed}) == len(listed)
+def test_trial_lists_are_literature_first_capped_distinct_and_deterministic(model):
+    m = SWEEP["models"][model]
+    for family in m["families"]:
+        listed = sweeps.trials_labeled(SWEEP, model, family)
+        assert 1 <= len(listed) == sweeps.n_trials(SWEEP, model, family) <= sweeps.cap(SWEEP, model, family) <= 8
+        assert [t for t, _, _ in listed] == [f"sw{i:03d}" for i in range(len(listed))]
+        assert len({json.dumps(p, sort_keys=True) for _, p, _ in listed}) == len(listed)
         axes = {a["flag"]: a for a in sweeps.axes_for(SWEEP, model, family)}
-        assert listed[0][1] == {f: a["default"] for f, a in axes.items()}
-        for _, point in listed:
-            assert set(point) == set(axes)
-            for flag, value in point.items():
-                a = axes[flag]
-                assert value in a["values"] if a["dist"] == "categorical" else a["low"] * 0.999 <= value <= a["high"] * 1.001
-        assert sweeps.trials(SWEEP, model, family) == listed
+        assert listed[0][1] == {f: sweeps.effective(a, family)[0] for f, a in axes.items()} and listed[0][2] == "literature"
+        wrapper = {f: a["wrapper_default"] for f, a in axes.items()}
+        assert (wrapper in [p for _, p, _ in listed]) and (wrapper == listed[0][1] or listed[1][2] == "wrapper_default")
+        assert all(set(p) == set(axes) for _, p, _ in listed)
+        assert sweeps.trials_labeled(SWEEP, model, family) == listed
 
 
-def test_anchors_come_right_after_the_defaults_and_only_for_their_families():
-    mace = sweeps.trials(SWEEP, "mace", "rmd17")
-    assert mace[1][1]["--forces-weight"] == 1000.0 and mace[1][1]["--num-channels"] == 256 and mace[1][1]["--lr"] == 0.01
-    assert not any(p["--num-channels"] == 256 and p["--batch-size"] == 5 and p["--forces-weight"] == 1000.0 for _, p in sweeps.trials(SWEEP, "mace", "spice")[:2])
-    assert sweeps.trials(SWEEP, "allegro", "rmd17")[1][1]["--r-max"] == 7.0
+def test_literature_values_and_their_basis():
+    mace = dict(sweeps.trials(SWEEP, "mace", "rmd17"))
+    assert mace["sw000"] == {"--lr": 0.01, "--forces-weight": 1000.0, "--batch-size": 5, "--r-max": 5.0, "--num-channels": 256, "--max-l": 3}
+    assert mace["sw001"]["--batch-size"] == 32 and mace["sw001"]["--forces-weight"] == 100.0
+    assert sweeps.trials(SWEEP, "allegro", "rmd17")[0][1]["--r-max"] == 7.0 and sweeps.trials(SWEEP, "allegro", "qm9")[0][1]["--lr"] == 0.001
+    schnet = sweeps.trials_labeled(SWEEP, "schnet", "dimers")
+    assert schnet[0][1] == {a["flag"]: a["wrapper_default"] for a in sweeps.axes_for(SWEEP, "schnet", "dimers")} and schnet[1][2].startswith("--lr")
+    axis = SWEEP["models"]["mace"]["axes"][1]
+    assert sweeps.effective(axis, "rmd17") == (1000.0, "literature") and sweeps.effective(axis, "spice") == (25.0, "literature") and sweeps.effective(axis, "md22") == (100.0, "wrapper_default")
 
 
-def test_the_grid_search_expands_the_product_with_the_default_first():
+def test_neighbors_scale_the_trial_zero_value_and_keep_integers():
+    assert sweeps.neighbors({"factors": [0.5, 2.0]}, 0.01) == [0.005, 0.02] and sweeps.neighbors({"factors": [0.5, 2.0]}, 5) == [2, 10]
+    assert sweeps.neighbors({"alternatives": [False]}, True) == [False] and sweeps.neighbors({"alternatives": [True]}, False) == [True]
+    assert sweeps.neighbors({"factors": [1.0, 2.0]}, 4) == [8]
+    assert sweeps.neighbors({}, 4) == []
+
+
+def test_whole_axes_only_and_the_cap_is_honored():
     small = copy.deepcopy(SWEEP)
-    small["models"]["lode"].update(search="grid", axes=[a for a in small["models"]["lode"]["axes"] if a["dist"] == "categorical"][:2])
-    listed = sweeps.trials(small, "lode", "rmd17")
-    assert len(listed) == sweeps.n_trials(small, "lode", "rmd17") == 9
-    assert listed[0][1] == {a["flag"]: a["default"] for a in small["models"]["lode"]["axes"]}
+    small["models"]["schnet"]["trial_caps"] = {"rmd17": 4}
+    capped, full = sweeps.trials_labeled(small, "schnet", "rmd17"), sweeps.trials_labeled(SWEEP, "schnet", "rmd17")
+    assert [p for _, p, _ in capped][:3] == [p for _, p, _ in full][:3] and len(capped) == 4 and capped[3][2].startswith("combined")
 
 
-def test_different_seeds_or_models_draw_differently():
-    other = copy.deepcopy(SWEEP)
-    other["seed"] = 1
-    assert sweeps.trials(other, "mace", "spice") != sweeps.trials(SWEEP, "mace", "spice")
-    assert sweeps.trials(SWEEP, "nequip", "spice") != sweeps.trials(SWEEP, "allegro", "spice")
+def test_combined_step_is_the_last_trial_where_it_fits():
+    last = sweeps.trials_labeled(SWEEP, "schnet", "dimers")[-1]
+    base = sweeps.trials(SWEEP, "schnet", "dimers")[0][1]
+    assert last[2] == "combined --lr x2.0 --batch-size x2.0" and last[1]["--lr"] == 2 * base["--lr"] and last[1]["--batch-size"] == 2 * base["--batch-size"]
 
 
-def test_budget_arithmetic_uses_the_measured_minutes_and_lists_the_rest():
+def test_budget_arithmetic_uses_the_measured_minutes_lists_the_rest_and_compares_with_the_first_proposal():
     b = sweeps.budget(SWEEP, ["mace"], ["qm9", "rmd17"])
-    assert b["rows"][0] == ("mace", "qm9", 16, 8, 36.0, pytest.approx(16 * 8 * 36.0 / 60))
-    assert b["gpu_hours"] == pytest.approx(16 * 8 * 36.0 / 60) and b["unknown"] == ["mace on rmd17 (16 trials)"]
-    assert ("mace", "rmd17") not in estimate.EPOCH_MINUTES
-    assert sweeps.budget(SWEEP, ["lode"], ["rmd17"])["unknown"] == ["lode on rmd17 (12 trials)"]
+    assert b["rows"][0] == ("mace", "qm9", 5, 8, 36.0, pytest.approx(5 * 8 * 36.0 / 60))
+    assert b["gpu_hours"] == pytest.approx(5 * 8 * 36.0 / 60) and b["unknown"] == ["mace on rmd17 (8 trials)"]
+    assert b["old_hours"] == pytest.approx(16 * 8 * 36.0 / 60) and ("mace", "rmd17") not in estimate.EPOCH_MINUTES
+    assert sweeps.budget(SWEEP, ["lode"], ["dimers"])["unknown"] == ["lode on dimers (8 trials)"]
     total = sweeps.budget(SWEEP)
-    assert total["gpu_hours"] == pytest.approx(sum(r[5] for r in total["rows"] if r[5] is not None))
+    assert total["gpu_hours"] == pytest.approx(sum(r[5] for r in total["rows"] if r[5] is not None)) and total["gpu_hours"] < sweeps.PREVIOUS_GPU_HOURS / 2
+    assert sweeps.budget(SWEEP, ["lode"], ["dimers"], timing={("lode", "dimers"): 1.0})["gpu_hours"] == pytest.approx(8 * 300 / 60)
 
 
 def test_the_doc_status_column_is_traceable_to_the_sources_list():
@@ -176,27 +190,24 @@ def test_the_doc_function_rows_have_the_right_lines():
 def test_tuning_grid_without_a_sweep_is_unchanged_and_with_one_returns_its_trials():
     assert tuning.grid("mace", "rmd17", "short") == tuning.grid("mace", "rmd17", "short", None)
     assert tuning.grid("mace", "rmd17", "short", SWEEP) == sweeps.trials(SWEEP, "mace", "rmd17")
-    assert tuning.grid("mace", "rmd17", "none", SWEEP) == [] and tuning.grid("mace", "dimers", "short", SWEEP) == []
-
-
-def test_select_reads_sweep_runs_and_writes_the_winning_flags(tmp_path):
-    runs, out = tmp_path / "runs", tmp_path / "tuned"
-    listed = dict(sweeps.trials(SWEEP, "mace", "rmd17"))
-    for tag, val in (("sw000", 50.0), ("sw001", 30.0), ("sw002", 40.0)):
-        d = runs / "phase1b_tune" / f"mace_rmd17-aspirin_rmd17_split_0_val50_tune-{tag}_s0"
-        d.mkdir(parents=True)
-        (d / "metrics.json").write_text(json.dumps({"val": {"force_mae_meV_per_A": val, "energy_mae_meV": 1.0}}))
-    written = tuning.select(str(runs), "short", str(out), production_epochs=500, log=lambda m: None, sweep=SWEEP)
-    assert written["mace_rmd17.json"]["args"] == listed["sw001"] and written["mace_rmd17.json"]["epochs"] == 500
+    assert tuning.grid("mace", "rmd17", "none", SWEEP) == [] and tuning.grid("hdnnp4g", "rmd17", "short", SWEEP) == []
 
 
 def test_render_cli_prints_trials_and_budget(capsys):
     assert tuning.main(["--sweep-file", "--render", "--models", "mace", "--families", "qm9"]) == 0
     out = capsys.readouterr().out
-    assert "mace on qm9" in out and "sw015" in out and "76.8" in out and "GPU-hours" in out
-    assert tuning.main(["--sweep-file", "--render", "--models", "lode", "--families", "rmd17", "--no-trials"]) == 0
+    assert "mace on qm9" in out and "sw004" in out and "sw005" not in out and "24.0" in out and "[literature]" in out and "GPU-hours" in out
+    assert tuning.main(["--sweep-file", "--render", "--models", "lode", "--families", "dimers", "--no-trials"]) == 0
     out = capsys.readouterr().out
     assert "NOT INCLUDED" in out and "sw000" not in out
+
+
+def test_budget_cli_prints_the_table_the_lower_bound_and_the_saving(capsys):
+    assert tuning.main(["--sweep-file", "--budget"]) == 0
+    out = capsys.readouterr().out
+    assert "LOWER BOUND" in out and "saving" in out and "NOT INCLUDED" in out and "sw000" not in out
+    assert tuning.main(["--sweep-file", "--budget", "--models", "lode", "--families", "dimers", "--timing", "lode:dimers=2.0"]) == 0
+    assert "LOWER BOUND 80 GPU-hours" in capsys.readouterr().out
 
 
 def test_cli_requires_the_arguments_of_the_selection_mode():

@@ -1,17 +1,14 @@
-"""Hyperparameter sweep definitions (config/hparam_sweeps.yaml): validation, deterministic trial lists, trial and GPU-hour arithmetic. Needs PyYAML only when a sweep file is loaded."""
+"""Hyperparameter sweep definitions (config/hparam_sweeps.yaml): validation, the literature-centered trial lists and the GPU-hour arithmetic. Needs PyYAML only when a sweep file is loaded."""
 from __future__ import annotations
 
-import hashlib
-import math
 import os
-import random
 from typing import Optional
 
 SWEEP_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config", "hparam_sweeps.yaml")
-DISTS = ("loguniform", "uniform", "intuniform", "categorical")
 SOURCE_STATUS = ("read", "unverified")
-AXIS_STATUS = ("verified", "partial", "unverified")  # verified: every value is in a read source; partial: the default or center is, the range edges are ours
+AXIS_STATUS = ("verified", "partial", "wrapper_default")  # wrapper_default: no literature value, the wrapper's own default is trial 0
 METRICS = ("val_energy_mae", "val_force_mae", "val_rmse")
+PREVIOUS_GPU_HOURS = 408  # first sweep proposal (16 or 12 random trials per model and group), measured rows only
 
 
 def load_sweep(path: str = SWEEP_PATH) -> dict:
@@ -25,40 +22,29 @@ def load_sweep(path: str = SWEEP_PATH) -> dict:
 
 def _check_axis(where: str, axis: dict, groups: dict, sources: dict) -> list[str]:
     errs = []
-    flag, dist = axis.get("flag"), axis.get("dist")
+    flag, lit, status = axis.get("flag"), axis.get("lit_families") or [], axis.get("status")
     if not (isinstance(flag, str) and flag.startswith("--")):
         errs.append(f"{where}: flag must start with --, got {flag!r}")
-    if dist not in DISTS:
-        return errs + [f"{where}: dist must be one of {DISTS}, got {dist!r}"]
-    if dist == "categorical":
-        values = axis.get("values")
-        if not isinstance(values, list) or len(values) < 2 or len({repr(v) for v in values}) != len(values):
-            errs.append(f"{where}: categorical needs a list of at least two distinct values")
-        elif axis.get("default") not in values:
-            errs.append(f"{where}: default {axis.get('default')!r} is not one of the values {values}")
-    else:
-        low, high, default = axis.get("low"), axis.get("high"), axis.get("default")
-        if not all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in (low, high, default)):
-            errs.append(f"{where}: {dist} needs numeric low, high and default")
-        elif not low < high:
-            errs.append(f"{where}: low {low} must be below high {high}")
-        elif dist == "loguniform" and low <= 0:
-            errs.append(f"{where}: loguniform needs low > 0")
-        elif not low <= default <= high:
-            errs.append(f"{where}: default {default} outside [{low}, {high}]")
-    for fam in axis.get("families", []):
+    if "wrapper_default" not in axis:
+        errs.append(f"{where}: wrapper_default missing")
+    if status not in AXIS_STATUS:
+        errs.append(f"{where}: status must be one of {AXIS_STATUS}")
+    if lit and "default" not in axis:
+        errs.append(f"{where}: lit_families needs the literature default")
+    if (lit and status == "wrapper_default") or (not lit and status in ("verified", "partial")):
+        errs.append(f"{where}: status {status} does not match lit_families {lit}")
+    for fam in [*lit, *axis.get("families", []), *axis.get("by_family", {})]:
         if fam not in groups:
             errs.append(f"{where}: unknown family {fam!r}")
-    refs = axis.get("sources") or []
-    if axis.get("status") not in AXIS_STATUS:
-        errs.append(f"{where}: status must be one of {AXIS_STATUS}")
-    if axis.get("status") in ("verified", "partial") and not refs:
-        errs.append(f"{where}: a {axis.get('status')} range needs sources")
-    for ref in refs:
+    if lit and not axis.get("sources"):
+        errs.append(f"{where}: a literature default needs sources")
+    for ref in axis.get("sources") or []:
         if ref not in sources:
             errs.append(f"{where}: unknown source {ref!r}")
-        elif axis.get("status") in ("verified", "partial") and sources[ref]["status"] != "read":
-            errs.append(f"{where}: a {axis.get('status')} range cites {ref!r}, which was not read")
+        elif lit and sources[ref]["status"] != "read":
+            errs.append(f"{where}: a literature default cites {ref!r}, which was not read")
+    if any(not isinstance(f, (int, float)) or isinstance(f, bool) or f <= 0 for f in axis.get("factors") or []):
+        errs.append(f"{where}: factors must be positive numbers")
     return errs
 
 
@@ -67,134 +53,140 @@ def validate(sweep: dict) -> None:
     if sweep.get("schema_version") != 1:
         errs.append("schema_version must be 1")
     sources, groups, models = sweep.get("sources") or {}, sweep.get("groups") or {}, sweep.get("models") or {}
+    sel = sweep.get("selection") or {}
+    if not (isinstance(sel.get("min_improvement"), float) and 0 < sel["min_improvement"] < 1) or sel.get("tie") != "literature_default":
+        errs.append("selection: min_improvement must be a fraction in (0, 1) and tie must be literature_default")
     for sid, s in sources.items():
         if s.get("status") not in SOURCE_STATUS or not s.get("citation") or not s.get("locator"):
             errs.append(f"source {sid}: needs citation, locator and status in {SOURCE_STATUS}")
+    owner: dict[str, str] = {}
     for name, g in groups.items():
         if g.get("metric") not in METRICS:
             errs.append(f"group {name}: metric must be one of {METRICS}")
-        if not g.get("representative"):
-            errs.append(f"group {name}: representative instance missing")
+        if not g.get("representative") or not g.get("instances"):
+            errs.append(f"group {name}: representative and instances are required")
+        for inst in g.get("instances", []):
+            if owner.setdefault(inst, name) != name:
+                errs.append(f"group {name}: instance {inst!r} also belongs to {owner[inst]}")
         if sum(k in g for k in ("epochs", "steps")) != 1 or not isinstance(g.get("epochs", g.get("steps")), int) or g.get("epochs", g.get("steps")) <= 0:
             errs.append(f"group {name}: exactly one positive integer of epochs or steps")
     for model, m in models.items():
-        if m.get("search") not in ("random", "grid"):
-            errs.append(f"model {model}: search must be random or grid")
         axes = m.get("axes") or []
-        if not axes:
-            errs.append(f"model {model}: no axes")
         flags = [a.get("flag") for a in axes]
+        if not axes or len(set(flags)) != len(flags):
+            errs.append(f"model {model}: axes missing or duplicate flags")
         for a in axes:
             errs += _check_axis(f"model {model} axis {a.get('flag')}", a, groups, sources)
-        for fam in m.get("families", []):
-            if fam not in groups:
-                errs.append(f"model {model}: unknown family {fam!r}")
-        if not m.get("families"):
-            errs.append(f"model {model}: families missing")
-        if m.get("search") == "random" and not (isinstance(m.get("trials"), int) and m["trials"] >= 1):
-            errs.append(f"model {model}: random search needs trials >= 1")
-        if m.get("search") == "grid" and any(a.get("dist") != "categorical" for a in axes):
-            errs.append(f"model {model}: grid search needs categorical axes only")
-        for anchor in m.get("anchors", []):
-            bad = set(anchor.get("flags", {})) - set(flags)
-            if bad or not anchor.get("source") or anchor["source"] not in sources:
-                errs.append(f"model {model}: anchor {anchor.get('name')!r} uses flags {sorted(bad)} outside the axes or an unknown source")
+        if not m.get("families") or any(f not in groups for f in m["families"]):
+            errs.append(f"model {model}: families missing or unknown")
+        for key in ("max_trials", "previous_trials"):
+            if not (isinstance(m.get(key), int) and m[key] >= 1):
+                errs.append(f"model {model}: {key} must be an integer >= 1")
+        for fam, limit in (m.get("trial_caps") or {}).items():
+            if fam not in groups or not (isinstance(limit, int) and limit >= 1):
+                errs.append(f"model {model}: bad trial cap {fam}: {limit}")
+        for combo in m.get("combined", []):
+            if set(combo) - set(flags):
+                errs.append(f"model {model}: combined step uses flags {sorted(set(combo) - set(flags))} outside the axes")
+        if m.get("inherit_from") and m["inherit_from"] not in models:
+            errs.append(f"model {model}: inherit_from {m['inherit_from']!r} is not a model of the file")
     if errs:
         raise ValueError("invalid sweep file:\n" + "\n".join(errs))
 
 
-def _sample(axis: dict, rng: random.Random):
-    dist = axis["dist"]
-    if dist == "categorical":
-        return rng.choice(axis["values"])
-    lo, hi = axis["low"], axis["high"]
-    if dist == "loguniform":
-        return float(f"{math.exp(rng.uniform(math.log(lo), math.log(hi))):.3g}")
-    if dist == "uniform":
-        return float(f"{rng.uniform(lo, hi):.3g}")
-    return rng.randint(int(lo), int(hi))
+def effective(axis: dict, family: str) -> tuple:
+    """(value, basis) of the axis in a group: the literature default inside lit_families, else the wrapper default."""
+    if family in (axis.get("lit_families") or []):
+        return axis.get("by_family", {}).get(family, axis["default"]), "literature"
+    return axis["wrapper_default"], "wrapper_default"
 
 
 def axes_for(sweep: dict, model: str, family: str) -> list[dict]:
     return [a for a in sweep["models"][model]["axes"] if not a.get("families") or family in a["families"]]
 
 
-def n_trials(sweep: dict, model: str, family: str) -> int:
+def _scale(base, factor):
+    return max(1, round(base * factor)) if isinstance(base, int) else float(f"{base * factor:.3g}")
+
+
+def neighbors(axis: dict, base) -> list:
+    """Values to try one at a time around base: factors times base (ints stay ints), then the absolute alternatives; base itself is never listed."""
+    numeric = isinstance(base, (int, float)) and not isinstance(base, bool)
+    out = [_scale(base, f) for f in axis.get("factors", [])] if numeric else []
+    out += list(axis.get("alternatives", []))
+    return [v for i, v in enumerate(out) if v != base and v not in out[:i]]
+
+
+def cap(sweep: dict, model: str, family: str) -> int:
     m = sweep["models"][model]
-    if m["search"] == "grid":
-        return math.prod(len(a["values"]) for a in axes_for(sweep, model, family))
-    return m["trials"]
+    return (m.get("trial_caps") or {}).get(family, m["max_trials"])
+
+
+def trials_labeled(sweep: dict, model: str, family: str) -> list[tuple[str, dict, str]]:
+    """[(tag, {flag: value}, label)]: the literature default (sw000), the wrapper default where it differs, whole one-at-a-time axes while they fit under the cap, then the combined steps."""
+    axes = axes_for(sweep, model, family)
+    lit = {a["flag"]: effective(a, family)[0] for a in axes}
+    wrapper = {a["flag"]: a["wrapper_default"] for a in axes}
+    points = [(lit, "literature")] + ([(wrapper, "wrapper_default")] if wrapper != lit else [])
+    limit = cap(sweep, model, family)
+
+    def add(candidates: list[tuple[dict, str]]) -> None:
+        fresh = [(p, label) for i, (p, label) in enumerate(candidates) if all(p != q for q, _ in points) and all(p != q for q, _ in candidates[:i])]
+        if fresh and len(points) + len(fresh) <= limit:
+            points.extend(fresh)
+
+    for a in axes:
+        add([({**lit, a["flag"]: v}, f"{a['flag']} {v}") for v in neighbors(a, lit[a["flag"]])])
+    for combo in sweep["models"][model].get("combined", []):
+        if set(combo) <= set(lit):
+            add([({**lit, **{f: _scale(lit[f], x) for f, x in combo.items()}}, "combined " + " ".join(f"{f} x{x}" for f, x in combo.items()))])
+    return [(f"sw{i:03d}", p, label) for i, (p, label) in enumerate(points)]
 
 
 def trials(sweep: dict, model: str, family: str) -> list[tuple[str, dict]]:
-    """[(tag, {flag: value})]: the defaults first, then the literature anchors, then random draws (or the full grid); deterministic in (seed, model, family)."""
-    m = sweep["models"][model]
-    axes = axes_for(sweep, model, family)
-    defaults = {a["flag"]: a["default"] for a in axes}
-    if m["search"] == "grid":
-        import itertools
-
-        points = [dict(zip((a["flag"] for a in axes), combo)) for combo in itertools.product(*(a["values"] for a in axes))]
-        points.sort(key=lambda p: p != defaults)
-    else:
-        points, seen, flags = [defaults], {repr(sorted(defaults.items()))}, set(defaults)
-        for anchor in m.get("anchors", []):
-            p = {**defaults, **{k: v for k, v in anchor["flags"].items() if k in flags}}
-            if (not anchor.get("families") or family in anchor["families"]) and repr(sorted(p.items())) not in seen:
-                seen.add(repr(sorted(p.items())))
-                points.append(p)
-        rng = random.Random(int(hashlib.sha256(f"{sweep['seed']}:{model}:{family}".encode()).hexdigest()[:8], 16))
-        points = points[:m["trials"]]
-        tries = 0
-        while len(points) < m["trials"] and tries < 100 * m["trials"]:
-            tries += 1
-            p = {a["flag"]: _sample(a, rng) for a in axes}
-            if repr(sorted(p.items())) not in seen:
-                seen.add(repr(sorted(p.items())))
-                points.append(p)
-    return [(f"sw{i:03d}", p) for i, p in enumerate(points)]
+    return [(tag, p) for tag, p, _ in trials_labeled(sweep, model, family)]
 
 
-def budget(sweep: dict, models: Optional[list[str]] = None, families: Optional[list[str]] = None, gpus: int = 8) -> dict:
-    """Trials, epochs and GPU-hours per (model, family) at the repo's measured minutes per epoch; unknown timings are listed, not guessed."""
+def n_trials(sweep: dict, model: str, family: str) -> int:
+    return len(trials_labeled(sweep, model, family))
+
+
+def group_of(sweep: dict, instance: str) -> Optional[str]:
+    return next((g for g, d in sweep["groups"].items() if instance in d["instances"]), None)
+
+
+def budget(sweep: dict, models: Optional[list[str]] = None, families: Optional[list[str]] = None, gpus: int = 8, timing: Optional[dict] = None) -> dict:
+    """Trials, epochs and GPU-hours per (model, group) at the repo's measured minutes per epoch; unknown timings are listed, never guessed. old_hours is the first proposal's trial counts on the same timed rows."""
     from baselines.slurm import estimate
 
-    timings = {**{k: v for k, v in estimate.placeholder_timings(estimate.EPOCH_MINUTES).items() if k[0] in estimate.ADDON_MODELS}, **estimate.EPOCH_MINUTES}
-    rows, unknown, total = [], [], 0.0
+    timings = {**{k: v for k, v in estimate.placeholder_timings(estimate.EPOCH_MINUTES).items() if k[0] in estimate.ADDON_MODELS}, **estimate.EPOCH_MINUTES, **(timing or {})}
+    rows, unknown, total, old = [], [], 0.0, 0.0
     seeds = len(sweep["scope"]["seeds"])
-    for model in models or list(sweep["models"]):
-        for family in families or sweep["models"][model]["families"]:
-            if family not in sweep["models"][model]["families"]:
+    for model, m in sweep["models"].items():
+        for family in m["families"]:
+            if (models and model not in models) or (families and family not in families):
                 continue
             n, g = n_trials(sweep, model, family) * seeds, sweep["groups"][family]
-            epochs = g.get("epochs")
-            minutes = timings.get((model, family))
+            epochs, minutes = g.get("epochs"), timings.get((model, family))
             if epochs is None or minutes is None:
                 unknown.append(f"{model} on {family} ({n} trials)")
                 rows.append((model, family, n, epochs or g["steps"], None, None))
                 continue
             hours = n * epochs * minutes / 60
             total += hours
+            old += m["previous_trials"] * seeds * epochs * minutes / 60
             rows.append((model, family, n, epochs, minutes, hours))
-    return {"rows": rows, "unknown": unknown, "gpu_hours": total, "wall_hours": total / max(1, gpus)}
+    return {"rows": rows, "unknown": unknown, "gpu_hours": total, "old_hours": old, "wall_hours": total / max(1, gpus)}
 
 
-def render(sweep: dict, models: Optional[list[str]] = None, families: Optional[list[str]] = None, show_trials: bool = True, gpus: int = 8) -> str:
+def budget_text(sweep: dict, models: Optional[list[str]] = None, families: Optional[list[str]] = None, gpus: int = 8, timing: Optional[dict] = None) -> str:
     from baselines.slurm import estimate
 
-    lines = []
-    for model in models or list(sweep["models"]):
-        for family in families or sweep["models"][model]["families"]:
-            if family not in sweep["models"][model]["families"]:
-                continue
-            g = sweep["groups"][family]
-            lines.append(f"{model} on {family} ({g['representative']}, selection by {g['metric']}): {n_trials(sweep, model, family)} trials of {g.get('epochs', g.get('steps'))} {'epochs' if 'epochs' in g else 'steps'}")
-            if show_trials:
-                lines += [f"  {tag}  " + " ".join(f"{k} {v}" for k, v in p.items()) for tag, p in trials(sweep, model, family)]
-    b = budget(sweep, models, families, gpus)
-    lines.append(f"{'model':24}{'family':16}{'trials':>7}{'epochs':>8}{'min/epoch':>11}{'GPU-hours':>11}")
+    b = budget(sweep, models, families, gpus, timing)
+    lines = [f"{'model':24}{'group':16}{'trials':>7}{'epochs':>8}{'min/epoch':>11}{'GPU-hours':>11}"]
     lines += [f"{m + ('*' if m in estimate.ADDON_MODELS else ''):24}{f:16}{n:>7}{e:>8}{('%.1f' % mi) if mi is not None else '?':>11}{('%.1f' % h) if h is not None else '?':>11}" for m, f, n, e, mi, h in b["rows"]]
-    lines.append(f"total {b['gpu_hours']:.0f} GPU-hours = {b['wall_hours'] / 24:.1f} days on {gpus} GPUs over the rows with a timing (perfect packing); * add-on minutes are the repo's placeholders")
+    lines.append(f"LOWER BOUND {b['gpu_hours']:.0f} GPU-hours = {b['wall_hours'] / 24:.1f} days on {gpus} GPUs (perfect packing), rows with a measured timing only; * add-on minutes are the repo's placeholders")
+    lines.append(f"same timed rows with the first proposal's trial counts: {b['old_hours']:.0f} GPU-hours (that proposal's own total was {PREVIOUS_GPU_HOURS}); saving {b['old_hours'] - b['gpu_hours']:.0f}")
     if b["unknown"]:
         missing: dict[str, list[str]] = {}
         for item in b["unknown"]:
@@ -202,3 +194,16 @@ def render(sweep: dict, models: Optional[list[str]] = None, families: Optional[l
             missing.setdefault(model, []).append(rest.partition(" ")[0])
         lines.append("NOT INCLUDED (no measured timing): " + "; ".join(f"{m}: {', '.join(f)}" for m, f in missing.items()))
     return "\n".join(lines)
+
+
+def render(sweep: dict, models: Optional[list[str]] = None, families: Optional[list[str]] = None, show_trials: bool = True, gpus: int = 8, timing: Optional[dict] = None) -> str:
+    lines = []
+    for model, m in sweep["models"].items():
+        for family in m["families"]:
+            if (models and model not in models) or (families and family not in families):
+                continue
+            g = sweep["groups"][family]
+            lines.append(f"{model} on {family} ({g['representative']}, selection by {g['metric']}): {n_trials(sweep, model, family)} trials of {g.get('epochs', g.get('steps'))} {'epochs' if 'epochs' in g else 'steps'}")
+            if show_trials:
+                lines += [f"  {tag}  [{label}]  " + " ".join(f"{k} {v}" for k, v in p.items()) for tag, p, label in trials_labeled(sweep, model, family)]
+    return "\n".join([*lines, budget_text(sweep, models, families, gpus, timing)])

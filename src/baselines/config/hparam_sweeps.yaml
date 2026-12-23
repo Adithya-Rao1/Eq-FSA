@@ -1,12 +1,21 @@
-# Hyperparameter sweep definitions per model and data-set group; rendered by `python -m baselines.slurm.tuning --sweep-file --render`. Proposals: nothing here has been run.
-# Axis status: verified = every value appears in a read source; partial = the default or center does, the edges are ours; unverified = ours (docs/hyperparameters.md).
+# Hyperparameter sweep per model and data-set group, centered on the literature defaults; rendered by `python -m baselines.slurm.tuning --sweep-file --render`. Proposals: nothing here has been run.
+# Trial 0 is the literature default as explicit flags; a wrapper-default trial is added where it differs; then one-at-a-time steps (x0.5 and x2 style) in axis order, as many whole axes as fit under the trial cap.
+# Axis fields: wrapper_default is the wrapper's argparse default; default (with by_family) is the literature value, used only in lit_families (elsewhere the wrapper default is the literature-default trial, status wrapper_default);
+# factors multiply the trial-0 value, alternatives are absolute; an axis with neither is fixed at its trial-0 value. Status: verified = value read in a source; partial = value or its transfer to our setting is ours in part.
 schema_version: 1
 seed: 0
 
 scope:
   seeds: [0]                      # tune on seed 0 only; the winning settings are reused for every production seed and every instance of the group
-  selection: validation error of the group metric, never test error (slurm/tuning.py)
-  production: the winner per (model, group) is written as <model>_<group>.json for --hparams-dir
+  selection: validation error of the group metric, never test error (slurm/sweep_select.py)
+  production: the decision per (model, group) is written as <model>_<instance>.json for every instance of the group, for --hparams-dir
+
+selection:
+  rule: keep the literature-default trial unless another trial beats its validation metric by more than max(min_improvement, seed_noise_relative); ties keep the literature default
+  min_improvement: 0.02           # relative; PROPOSED, not derived from data
+  min_improvement_status: proposed
+  seed_noise_relative: null       # seed-to-seed noise of the metric: not measured yet; fill it in from the five production seeds (or a repeat of trial 0) before trusting small differences
+  tie: literature_default
 
 sources:
   schnet-2018: {citation: "Schuett et al., J. Chem. Phys. 148, 241722 (2018), arXiv:1712.06113", locator: "Sec. II training paragraph after Eq. 5; QM9 section (T=6, F=64, no cutoff); Table V (rho)", status: read}
@@ -33,202 +42,206 @@ sources:
   physnet-2019: {citation: "Unke and Meuwly, J. Chem. Theory Comput. 15, 3678 (2019), arXiv:1902.08408", locator: "Sec. 2.2 (AMSGrad lr 1e-3, batch 32, w_E 1, w_F 100 a.u., EMA 0.999, early stopping; rcut 10 A; SN2 set)", status: read}
   chemprop-docs: {citation: "Chemprop v2 CLI documentation (chemprop.readthedocs.io, train page), fetched 2026-12-23", locator: "epochs 50, batch 64, warmup 2, init_lr 1e-4, max_lr 1e-3, final_lr 1e-4, depth 3, hidden 300, split 0.8/0.1/0.1", status: read}
 
+
 groups:
-  qm9: {representative: qm9, metric: val_energy_mae, epochs: 8}
-  rmd17: {representative: "rmd17:aspirin", metric: val_force_mae, epochs: 150}
-  md22: {representative: "md22:Ac-Ala3-NHMe", metric: val_force_mae, epochs: 10}
-  ani1x: {representative: ani1x, metric: val_force_mae, epochs: 6}
-  spice: {representative: spice, metric: val_force_mae, epochs: 6}
-  sn2: {representative: sn2, metric: val_force_mae, epochs: 6}
-  dimers: {representative: dimer_CC, metric: val_force_mae, epochs: 300}
-  random_charges: {representative: random_charges, metric: val_force_mae, epochs: 100}
-  water: {representative: water, metric: val_force_mae, epochs: 50}
-  dipeptides: {representative: dipeptides, metric: val_force_mae, epochs: 100}
-  ko_c10: {representative: ko_c10, metric: val_force_mae, epochs: 100}
-  freesolv: {representative: "freesolv:random", metric: val_rmse, steps: 1000}
-  solvtum: {representative: "solvtum:random", metric: val_rmse, steps: 1000}
+  qm9: {representative: qm9, instances: [qm9], metric: val_energy_mae, epochs: 8}
+  rmd17: {representative: "rmd17:aspirin", instances: [rmd17], metric: val_force_mae, epochs: 150}
+  md22: {representative: "md22:Ac-Ala3-NHMe", instances: [md22], metric: val_force_mae, epochs: 10}
+  ani1x: {representative: ani1x, instances: [ani1x], metric: val_force_mae, epochs: 6}
+  spice: {representative: spice, instances: [spice], metric: val_force_mae, epochs: 6}
+  sn2: {representative: sn2, instances: [sn2], metric: val_force_mae, epochs: 6}
+  dimers: {representative: dimer_CC, instances: [dimer_CC, dimer_CA, dimer_PA, dimer_CP, dimer_PP, dimer_AA], metric: val_force_mae, epochs: 300}
+  random_charges: {representative: random_charges, instances: [random_charges], metric: val_force_mae, epochs: 100}
+  nacl: {representative: nacl_liquid, instances: [nacl_liquid], metric: val_force_mae, epochs: 100}
+  water: {representative: water, instances: [water, water_rpbe], metric: val_force_mae, epochs: 50}
+  dipeptides: {representative: dipeptides, instances: [dipeptides], metric: val_force_mae, epochs: 100}
+  ko: {representative: ko_c10, instances: [ko_c10, ko_ag3, ko_nacl, ko_aumgo], metric: val_force_mae, epochs: 100}
+  freesolv: {representative: "freesolv:random", instances: [freesolv], metric: val_rmse, steps: 1000}
+  solvtum: {representative: "solvtum:random", instances: [solvtum, combined], metric: val_rmse, steps: 1000}
 
 models:
-  schnet: &schnet
-    search: random
-    trials: 16
-    families: [qm9, rmd17, md22, ani1x, spice]
+  schnet:
+    previous_trials: 16
+    max_trials: 8
+    trial_caps: &big {qm9: 6, md22: 6, ani1x: 6, spice: 6}
+    families: &base_fam [qm9, rmd17, md22, ani1x, spice, sn2, dimers, random_charges, nacl, water, dipeptides, ko]
+    combined: [{--lr: 2.0, --batch-size: 2.0}]
     axes:
-      - {flag: --lr, dist: categorical, values: [0.0001, 0.0005, 0.001, 0.005], default: 0.001, sources: [painn-2021, schnetpack-cfg], status: verified}
-      - {flag: --batch-size, dist: categorical, values: [5, 10, 20], default: 10, families: [rmd17, md22, ani1x, spice], sources: [painn-2021, schnetpack-cfg], status: partial}
-      - {flag: --batch-size, dist: categorical, values: [10, 32, 100], default: 10, families: [qm9], sources: [schnet-2018, painn-2021, schnetpack-cfg], status: verified}
-      - {flag: --cutoff, dist: categorical, values: [4.0, 5.0, 6.0], default: 5.0, sources: [painn-2021, schnetpack-cfg], status: partial}
-      - {flag: --energy-weight, dist: categorical, values: [0.01, 0.1], default: 0.01, families: [rmd17, md22, ani1x, spice], sources: [schnet-2018, schnetpack-cfg], status: partial}
-    anchors: []
+      - &sn_lr {flag: --lr, wrapper_default: 0.001, default: 0.001, by_family: {qm9: 0.0005}, lit_families: [qm9, rmd17], factors: [0.5, 2.0], sources: [painn-2021, schnetpack-cfg], status: verified}
+      - &sn_ew {flag: --energy-weight, wrapper_default: 0.01, default: 0.01, lit_families: [rmd17], families: &noqm9 [rmd17, md22, ani1x, spice, sn2, dimers, random_charges, nacl, water, dipeptides, ko], factors: [0.5, 2.0], sources: [schnet-2018, schnetpack-cfg], status: verified}
+      - {flag: --batch-size, wrapper_default: 10, default: 10, by_family: {qm9: 32}, lit_families: [qm9, rmd17], factors: [0.5, 2.0], sources: [schnet-2018, schnetpack-cfg], status: verified}
+      - {flag: --cutoff, wrapper_default: 5.0, default: 5.0, lit_families: [qm9, rmd17], factors: [0.8, 1.2], sources: [painn-2021, schnetpack-cfg], status: verified}
   painn:
-    <<: *schnet
-    anchors:
-      - {name: painn-2021-qm9, flags: {--lr: 0.0005, --batch-size: 100}, families: [qm9], source: painn-2021}
+    previous_trials: 16
+    max_trials: 8
+    trial_caps: *big
+    families: *base_fam
+    combined: [{--lr: 2.0, --batch-size: 2.0}]
+    axes:
+      - &pn_lr {flag: --lr, wrapper_default: 0.001, default: 0.001, by_family: {qm9: 0.0005}, lit_families: [qm9, rmd17], factors: [0.5, 2.0], sources: [painn-2021, schnetpack-cfg], status: verified}
+      - &pn_ew {flag: --energy-weight, wrapper_default: 0.01, default: 0.01, lit_families: [rmd17], families: *noqm9, factors: [0.5, 2.0], sources: [schnetpack-cfg], status: verified, note: "the paper's force weight 0.95 needs --forces-weight too, which is not an axis; the schnetpack ratio 0.01 to 0.99 is used"}
+      - &pn_bs {flag: --batch-size, wrapper_default: 10, default: 10, by_family: {qm9: 100}, lit_families: [qm9, rmd17], factors: [0.5, 2.0], sources: [painn-2021], status: verified}
+      - {flag: --cutoff, wrapper_default: 5.0, default: 5.0, lit_families: [qm9, rmd17], factors: [0.8, 1.2], sources: [painn-2021], status: verified}
   nequip:
-    search: random
-    trials: 16
-    families: [qm9, rmd17, md22, ani1x, spice]
+    previous_trials: 16
+    max_trials: 8
+    trial_caps: *big
+    families: *base_fam
     axes:
-      - {flag: --lr, dist: loguniform, low: 0.005, high: 0.01, default: 0.005, sources: [nequip-2022, nequip-cfg], status: verified}
-      - {flag: --batch-size, dist: categorical, values: [1, 5, 10], default: 5, families: [rmd17, md22, ani1x, spice], sources: [nequip-2022, nequip-cfg], status: partial}
-      - {flag: --batch-size, dist: categorical, values: [5, 16, 32], default: 5, families: [qm9], sources: [allegro-2023], status: partial}
-      - {flag: --r-max, dist: categorical, values: [4.0, 5.0, 6.0, 7.0], default: 5.0, sources: [nequip-2022, nequip-cfg, allegro-cfg, allegro-2023], status: partial}
-      - {flag: --energy-coeff, dist: categorical, values: [0.1, 1.0, 10.0], default: 1.0, families: [rmd17, md22, ani1x, spice], sources: [nequip-2022, nequip-cfg], status: partial}
-    anchors:
-      - {name: nequip-2022-small-molecule, flags: {--lr: 0.01, --batch-size: 5, --r-max: 4.0}, families: [rmd17], source: nequip-2022}
+      - {flag: --lr, wrapper_default: 0.005, default: 0.01, lit_families: [rmd17], factors: [0.5, 2.0], sources: [nequip-2022, nequip-cfg], status: verified}
+      - {flag: --energy-coeff, wrapper_default: 1.0, default: 1.0, lit_families: [rmd17], families: *noqm9, factors: [0.5, 2.0], sources: [nequip-cfg], status: partial, note: "the paper weights total-energy MSE 1 to 1000; the wrapper uses per-atom MSE, so the config's 1:1 is the closest expressible value"}
+      - {flag: --batch-size, wrapper_default: 5, default: 5, lit_families: [rmd17], factors: [0.5, 2.0], sources: [nequip-2022, nequip-cfg], status: verified}
+      - {flag: --r-max, wrapper_default: 5.0, default: 4.0, lit_families: [rmd17], factors: [1.25, 1.5], sources: [nequip-2022, nequip-cfg], status: verified}
   allegro:
-    search: random
-    trials: 16
-    families: [qm9, rmd17, md22, ani1x, spice]
+    previous_trials: 16
+    max_trials: 8
+    trial_caps: *big
+    families: *base_fam
     axes:
-      - {flag: --lr, dist: loguniform, low: 0.0005, high: 0.005, default: 0.005, sources: [allegro-2023, allegro-cfg], status: partial}
-      - {flag: --batch-size, dist: categorical, values: [1, 5, 10], default: 5, families: [rmd17, md22, ani1x, spice], sources: [allegro-2023, allegro-cfg], status: partial}
-      - {flag: --batch-size, dist: categorical, values: [5, 16, 32], default: 5, families: [qm9], sources: [allegro-2023], status: partial}
-      - {flag: --r-max, dist: categorical, values: [5.0, 6.0, 7.0], default: 5.0, sources: [allegro-2023, allegro-cfg], status: partial}
-      - {flag: --energy-coeff, dist: categorical, values: [0.1, 1.0, 10.0], default: 1.0, families: [rmd17, md22, ani1x, spice], sources: [allegro-2023, allegro-cfg], status: partial}
-    anchors:
-      - {name: allegro-2023-rmd17, flags: {--lr: 0.002, --batch-size: 5, --r-max: 7.0}, families: [rmd17], source: allegro-2023}
-      - {name: allegro-cfg, flags: {--lr: 0.001, --batch-size: 5, --r-max: 6.0}, source: allegro-cfg}
-  mace: &mace
-    search: random
-    trials: 16
-    families: [qm9, rmd17, md22, ani1x, spice]
+      - {flag: --lr, wrapper_default: 0.005, default: 0.002, by_family: {qm9: 0.001}, lit_families: [qm9, rmd17], factors: [0.5, 2.0], sources: [allegro-2023, allegro-cfg], status: verified, note: "the wrapper default 0.005 is above the documented 0.0005 to 0.002 range"}
+      - {flag: --energy-coeff, wrapper_default: 1.0, default: 1.0, lit_families: [rmd17], families: *noqm9, factors: [0.5, 2.0], sources: [allegro-cfg], status: partial, note: "the paper's 1:1000 is on total-energy MSE; the wrapper uses per-atom MSE"}
+      - {flag: --batch-size, wrapper_default: 5, default: 5, by_family: {qm9: 16}, lit_families: [qm9, rmd17], factors: [0.5, 2.0], sources: [allegro-2023], status: verified}
+      - {flag: --r-max, wrapper_default: 5.0, default: 7.0, by_family: {qm9: 10.0}, lit_families: [qm9, rmd17], factors: [0.85, 1.15], sources: [allegro-2023], status: verified}
+  mace:
+    previous_trials: 16
+    max_trials: 8
+    trial_caps: *big
+    families: *base_fam
     axes:
-      - {flag: --lr, dist: loguniform, low: 0.0025, high: 0.02, default: 0.01, sources: [mace-2022, mace-args, mace-off], status: partial}
-      - {flag: --batch-size, dist: categorical, values: [5, 10, 32], default: 32, sources: [mace-2022, mace-args, lorem-2025], status: verified}
-      - {flag: --forces-weight, dist: categorical, values: [10.0, 100.0, 1000.0], default: 100.0, families: [rmd17, md22, ani1x, spice], sources: [mace-2022, mace-args, mace-off, lorem-2025], status: verified}
-      - {flag: --r-max, dist: categorical, values: [4.5, 5.0, 6.0], default: 5.0, sources: [mace-2022, mace-off], status: verified}
-      - {flag: --num-channels, dist: categorical, values: [96, 128, 256], default: 128, sources: [mace-2022, mace-off, lorem-2025], status: verified}
-      - {flag: --max-l, dist: categorical, values: [1, 2, 3], default: 2, sources: [mace-2022, mace-off, lorem-2025], status: partial}
-      - {flag: --num-interactions, dist: categorical, values: [2, 3], default: 2, sources: [mace-2022, mace-args], status: partial}
-    anchors:
-      - {name: mace-2022-rmd17, flags: {--lr: 0.01, --batch-size: 5, --forces-weight: 1000.0, --r-max: 5.0, --num-channels: 256, --max-l: 3}, families: [rmd17], source: mace-2022}
+      - &m_lr {flag: --lr, wrapper_default: 0.01, default: 0.01, lit_families: [rmd17, spice], factors: [0.5, 2.0], sources: [mace-2022, mace-off], status: verified}
+      - &m_fw {flag: --forces-weight, wrapper_default: 100.0, default: 1000.0, by_family: {spice: 25.0, sn2: 10.0}, lit_families: [rmd17, spice, sn2], families: *noqm9, factors: [0.5, 2.0], sources: [mace-2022, mace-off, lorem-2025], status: verified, note: "spice: energy 40 to force 1000 of MACE-OFF expressed as energy weight 1 and force weight 25; sn2: energy to force 1:10 of the LOREM benchmark"}
+      - &m_bs {flag: --batch-size, wrapper_default: 32, default: 5, by_family: {sn2: 32}, lit_families: [rmd17, sn2], factors: [0.5, 2.0], sources: [mace-2022, lorem-2025], status: verified}
+      - &m_r {flag: --r-max, wrapper_default: 5.0, default: 5.0, lit_families: [rmd17], factors: [0.8, 1.2], sources: [mace-2022], status: verified}
+      - &m_ch {flag: --num-channels, wrapper_default: 128, default: 256, by_family: {sn2: 128}, lit_families: [rmd17, sn2], sources: [mace-2022, lorem-2025], status: verified}
+      - &m_l {flag: --max-l, wrapper_default: 2, default: 3, by_family: {sn2: 1}, lit_families: [rmd17, sn2], sources: [mace-2022, lorem-2025], status: partial, note: "the wrapper builds hidden irreps up to --max-l; whether the paper's lmax 3 is the hidden or the message order is not settled, so 3 is the closest expressible value"}
   equiformerv2:
-    search: random
-    trials: 16
-    families: [qm9, rmd17, md22, ani1x, spice]
+    previous_trials: 16
+    max_trials: 6
+    families: *base_fam
+    notes: "batch 64 and cutoff 12 of the OC20 recipe do not fit our molecules or memory and are not axes; the lr, EMA and energy coefficient are transferred from OC20"
     axes:
-      - {flag: --lr, dist: loguniform, low: 0.0001, high: 0.0008, default: 0.0004, sources: [eqv2-2024], status: partial}
-      - {flag: --batch-size, dist: categorical, values: [4, 8, 16], default: 8, sources: [eqv2-2024], status: partial}
-      - {flag: --cutoff, dist: categorical, values: [5.0, 6.0, 8.0], default: 5.0, sources: [eqv2-2024], status: partial}
-      - {flag: --ema-decay, dist: categorical, values: [0.99, 0.999], default: 0.99, sources: [eqv2-2024], status: verified}
-      - {flag: --energy-coeff, dist: categorical, values: [2.0, 4.0, 20.0], default: 20.0, families: [rmd17, md22, ani1x, spice], sources: [eqv2-2024], status: verified}
-    anchors:
-      - {name: eqv2-oc20-2m, flags: {--lr: 0.0002, --ema-decay: 0.999, --energy-coeff: 2.0}, families: [rmd17], source: eqv2-2024}
+      - {flag: --lr, wrapper_default: 0.0004, default: 0.0004, lit_families: *base_fam, factors: [0.5, 2.0], sources: [eqv2-2024], status: partial}
+      - {flag: --energy-coeff, wrapper_default: 20.0, default: 2.0, lit_families: *noqm9, families: *noqm9, factors: [0.5, 2.0], sources: [eqv2-2024], status: partial}
+      - {flag: --ema-decay, wrapper_default: 0.99, default: 0.999, lit_families: *base_fam, sources: [eqv2-2024], status: partial}
 
   mace_les: &mace_les
-    search: random
-    trials: 12
-    families: [rmd17, spice, dimers, water, random_charges, dipeptides]
+    inherit_from: mace
+    previous_trials: 12
+    max_trials: 8
+    trial_caps: {spice: 6}
+    families: &addon_fam [rmd17, spice, sn2, dimers, random_charges, nacl, water, dipeptides, ko]
     axes:
-      - {flag: --lr, dist: categorical, values: [0.005, 0.01, 0.02], default: 0.01, sources: [mace-2022, mace-args], status: partial}
-      - {flag: --les-sigma, dist: categorical, values: [0.5, 1.0, 1.5, 2.0], default: 1.0, sources: [les-2024, les-charges-2024], status: verified}
-      - {flag: --les-dl, dist: categorical, values: [1.0, 2.0, 3.0], default: 2.0, sources: [les-charges-2024, les-2024], status: verified}
-      - {flag: --les-remove-self, dist: categorical, values: [false, true], default: false, sources: [les-readme], status: verified}
-      - {flag: --les-output-scale, dist: categorical, values: [0.03, 0.1, 0.3], default: 0.1, sources: [], status: unverified}
-    anchors:
-      - {name: les-2024-water, flags: {--les-sigma: 1.0, --les-dl: 2.0}, families: [water], source: les-2024}
-      - {name: les-2024-dimers, flags: {--les-sigma: 1.0, --les-dl: 3.0}, families: [dimers], source: les-2024}
-      - {name: les-charges-random-charges, flags: {--les-sigma: 1.0, --les-dl: 1.0}, families: [random_charges], source: les-charges-2024}
-      - {name: les-charges-dipeptides, flags: {--les-sigma: 1.5}, families: [dipeptides], source: les-charges-2024}
-  painn_les: &painn_les
+      - *m_lr
+      - &les_sigma {flag: --les-sigma, wrapper_default: 1.0, default: 1.0, by_family: {dipeptides: 1.5}, lit_families: [dimers, water, random_charges, dipeptides], factors: [0.5, 2.0], sources: [les-2024, les-charges-2024], status: verified}
+      - &les_dl {flag: --les-dl, wrapper_default: 2.0, default: 2.0, by_family: {dimers: 3.0, random_charges: 1.0}, lit_families: [dimers, water, random_charges], factors: [0.5, 2.0], sources: [les-charges-2024, les-2024], status: verified}
+      - &les_self {flag: --les-remove-self, wrapper_default: false, default: true, lit_families: *addon_fam, alternatives: [false], sources: [les-readme], status: verified}
+      - &les_scale {flag: --les-output-scale, wrapper_default: 0.1, factors: [0.3, 3.0], status: wrapper_default}
+      - *m_fw
+      - *m_bs
+      - *m_ch
+      - *m_l
+  painn_les:
     <<: *mace_les
+    inherit_from: painn
     axes:
-      - {flag: --lr, dist: categorical, values: [0.0005, 0.001, 0.002], default: 0.001, sources: [painn-2021, schnetpack-cfg], status: partial}
-      - {flag: --les-sigma, dist: categorical, values: [0.5, 1.0, 1.5, 2.0], default: 1.0, sources: [les-2024, les-charges-2024], status: verified}
-      - {flag: --les-dl, dist: categorical, values: [1.0, 2.0, 3.0], default: 2.0, sources: [les-charges-2024, les-2024], status: verified}
-      - {flag: --les-remove-self, dist: categorical, values: [false, true], default: false, sources: [les-readme], status: verified}
-      - {flag: --les-output-scale, dist: categorical, values: [0.03, 0.1, 0.3], default: 0.1, sources: [], status: unverified}
+      - *pn_lr
+      - *les_sigma
+      - *les_dl
+      - *les_self
+      - *les_scale
+      - *pn_ew
+      - *pn_bs
   mace_rsa:
-    search: random
-    trials: 12
-    families: [rmd17, spice, dimers, water, random_charges, dipeptides]
+    inherit_from: mace
+    previous_trials: 12
+    max_trials: 8
+    trial_caps: {spice: 6}
+    families: *addon_fam
     axes:
-      - {flag: --lr, dist: categorical, values: [0.005, 0.01, 0.02], default: 0.01, sources: [mace-2022, mace-args], status: partial}
-      - {flag: --rsa-k-cutoff, dist: categorical, values: [0.5, 1.0, 2.0], default: 1.0, sources: [], status: unverified}
-      - {flag: --rsa-hidden, dist: categorical, values: [16, 32, 64], default: 32, sources: [], status: unverified}
-    anchors: []
+      - *m_lr
+      - &rsa_k {flag: --rsa-k-cutoff, wrapper_default: 1.0, factors: [0.5, 2.0], status: wrapper_default}
+      - &rsa_h {flag: --rsa-hidden, wrapper_default: 32, factors: [0.5, 2.0], status: wrapper_default}
+      - *m_fw
+      - *m_bs
+      - *m_ch
+      - *m_l
   painn_rsa:
-    search: random
-    trials: 12
-    families: [rmd17, spice, dimers, water, random_charges, dipeptides]
-    axes:
-      - {flag: --lr, dist: categorical, values: [0.0005, 0.001, 0.002], default: 0.001, sources: [painn-2021, schnetpack-cfg], status: partial}
-      - {flag: --rsa-k-cutoff, dist: categorical, values: [0.5, 1.0, 2.0], default: 1.0, sources: [], status: unverified}
-      - {flag: --rsa-hidden, dist: categorical, values: [16, 32, 64], default: 32, sources: [], status: unverified}
-    anchors: []
+    inherit_from: painn
+    previous_trials: 12
+    max_trials: 8
+    trial_caps: {spice: 6}
+    families: *addon_fam
+    axes: [*pn_lr, *rsa_k, *rsa_h, *pn_ew, *pn_bs]
   mace_ewald:
-    search: random
-    trials: 12
-    families: [rmd17, spice, dimers, water, random_charges, dipeptides]
+    inherit_from: mace
+    previous_trials: 12
+    max_trials: 8
+    trial_caps: {spice: 6}
+    families: *addon_fam
     axes:
-      - {flag: --lr, dist: categorical, values: [0.005, 0.01, 0.02], default: 0.01, sources: [mace-2022, mace-args], status: partial}
-      - {flag: --ewald-k-cutoff, dist: categorical, values: [0.4, 0.6, 1.0, 1.5], default: 1.5, sources: [ewaldmp-2023], status: partial}
-      - {flag: --ewald-n-rbf, dist: categorical, values: [16, 48, 128], default: 16, sources: [ewaldmp-2023], status: partial}
-      - {flag: --ewald-n-shells, dist: categorical, values: [16, 32, 64], default: 32, sources: [], status: unverified}
-    anchors:
-      - {name: ewaldmp-2023-painn, flags: {--ewald-k-cutoff: 0.6, --ewald-n-rbf: 128}, source: ewaldmp-2023}
+      - *m_lr
+      - &ew_k {flag: --ewald-k-cutoff, wrapper_default: 1.5, factors: [0.5, 2.0], status: wrapper_default, note: "the paper's 0.4 to 0.6 belongs to its voxel-grid integral, not to our closed form"}
+      - &ew_rbf {flag: --ewald-n-rbf, wrapper_default: 16, factors: [0.5, 2.0], status: wrapper_default}
+      - &ew_sh {flag: --ewald-n-shells, wrapper_default: 32, factors: [0.5, 2.0], status: wrapper_default}
+      - *m_fw
+      - *m_bs
+      - *m_ch
+      - *m_l
   painn_ewald:
-    search: random
-    trials: 12
-    families: [rmd17, spice, dimers, water, random_charges, dipeptides]
+    inherit_from: painn
+    previous_trials: 12
+    max_trials: 8
+    trial_caps: {spice: 6}
+    families: *addon_fam
     axes:
-      - {flag: --lr, dist: categorical, values: [0.0005, 0.001, 0.002], default: 0.001, sources: [painn-2021, schnetpack-cfg], status: partial}
-      - {flag: --ewald-k-cutoff, dist: categorical, values: [0.4, 0.6, 1.0, 1.5], default: 1.5, sources: [ewaldmp-2023], status: partial}
-      - {flag: --ewald-n-rbf, dist: categorical, values: [16, 48, 128], default: 16, sources: [ewaldmp-2023], status: partial}
-      - {flag: --ewald-n-shells, dist: categorical, values: [16, 32, 64], default: 32, sources: [], status: unverified}
-    anchors:
-      - {name: ewaldmp-2023-painn, flags: {--ewald-k-cutoff: 0.6, --ewald-n-rbf: 128}, source: ewaldmp-2023}
+      - *pn_lr
+      - {flag: --ewald-k-cutoff, wrapper_default: 1.5, default: 0.6, lit_families: *addon_fam, factors: [0.5, 2.0], sources: [ewaldmp-2023], status: partial, note: "PaiNN value of the paper's voxel-grid integral; transfer to the closed form is not verified"}
+      - {flag: --ewald-n-rbf, wrapper_default: 16, default: 128, lit_families: *addon_fam, factors: [0.5, 2.0], sources: [ewaldmp-2023], status: partial}
+      - *ew_sh
+      - *pn_ew
+      - *pn_bs
 
   hdnnp4g:
-    search: random
-    trials: 12
-    families: [ko_c10, rmd17]
+    previous_trials: 12
+    max_trials: 8
+    families: [ko]
     axes:
-      - {flag: --lr, dist: loguniform, low: 0.0003, high: 0.003, default: 0.001, sources: [], status: unverified}
-      - {flag: --batch-size, dist: categorical, values: [4, 8, 16], default: 8, sources: [], status: unverified}
-      - {flag: --r-cut, dist: categorical, values: [4.23, 5.0, 5.29], default: 5.0, sources: [hdnnp4g-2021], status: partial}
-      - {flag: --hidden, dist: categorical, values: ["15,15", "30,30", "15,15,15"], default: "15,15", sources: [hdnnp4g-2021], status: partial}
-      - {flag: --forces-weight, dist: categorical, values: [1.0, 10.0, 100.0], default: 1.0, sources: [physnet-2019], status: partial}
-      - {flag: --charge-weight, dist: categorical, values: [0.1, 1.0, 10.0], default: 1.0, families: [ko_c10], sources: [], status: unverified}
-    anchors: []
+      - {flag: --lr, wrapper_default: 0.001, factors: [0.5, 2.0], status: wrapper_default}
+      - {flag: --forces-weight, wrapper_default: 1.0, factors: [0.1, 10.0], status: wrapper_default}
+      - {flag: --r-cut, wrapper_default: 5.0, default: 4.23, lit_families: [ko], alternatives: [5.0, 5.29], sources: [hdnnp4g-2021], status: partial, note: "the paper gives 8 to 10 bohr (4.23 to 5.29 A); the lower end is trial 0"}
+      - {flag: --batch-size, wrapper_default: 8, factors: [0.5, 2.0], status: wrapper_default}
+      - {flag: --hidden, wrapper_default: "15,15", default: "15,15", lit_families: [ko], alternatives: ["30,30"], sources: [hdnnp4g-2021], status: verified}
+      - {flag: --charge-weight, wrapper_default: 1.0, factors: [0.5, 2.0], status: wrapper_default}
   lode:
-    search: random
-    trials: 12
-    families: [rmd17, spice, water, dipeptides]
+    previous_trials: 12
+    max_trials: 8
+    families: &e2_fam [sn2, dimers, random_charges, nacl, water, dipeptides, ko]
     axes:
-      - {flag: --lr, dist: loguniform, low: 0.0003, high: 0.003, default: 0.001, sources: [], status: unverified}
-      - {flag: --batch-size, dist: categorical, values: [8, 16, 32], default: 16, sources: [], status: unverified}
-      - {flag: --energy-weight, dist: categorical, values: [1.0, 10.0, 100.0], default: 10.0, sources: [], status: unverified}
-      - {flag: --smearing, dist: categorical, values: [0.3, 0.5, 1.0, 2.0], default: 1.0, sources: [lode-2019], status: partial}
-      - {flag: --r-cut, dist: categorical, values: [3.0, 4.0, 5.0, 6.0], default: 5.0, sources: [lode-2019], status: partial}
-      - {flag: --n-radial-lr, dist: categorical, values: [2, 4, 6], default: 4, sources: [], status: unverified}
-    anchors: []
+      - {flag: --lr, wrapper_default: 0.001, factors: [0.5, 2.0], status: wrapper_default}
+      - {flag: --smearing, wrapper_default: 1.0, default: 1.0, lit_families: [dimers, random_charges], factors: [0.5, 2.0], sources: [lode-2019], status: verified}
+      - {flag: --r-cut, wrapper_default: 5.0, default: 3.0, lit_families: [dimers, random_charges], factors: [0.8, 1.2], sources: [lode-2019], status: verified}
+      - {flag: --energy-weight, wrapper_default: 10.0, factors: [0.5, 2.0], status: wrapper_default}
+      - {flag: --batch-size, wrapper_default: 16, factors: [0.5, 2.0], status: wrapper_default}
+      - {flag: --n-radial-lr, wrapper_default: 4, factors: [0.5, 2.0], status: wrapper_default}
   lorem:
-    search: random
-    trials: 12
-    families: [rmd17, spice, water, dipeptides]
+    previous_trials: 12
+    max_trials: 8
+    families: *e2_fam
     axes:
-      - {flag: --lr, dist: loguniform, low: 0.0001, high: 0.002, default: 0.001, sources: [lorem-2025], status: partial}
-      - {flag: --batch-size, dist: categorical, values: [8, 32, 64], default: 8, sources: [lorem-2025], status: partial}
-      - {flag: --cutoff, dist: categorical, values: [4.0, 5.0, 6.0], default: 5.0, sources: [lorem-2025], status: partial}
-      - {flag: --num-features, dist: categorical, values: [64, 128, 256], default: 128, sources: [lorem-2025], status: partial}
-      - {flag: --max-degree-lr, dist: categorical, values: [1, 2, 3], default: 2, sources: [lorem-2025], status: partial}
-      - {flag: --energy-weight, dist: categorical, values: [0.1, 0.5, 2.0], default: 0.5, sources: [lorem-2025], status: partial}
-    anchors:
-      - {name: lorem-2025-table3, flags: {--lr: 0.001, --batch-size: 32, --energy-weight: 0.5}, source: lorem-2025}
+      - {flag: --lr, wrapper_default: 0.001, default: 0.001, by_family: {sn2: 0.0001}, lit_families: [sn2, nacl, ko], factors: [0.5, 2.0], sources: [lorem-2025], status: verified}
+      - {flag: --energy-weight, wrapper_default: 0.5, default: 0.5, lit_families: *e2_fam, factors: [0.5, 2.0], sources: [lorem-2025], status: verified}
+      - {flag: --batch-size, wrapper_default: 8, default: 32, lit_families: [sn2, nacl, ko], factors: [0.5, 2.0], sources: [lorem-2025], status: partial}
+      - {flag: --cutoff, wrapper_default: 5.0, default: 5.0, lit_families: *e2_fam, factors: [0.8, 1.2], sources: [lorem-2025], status: verified}
 
   solvation_schnet: &solvation
-    search: random
-    trials: 12
+    previous_trials: 12
+    max_trials: 8
     families: [freesolv, solvtum]
     axes:
-      - {flag: --lr, dist: loguniform, low: 0.0001, high: 0.003, default: 0.001, sources: [chemprop-docs], status: partial}
-      - {flag: --backbone-lr-mult, dist: categorical, values: [0.01, 0.1, 1.0], default: 0.1, sources: [], status: unverified}
-      - {flag: --batch-size, dist: categorical, values: [16, 32, 64], default: 16, sources: [chemprop-docs], status: partial}
-      - {flag: --hidden-dim, dist: categorical, values: [64, 128, 256], default: 128, sources: [], status: unverified}
-      - {flag: --freeze-backbone, dist: categorical, values: [false, true], default: false, sources: [], status: unverified}
-    anchors: []
+      - {flag: --lr, wrapper_default: 0.001, default: 0.001, lit_families: [freesolv, solvtum], factors: [0.5, 2.0], sources: [chemprop-docs], status: partial}
+      - {flag: --batch-size, wrapper_default: 16, default: 64, lit_families: [freesolv, solvtum], factors: [0.5, 2.0], sources: [chemprop-docs], status: partial}
+      - {flag: --backbone-lr-mult, wrapper_default: 0.1, factors: [0.1, 10.0], status: wrapper_default}
+      - {flag: --freeze-backbone, wrapper_default: false, alternatives: [true], status: wrapper_default}
   solvation_painn: *solvation
   solvation_nequip: *solvation
   solvation_allegro: *solvation

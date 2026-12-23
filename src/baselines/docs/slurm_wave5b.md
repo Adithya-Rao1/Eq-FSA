@@ -48,5 +48,5 @@ Image digest: a queue task binds `<image>.sif.sha256` to `/opt/image_digest.txt`
 | `job_experiments` | `slurm/only_filter.py:30` | experiment ids a Job belongs to |
 | `apply_only` | `slurm/only_filter.py:36` | filtered job list, smoke tests kept |
 | `experiment_families` | `slurm/estimate.py:26` | estimate families of E2 and E4: runs per model and seed, models |
-| `skip_messages` | `slurm/tuning.py:53` | what a tuning request skips and why |
+| `skip_messages` | `slurm/tuning.py:55` | what a tuning request skips and why |
 | `expand_phase` | `slurm/campaign.py:155` | all phases, with `only`, `allow_deferred`, `all_images` (default on) |
