@@ -1,10 +1,9 @@
 # Singularity 3.7 definition file for the classical force-field baselines (GAFF2 and OpenFF "Sage" through OpenMM).
-# UNTESTED: not built yet. The package set below was verified together only on osx-arm64 (conda-forge, 2026-11-05): python 3.11, openmm 8.6.1,
-# openff-toolkit 0.18.0, openmmforcefields 0.16.0, ambertools 26.0, rdkit 2026.03.1, ase 3.29.0, numpy 1.26.4. A linux-64 solve may pick
-# other builds / patch versions of the unpinned packages, so check `conda list` in the built image against that list.
+# Package set seen in a linux-64 build: python 3.11.18, openmm 8.6.1, openff-toolkit 0.18.0, openmmforcefields 0.16.0,
+# ambertools 26.0, rdkit 2026.09.3, ase 3.29.0, numpy 1.26.4; the unpinned packages move with conda-forge, so check `conda list -n ff` after a rebuild.
 #
 # Why conda and not pip like the other mlip-* images: AM1-BCC charges need antechamber + sqm from AmberTools, which is distributed on
-# conda-forge only. There is no torch in this image (the classical baseline is CPU-only and imports none of the ML code), so
+# conda-forge only. The CPU-only conda pytorch 2.5.1 arrives as a dependency of openff-nagl and is unused, so
 # build_and_verify.sh skips the torch/CUDA check for it. Run it on a CPU partition; no --nv.
 
 Bootstrap: docker

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds, sha256-digests, and smoke-tests each of this project's 6 baseline Singularity images (mlip-legacy, mlip-mpnn, mlip-transformer, mlip-classical, mlip-lode, mlip-lorem). 
 # Singularity 3.7 build command syntax: https://docs.sylabs.io/guides/3.7/user-guide/build_a_container.html
-# Works with apptainer or singularity. Uses `sudo` when passwordless sudo is available, otherwise `--fakeroot`
+# Works with apptainer or singularity. Uses `sudo` when passwordless sudo is available, otherwise `--fakeroot`; NO_SUDO=1 forces `--fakeroot`.
 # Images, digests and the build cache go under $SCRATCH_ROOT (default $HOME/scratch).
 
 set -euo pipefail
@@ -19,7 +19,7 @@ mkdir -p "$OUT_DIR"
 export APPTAINER_CACHEDIR="${APPTAINER_CACHEDIR:-$SCRATCH_ROOT/.container_cache}" SINGULARITY_CACHEDIR="${SINGULARITY_CACHEDIR:-$SCRATCH_ROOT/.container_cache}"
 export APPTAINER_TMPDIR="${APPTAINER_TMPDIR:-$SCRATCH_ROOT/.container_tmp}" SINGULARITY_TMPDIR="${SINGULARITY_TMPDIR:-$SCRATCH_ROOT/.container_tmp}"
 mkdir -p "$APPTAINER_CACHEDIR" "$APPTAINER_TMPDIR"
-if sudo -n true 2>/dev/null; then BUILD_PREFIX=(sudo -E); BUILD_FLAGS=(); else BUILD_PREFIX=(); BUILD_FLAGS=(--fakeroot); fi
+if [[ -z "${NO_SUDO:-}" ]] && sudo -n true 2>/dev/null; then BUILD_PREFIX=(sudo -E); BUILD_FLAGS=(); else BUILD_PREFIX=(); BUILD_FLAGS=(--fakeroot); fi
 # --nv only where a GPU driver exists (a login node usually has none; GPU checks then run in the smoke-test jobs)
 if command -v nvidia-smi >/dev/null 2>&1; then NV=(--nv); else NV=(); fi
 
