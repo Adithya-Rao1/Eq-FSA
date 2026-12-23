@@ -8,7 +8,7 @@ from collections.abc import Sequence
 
 import numpy as np
 
-from baselines.export.extxyz import ENERGY_KEY, FORCES_KEY, read_extxyz
+from baselines.export.extxyz import ENERGY_KEY, FORCES_KEY, frame_charge, read_extxyz
 
 EV_TO_MEV = 1000.0
 
@@ -68,6 +68,9 @@ def score(
         "energy_mae_meV_per_atom": float(np.mean(np.abs(err) / n_atoms)),
         "energy_rmse_meV_per_atom": _rms(err / n_atoms),
     }
+    charges = np.array([frame_charge(a) for a in frames])
+    if np.any(charges != 0):
+        out["energy_mae_meV_by_charge"] = {f"{q:+g}": float(np.mean(np.abs(err[charges == q]))) for q in np.unique(charges)}
     if relative:
         out.update(_relative_errors(err, frames, group_key))
     if pred_forces is not None and all(FORCES_KEY in a.arrays for a in frames):

@@ -30,6 +30,9 @@ def _frames(dataset, indices: list[int], seen: dict | None = None):
             seen["elements"].update(numbers)
             seen["compositions"].add(tuple(numbers))
         smiles = item.get("smiles")
+        charge = item.get("charge")
+        if charge is not None and seen is not None:
+            seen["charges"].add(float(charge))
         yield {
             # Datasets with a molecular graph (SPICE) carry an atom-mapped SMILES; the classical force-field baseline needs it per frame.
             "tags": {"smiles": smiles} if isinstance(smiles, str) else None,
@@ -37,6 +40,7 @@ def _frames(dataset, indices: list[int], seen: dict | None = None):
             "positions": item["x"].double().numpy(),
             "energy": float(item["energy"]),
             "forces": forces.double().numpy() if forces is not None else None,
+            "charge": float(charge) if charge is not None else None,
         }
 
 
@@ -58,7 +62,7 @@ def export_splits(
         "dataset": dataset, "split": split, "data_root": data_root, "units": {"energy": "eV", "length": "Angstrom", "forces": "eV/Angstrom"},
         "keys": {"energy": ENERGY_KEY, "forces": FORCES_KEY}, "subset_seed": subset_seed, "splits": {},
     }
-    seen: dict = {"elements": set(), "compositions": set()}
+    seen: dict = {"elements": set(), "compositions": set(), "charges": set()}
     for name, ds in zip(SPLIT_NAMES, splits):
         kept = _subsample(len(ds), limits[name], subset_seed)
         path = os.path.join(out_dir, f"{name}.xyz")
@@ -74,6 +78,8 @@ def export_splits(
     record["atomic_numbers"] = sorted(seen["elements"])
     record["species"] = [chemical_symbols[z] for z in record["atomic_numbers"]]
     record["fixed_composition"] = len(seen["compositions"]) <= 1
+    if seen["charges"]:
+        record["charge_states"] = sorted(seen["charges"])
     with open(os.path.join(out_dir, "split.json"), "w") as f:
         json.dump(record, f, indent=1)
     return record

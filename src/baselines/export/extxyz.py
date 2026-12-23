@@ -10,6 +10,7 @@ import numpy as np
 
 ENERGY_KEY = "REF_energy"
 FORCES_KEY = "REF_forces"
+CHARGE_KEY = "total_charge"
 
 
 def _symbol(atomic_number: int) -> str:
@@ -35,6 +36,7 @@ def _quote(value: str) -> str:
 
 def format_frame(
     atomic_numbers: Sequence[int], positions: np.ndarray, energy: float, forces: np.ndarray | None = None, tags: dict[str, str] | None = None,
+    charge: float | None = None,
 ) -> str:
     positions = np.asarray(positions, dtype=np.float64)
     n_atoms = len(atomic_numbers)
@@ -48,6 +50,8 @@ def format_frame(
         properties += f":{FORCES_KEY}:R:3"
     # repr() of a Python float round-trips float64 exactly; fixed-point formatting would drop digits on ~1e4 eV totals.
     header = f'Properties={properties} {ENERGY_KEY}={float(energy)!r} pbc="F F F"'
+    if charge is not None:
+        header += f" {CHARGE_KEY}={float(charge)!r}"
     for key, value in (tags or {}).items():
         header += f" {key}={_quote(value)}"
     lines = [str(n_atoms), header]
@@ -60,12 +64,12 @@ def format_frame(
 
 
 def write_extxyz(path: str, frames: Iterable[dict]) -> int:
-    # frames: dicts with atomic_numbers, positions, energy (eV), optional forces (eV/A) and tags. Returns the number written.
+    # frames: dicts with atomic_numbers, positions, energy (eV), optional forces (eV/A), tags and total charge (e). Returns the number written.
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     count = 0
     with open(path, "w") as f:
         for frame in frames:
-            f.write(format_frame(frame["atomic_numbers"], frame["positions"], frame["energy"], frame.get("forces"), frame.get("tags")))
+            f.write(format_frame(frame["atomic_numbers"], frame["positions"], frame["energy"], frame.get("forces"), frame.get("tags"), frame.get("charge")))
             count += 1
     return count
 
@@ -74,3 +78,7 @@ def read_extxyz(path: str) -> list:
     from ase.io import read
 
     return read(path, index=":", format="extxyz")
+
+
+def frame_charge(atoms) -> float:
+    return float(atoms.info.get(CHARGE_KEY, 0.0))
