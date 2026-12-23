@@ -50,6 +50,19 @@ def grid(model: str, family: str, scope: str) -> list[tuple[str, dict]]:
     return out + addon_grids.points(model, scope) + standalone_grids.points(model, scope)
 
 
+def skip_messages(models: Optional[tuple[str, ...]], datasets: Optional[tuple[str, ...]]) -> list[str]:
+    """Why parts of a tuning request are skipped (no grid exists for them) instead of failing."""
+    msgs = []
+    skipped_sets = [d for d in datasets or () if d not in REPRESENTATIVE]
+    if skipped_sets:
+        msgs.append(f"no tuning grid for data sets {', '.join(skipped_sets)} (E2 and E4): missing a representative instance and a validation-error metric for each "
+                    f"(protocol results are not validation errors) and a timing; train those phases with --epochs or <model>[_<data set key>].json in --hparams-dir")
+    skipped_models = [m for m in models or () if m not in DEFAULT_LR]
+    if skipped_models:
+        msgs.append(f"no tuning grid for models {', '.join(skipped_models)}: E4 heads and no-charge rows take the settings of their backbone, so tune the backbone")
+    return msgs
+
+
 _TUNE_RUN = re.compile(r"^(?P<model>[a-z0-9]+(?:_les|_rsa|_ewald)?)_(?P<export>.+)_tune-(?P<tag>[^_]+(?:_e[^_]+)?)_s\d+$")
 
 

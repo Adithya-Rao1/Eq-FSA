@@ -20,6 +20,21 @@ STANDALONE_TRAIN_KFRAMES = {"qm9": 110.0, "rmd17": 0.95, "md22": 6.0, "ani1x": 1
 STANDALONE_MODELS = tuple(STANDALONE_MIN_PER_KFRAME)
 INSTANCES = {"qm9": 1, "rmd17": 10, "md22": 7, "ani1x": 1, "spice": 1}
 MODELS = ("schnet", "painn", "nequip", "allegro", "mace", "equiformerv2")
+E2_E4_IDS = ("E2a", "E2b", "E2c", "E2d", "E2e", "E2f", "E2g", "E2k", "E4")
+
+
+def experiment_families() -> dict[str, tuple[int, tuple[str, ...]]]:
+    """family name (lowercase registry id) -> (runs per model and seed = data sets x sweep points, models the experiment runs); no-charge rows are not counted."""
+    from itertools import product
+
+    from baselines.experiments import registry
+
+    out = {}
+    for exp_id in E2_E4_IDS:
+        spec = registry.EXPERIMENTS[exp_id]
+        points = len(list(product(*spec.sweep.values()))) if spec.sweep else 1
+        out[exp_id.lower()] = (len(spec.datasets) * points, tuple(spec.models))
+    return out
 
 
 def placeholder_timings(measured: dict[tuple[str, str], float]) -> dict[tuple[str, str], float]:
@@ -45,10 +60,14 @@ def parse_pairs(items: list[str], cast) -> dict:
 
 def estimate(epochs: dict[str, int], seeds: int, gpus: int, timings: dict[tuple[str, str], float], models=MODELS,
              instances: Optional[dict[str, int]] = None, extra_hours_per_run: float = 0.0) -> dict:
-    instances = instances or INSTANCES
-    rows, unknown, total = [], [], 0.0
+    exp_families = experiment_families() if any(f in {e.lower() for e in E2_E4_IDS} for f in epochs) else {}
+    instances = instances or {**INSTANCES, **{f: n for f, (n, _) in exp_families.items()}}
+    rows, unknown, total, inapplicable = [], [], 0.0, {}
     for model in models:
         for family, n_epochs in sorted(epochs.items()):
+            if family in exp_families and model not in exp_families[family][1]:
+                inapplicable.setdefault(family, []).append(model)
+                continue
             minutes = timings.get((model, family))
             runs = instances[family] * seeds
             if minutes is None:
@@ -57,12 +76,12 @@ def estimate(epochs: dict[str, int], seeds: int, gpus: int, timings: dict[tuple[
             hours = runs * (minutes * n_epochs / 60 + extra_hours_per_run)
             total += hours
             rows.append((model, family, runs, n_epochs, minutes, hours))
-    return {"rows": rows, "unknown": unknown, "gpu_hours": total, "wall_hours": total / max(1, gpus)}
+    return {"rows": rows, "unknown": unknown, "gpu_hours": total, "wall_hours": total / max(1, gpus), "inapplicable": inapplicable, "families": exp_families}
 
 
 def render(result: dict, gpus: int) -> str:
-    lines = [f"{'model':14}{'family':8}{'runs':>6}{'epochs':>8}{'min/epoch':>11}{'GPU-hours':>11}"]
-    lines += [f"{m + ('*' if m in ADDON_MODELS + STANDALONE_MODELS else ''):14}{f:8}{r:>6}{e:>8}{mi:>11.1f}{h:>11.1f}" for m, f, r, e, mi, h in result["rows"]]
+    lines = [f"{'model':18}{'family':8}{'runs':>6}{'epochs':>8}{'min/epoch':>11}{'GPU-hours':>11}"]
+    lines += [f"{m + ('*' if m in ADDON_MODELS + STANDALONE_MODELS else ''):18}{f:8}{r:>6}{e:>8}{mi:>11.1f}{h:>11.1f}" for m, f, r, e, mi, h in result["rows"]]
     if any(m in ADDON_MODELS for m, *_ in result["rows"]):
         lines.append("* add-on rows use placeholder timings (base model minutes times ADDON_COST_FACTOR), not measurements")
     if any(m in STANDALONE_MODELS for m, *_ in result["rows"]):
@@ -71,12 +90,17 @@ def render(result: dict, gpus: int) -> str:
                  f"(perfect packing; queue waits, evaluation and failed attempts are extra)")
     if result["unknown"]:
         lines.append(f"NOT INCLUDED (no measured timing): {', '.join(result['unknown'])}")
+    for family, names in sorted(result.get("inapplicable", {}).items()):
+        lines.append(f"SKIPPED on {family} (the experiment does not run them): {', '.join(names)}; it runs: {', '.join(result['families'][family][1])}")
+    if any(f" on {family} (" in item for item in result["unknown"] for family in result.get("families", {})):
+        lines.append("E2 and E4 families have no built-in timings: pass --timing MODEL:FAMILY=MIN (family e2a ... e2k, e4) to include them")
     return "\n".join(lines)
 
 
 def main(argv: Optional[list[str]] = None) -> int:
     p = argparse.ArgumentParser(description="Estimate GPU-hours of the benchmark from measured minutes per epoch.")
-    p.add_argument("--epochs", nargs="+", required=True, metavar="FAMILY=N", help="epochs per family, e.g. qm9=200 rmd17=500 md22=300 ani1x=50 spice=50")
+    p.add_argument("--epochs", nargs="+", required=True, metavar="FAMILY=N",
+                   help="epochs per family, e.g. qm9=200 rmd17=500 md22=300 ani1x=50 spice=50; E2 and E4 families are e2a ... e2g, e2k and e4 (timings must be given with --timing)")
     p.add_argument("--seeds", type=int, default=5)
     p.add_argument("--gpus", type=int, default=8)
     p.add_argument("--timing", nargs="*", default=[], metavar="MODEL:FAMILY=MIN", help="minutes per epoch, overriding/adding to the built-in pilot numbers")
@@ -87,9 +111,10 @@ def main(argv: Optional[list[str]] = None) -> int:
         model, _, family = key.partition(":")
         timings[(model, family)] = value
     epochs = parse_pairs(a.epochs, int)
-    bad = set(epochs) - set(INSTANCES)
+    known = {*INSTANCES, *(e.lower() for e in E2_E4_IDS)}
+    bad = set(epochs) - known
     if bad:
-        p.error(f"unknown families {sorted(bad)}; expected {sorted(INSTANCES)}")
+        p.error(f"unknown families {sorted(bad)}; expected {sorted(known)}")
     print(render(estimate(epochs, a.seeds, a.gpus, timings, tuple(a.models)), a.gpus))
     return 0
 

@@ -8,7 +8,7 @@ import os
 import re
 import sys
 
-from baselines.slurm import campaign, output_rules, wave4
+from baselines.slurm import campaign, e2_phases, only_filter, output_rules, wave4
 from baselines.slurm.campaign import Job, job_layout
 
 EXPORT_FILES = ("split.json", "train.xyz", "val.xyz", "test.xyz")
@@ -48,9 +48,11 @@ def check_job(job: Job, scratch: str) -> list[str]:
         if not problems and os.path.getsize(os.path.join(export_dir, "val.xyz")) == 0:
             problems.append("val.xyz is empty (trainers need a validation set; use the _val split names)")
         return problems
+    if job.job_type == "protocol_group":
+        return e2_phases.protocol_problems(job, run_dir)
     metrics = os.path.join(run_dir, "metrics.json")
     base = check_metrics(metrics) if os.path.isfile(metrics) else ["missing metrics.json"]
-    return base + output_rules.extra_problems(job.model, run_dir)
+    return base + output_rules.extra_problems(job.model, run_dir) + e2_phases.protocol_problems(job, run_dir)
 
 
 def scan_logs(log_dirs: list[str]) -> list[str]:
@@ -76,8 +78,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--scratch-root", required=True)
     p.add_argument("--seeds", type=int, nargs="+", default=list(campaign.DEFAULT_SEEDS))
     p.add_argument("--models", nargs="+", default=None)
-    p.add_argument("--datasets", nargs="+", default=None, choices=[*campaign.DATASET_FAMILIES, *wave4.E4_SPLITS])
-    p.add_argument("--only", nargs="+", default=None, help="exact dataset ids to keep, e.g. rmd17:aspirin")
+    p.add_argument("--datasets", nargs="+", default=None, choices=[*campaign.DATASET_FAMILIES, *wave4.E4_SPLITS, *e2_phases.dataset_keys()])
+    p.add_argument("--only", nargs="+", default=None, help="models, dataset ids and experiment ids to keep (same as campaign --only), e.g. rmd17:aspirin or E2c")
     p.add_argument("--pilot", action="store_true")
     p.add_argument("--cap", action="append", default=None, metavar="FAMILY=TRAIN,VAL,TEST", help="same caps that were given to campaign")
     p.add_argument("--exclude", nargs="+", default=[], help="same --exclude that was given to campaign")
@@ -95,8 +97,7 @@ def main(argv: list[str] | None = None) -> int:
     for phase in a.phase:
         jobs += campaign.expand_phase(phase, tuple(a.seeds), a.spice_file, a.ani1x_file, tuple(a.models) if a.models else None,
                                       tuple(a.datasets) if a.datasets else None, a.pilot, caps=campaign.parse_caps(a.cap), exclude=tuple(a.exclude))
-    if a.only:
-        jobs = [j for j in jobs if j.job_type == "smoke_test" or j.dataset in a.only]
+    jobs = only_filter.apply_only(jobs, a.only or ())
     if not jobs:
         print("[check] no jobs match the filters", file=sys.stderr)
         return 2

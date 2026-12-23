@@ -27,6 +27,7 @@ class Task:
     max_attempts: int = 3
     not_before: float = 0.0            # epoch seconds; set after a failure so a broken task does not spin
     meta: dict = field(default_factory=dict)
+    requires_all: list = field(default_factory=list)  # every listed file must exist before the task is claimed (group post-steps)
 
     def to_json(self) -> str:
         return json.dumps(asdict(self), indent=1, sort_keys=True)
@@ -102,6 +103,8 @@ class TaskQueue:
                 self._move(task.id, "pending", "done")
                 continue
             if task.requires and not os.path.exists(task.requires):
+                continue
+            if any(not os.path.exists(p) for p in task.requires_all):
                 continue
             if not accept(task):
                 continue

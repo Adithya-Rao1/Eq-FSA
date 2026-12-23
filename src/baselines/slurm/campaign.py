@@ -3,13 +3,14 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import sys
 from dataclasses import asdict, dataclass
 from typing import Optional, Tuple
 
 from baselines.config.caps import load_caps
 from baselines.datasets.splits import RMD17_MOLECULES
 from baselines.slurm.hparams import DEFAULT_DIR as DEFAULT_HPARAMS_DIR, resolve as resolve_hparams
-from baselines.slurm import tuning, wave3, wave4
+from baselines.slurm import e2_phases, only_filter, tuning, wave3, wave4
 from baselines.slurm.launch import (
     CLASSICAL_FORCEFIELDS, CLASSICAL_IMAGE, EXPORT_IMAGE, MODEL_SPECS, SMOKE_IMAGES, all_specs, classical_commands, export_commands, render_sbatch,
     render_worker_sbatch, smoke_commands, train_commands, write_script,
@@ -34,7 +35,7 @@ PHASES: dict[str, str] = {
     "phase2_train_ani1x": "train + evaluate every ML model on the fixed seeded ANI-1x subset",
     "phase3_classical": "GAFF2 / OpenFF on the rMD17, MD22 and SPICE test sets (CPU)",
 }
-ALL_PHASES: dict[str, str] = {**PHASES, **wave4.PHASES}  # PHASES stays the E1/E2 base set; E4 heads are an opt-in extra
+ALL_PHASES: dict[str, str] = {**PHASES, **wave4.PHASES, **e2_phases.PHASES}  # PHASES stays the E1 base set; E4 heads and the E2 phases are opt-in
 TRAIN_PHASE_DATASETS = {
     "phase2_train_calibration": ("qm9", "rmd17", "md22"),
     "phase2_train_spice": ("spice",),
@@ -103,6 +104,12 @@ class Job:
     tag: str = ""  # tuning runs only: the grid point's name (part of the run name)
     tune_args: str = ""  # tuning runs only: the grid point's trainer flags
     tune_epochs: int = 0  # tuning runs only: the short epoch budget
+    experiment: str = ""  # E2 phases: registry id (an export lists every id that uses it)
+    run_id: str = ""  # E2 phases: the registry task id, which names the run directory
+    export_id: str = ""  # E2 phases: export directory name (the registry's DatasetSpec.name)
+    extra: str = ""  # E2 phases: trainer flags of the registry task (cutoff, train fraction, charge handling)
+    protocol: str = ""  # E2 phases: protocol_<name>.json this job must leave next to metrics.json
+    group_json: str = ""  # E2 group jobs: the member runs (run name, model, seed)
 
     @property
     def family(self) -> str:
@@ -110,10 +117,14 @@ class Job:
 
     @property
     def export_name(self) -> str:
+        if self.export_id:
+            return self.export_id
         return f"{self.dataset.replace(':', '-')}_{self.split}{cap_suffix(self.family, self.caps)}"
 
     @property
     def run_name(self) -> str:
+        if self.run_id:
+            return self.run_id
         if self.job_type == "smoke_test":
             return f"smoke_{self.image}"
         if self.job_type == "export":
@@ -145,10 +156,23 @@ def expand_phase(
     phase: str, seeds: tuple[int, ...] = DEFAULT_SEEDS, spice_file: str = SPICE_FILENAME, ani1x_file: str = ANI1X_FILENAME,
     models: tuple[str, ...] | None = None, datasets: tuple[str, ...] | None = None, pilot: bool = False, cpu_partition: str = PARTITION["cpu"],
     gpu_partition: str | None = None, caps: dict[str, Caps] | None = None, exclude: tuple[str, ...] = (),
-    tune_scope: str = "short", tune_epochs: int | None = None,
+    tune_scope: str = "short", tune_epochs: int | None = None, only: tuple[str, ...] = (), allow_deferred: bool = False, all_images: bool = False,
 ) -> list[Job]:
+    """only: model, dataset id and experiment id filters (see slurm.only_filter); allow_deferred renders E3/E5; all_images smoke-tests mlip-lode and mlip-lorem too."""
     if phase not in ALL_PHASES:
         raise ValueError(f"unknown phase {phase!r}; expected one of {sorted(ALL_PHASES)}")
+    if e2_phases.is_e2_phase(phase):
+        return e2_phases.expand(phase, seeds, models, datasets, pilot, cpu_partition, gpu_partition, exclude, only, allow_deferred)
+    if phase == "phase0_smoke" and all_images:
+        models = tuple(dict.fromkeys((*(models or ()), "lode", "lorem")))
+    jobs = _expand_base(phase, seeds, spice_file, ani1x_file, models, datasets, pilot, cpu_partition, gpu_partition, caps, exclude, tune_scope, tune_epochs)
+    return only_filter.apply_only(jobs, only)
+
+
+def _expand_base(
+    phase: str, seeds: tuple[int, ...], spice_file: str, ani1x_file: str, models: tuple[str, ...] | None, datasets: tuple[str, ...] | None, pilot: bool,
+    cpu_partition: str, gpu_partition: str | None, caps: dict[str, Caps] | None, exclude: tuple[str, ...], tune_scope: str, tune_epochs: int | None,
+) -> list[Job]:
     if phase == wave4.E4_PHASE:
         return _drop_excluded(wave4.expand_e4(seeds, models, datasets, pilot, gpu_partition), exclude)
     addons = tuple(m for m in (models or ()) if wave4.is_addon(m) or wave3.is_standalone(m))  # add-ons and standalone baselines run only when named in --models
@@ -230,6 +254,8 @@ def job_layout(job: Job, scratch_root: str) -> tuple[str, str, str]:
 
 def job_commands(job: Job, scratch_root: str, epochs: int, extra_adapter_args: str) -> list[str]:
     export_dir, run_dir, _ = job_layout(job, scratch_root)
+    if job.experiment:
+        return e2_phases.job_commands(job, scratch_root, export_dir, run_dir, epochs, extra_adapter_args)
     if job.job_type == "smoke_test":
         return smoke_commands(job.image)
     if job.job_type == "export":
@@ -256,12 +282,12 @@ def render_job(job: Job, scratch_root: str, repo_dir: str, epochs: int, extra_ad
     common = dict(partition=job.partition, image=image, run_dir=run_dir, scratch_root=scratch_root, repo_dir=repo_dir, time=time or wave3.walltime(job.model))
     if job.job_type == "smoke_test":
         return render_sbatch(job_name=f"eqfsa_{job.run_name}", commands=commands, smoke=True, **SMOKE_RESOURCES, **common)
-    if job.job_type == "export":
+    if job.job_type in ("export", "protocol_group"):
         return render_sbatch(job_name=f"eqfsa_{job.run_name}", commands=commands, **CPU_RESOURCES, **common)
     if job.job_type == "classical":
         return render_sbatch(job_name=f"eqfsa_classical_{job.run_name}", commands=commands, **CPU_RESOURCES, **common)
     return render_sbatch(job_name=f"eqfsa_{job.model}_{job.phase}", commands=commands,
-                       **wave3.resources_for(job.model, wave4.resources_for(job.model, GPU_RESOURCES)), **common)
+                       **e2_phases.resources_for(job, wave3.resources_for(job.model, wave4.resources_for(job.model, GPU_RESOURCES))), **common)
 
 
 FAMILY_PRIORITY = {"rmd17": 1, "qm9": 2, "md22": 3, "ani1x": 4, "spice": 5}  # cheapest first: the order the benchmark is run in
@@ -269,6 +295,8 @@ FAMILY_PRIORITY = {"rmd17": 1, "qm9": 2, "md22": 3, "ani1x": 4, "spice": 5}  # c
 
 def task_priority(job: Job) -> int:
     """Lower runs first: exports, tuning, classical, E4 heads, then training cheap-to-expensive by family, seed 0 of every model before seed 1."""
+    if job.experiment:
+        return e2_phases.priority(job)
     if job.job_type == "export":
         return 0
     if job.tag:
@@ -300,6 +328,11 @@ def export_queue(
         with open(script_path, "w") as f:
             f.write(local_script(job, scratch_root, repo_dir, epochs, extra, "apptainer", cpus_per_task, resolve_container=True))
         marker = done_marker(job, scratch_root)
+        if job.experiment:
+            task = e2_phases.queue_task(job, script_path, os.path.join(queue_dir, "logs", f"{job.run_name}.log"), scratch_root, export_dir, run_dir, epochs,
+                                        marker, max_attempts)
+            added[queue.add(task)] += 1
+            continue
         task = Task(
             id=f"{job.phase}__{job.run_name}", run_name=job.run_name, phase=job.phase, resource="gpu" if job.job_type in GPU_JOB_TYPES else "cpu",
             script=script_path, log=os.path.join(queue_dir, "logs", f"{job.run_name}.log"),
@@ -350,7 +383,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--epochs", type=int, default=None, help="training epochs for every job; default: the epochs in the hparams files, else 1 (pilot)")
     p.add_argument("--seeds", type=int, nargs="+", default=list(DEFAULT_SEEDS), help="training seeds (default 0-4)")
     p.add_argument("--models", nargs="+", default=None, help="ML models (or gaff2 / openff for phase3_classical)")
-    p.add_argument("--datasets", nargs="+", default=None, choices=[*DATASET_FAMILIES, *wave4.E4_SPLITS], help="dataset families; freesolv, solvtum and combined only for phase4_e4_heads")
+    p.add_argument("--datasets", nargs="+", default=None, choices=[*DATASET_FAMILIES, *wave4.E4_SPLITS, *e2_phases.dataset_keys()],
+                   help="dataset families; freesolv, solvtum and combined only for phase4_e4_heads; the E2 keys (dimer_CC, sn2, water, ...) only for the phase5_e2* phases")
+    p.add_argument("--only", nargs="+", default=[], metavar="MODEL|DATASET|ID",
+                   help="keep only these models (mace), dataset ids (rmd17:aspirin, sn2) and experiment ids (E2c); alternatives within a kind, AND across kinds; smoke tests are kept")
+    p.add_argument("--allow-deferred", action="store_true", help="render the deferred ids E3 and E5 (phase5_e3, phase5_e5); never part of a default run")
+    p.add_argument("--all-images", action="store_true", help="phase0_smoke: also smoke-test mlip-lode and mlip-lorem")
     p.add_argument("--chain", type=int, default=1, help="submit this many dependent copies of each job (5-day walltime cap)")
     p.add_argument("--time", default=None, help="override the partition's default walltime")
     p.add_argument("--repo-dir", default=None, help="Burgundy path of this repo checkout (default: <scratch-root>/Eq-FSA)")
@@ -382,12 +420,24 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def _write_smoke_scripts(args: argparse.Namespace, jobs: list[Job], scratch: str, repo_dir: str) -> list[str]:
+    scripts = []
+    for job in (j for j in jobs if j.job_type == "smoke_test"):
+        path = os.path.join(args.out_dir, args.phase, f"{job.run_name}.sbatch")
+        write_script(render_job(job, scratch, repo_dir, 1, "", args.time), path)
+        scripts.append(path)
+    if scripts:
+        write_script(submit_script([os.path.relpath(p, args.out_dir) for p in scripts], 1), os.path.join(args.out_dir, f"submit_{args.phase}.sh"))
+    return scripts
+
+
 def _queue_mode(args: argparse.Namespace, jobs: list[Job], scratch: str) -> int:
     queue_dir = os.path.abspath(args.queue_dir) if not args.queue_dir.startswith("$") else args.queue_dir
     repo_dir = args.repo_dir or f"{scratch}/Eq-FSA"
     state = export_queue(jobs, queue_dir, scratch, repo_dir, args.hparams_dir, args.epochs, args.extra_adapter_args)
     n_gpu = sum(1 for j in jobs if j.job_type == "train")
-    n_cpu = sum(1 for j in jobs if j.job_type in ("export", "classical"))
+    n_cpu = sum(1 for j in jobs if j.job_type in ("export", "classical", "protocol_group"))
+    smoke = _write_smoke_scripts(args, jobs, scratch, repo_dir)
     print(f"[campaign] queue {queue_dir}: {state} ({n_gpu} GPU task(s), {n_cpu} CPU task(s) in this phase)")
     submit = ["#!/bin/bash", "# Generated by baselines.slurm.campaign --queue-dir. Submits the worker allocations; the tasks are already in the queue.",
               "set -euo pipefail", 'cd "$(dirname "${BASH_SOURCE[0]}")"', "mkdir -p logs"]
@@ -403,17 +453,27 @@ def _queue_mode(args: argparse.Namespace, jobs: list[Job], scratch: str) -> int:
     submit.append('echo "submitted; check with: squeue -u $USER   and   python3 -m baselines.slurm.taskqueue --queue ' + queue_dir + ' status"')
     submit_path = write_script("\n".join(submit) + "\n", os.path.join(args.out_dir, f"submit_workers_{args.phase}.sh"))
     write_script(json.dumps([asdict(j) for j in jobs], indent=1), os.path.join(args.out_dir, f"manifest_{args.phase}.json"))
-    print(f"[campaign] rendered {len(workers)} worker script(s); review, then run:  bash {submit_path}")
+    if workers or not smoke:
+        print(f"[campaign] rendered {len(workers)} worker script(s); review, then run:  bash {submit_path}")
+    if smoke:
+        print(f"[campaign] rendered {len(smoke)} smoke-test sbatch script(s) (smoke tests are not queue tasks); review, then run:  bash {os.path.join(args.out_dir, f'submit_{args.phase}.sh')}")
     return 0
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     scratch = args.scratch_root.rstrip("/")
-    jobs = expand_phase(args.phase, tuple(args.seeds), args.spice_file, args.ani1x_file, tuple(args.models) if args.models else None,
-                        tuple(args.datasets) if args.datasets else None, args.pilot, args.cpu_partition, args.gpu_partition,
-                        parse_caps(args.cap), tuple(args.exclude), args.tune_scope, args.tune_epochs)
+    try:
+        jobs = expand_phase(args.phase, tuple(args.seeds), args.spice_file, args.ani1x_file, tuple(args.models) if args.models else None,
+                            tuple(args.datasets) if args.datasets else None, args.pilot, args.cpu_partition, args.gpu_partition,
+                            parse_caps(args.cap), tuple(args.exclude), args.tune_scope, args.tune_epochs, tuple(args.only), args.allow_deferred, args.all_images)
+    except ValueError as err:
+        print(f"[campaign] error: {err}", file=sys.stderr)
+        return 2
     print(f"[campaign] {args.phase}: {ALL_PHASES[args.phase]}")
+    if args.phase == "phase1b_tune":
+        for message in tuning.skip_messages(tuple(args.models) if args.models else None, tuple(args.datasets) if args.datasets else None):
+            print(f"[campaign] skipped: {message}")
     if not jobs:
         print("[campaign] no jobs match --models / --datasets for this phase; nothing rendered")
         return 1

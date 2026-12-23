@@ -11,11 +11,19 @@ import sys
 import time
 from dataclasses import asdict
 
-from baselines.slurm import campaign, wave4
+from baselines.slurm import campaign, e2_phases, only_filter, wave4
 from baselines.slurm.campaign import Job, job_commands, job_layout
 from baselines.slurm.launch import q
 
-GPU_JOB_TYPES = ("smoke_test", "train")  # these get --nv; export and classical jobs are CPU only
+GPU_JOB_TYPES = ("smoke_test", "train")  # these get --nv; export, classical and protocol-group jobs are CPU only
+# The sidecar is looked up when the task runs (images may be built after the queue is written); without it an empty file is bound so
+# provenance.image_digest is empty instead of the image's baked placeholder.
+DIGEST_BIND_LINES = (
+    'DIGEST="$IMAGE.sha256"',
+    'if [[ -r "$DIGEST" ]]; then BINDS+=(--bind "$DIGEST:/opt/image_digest.txt:ro")',
+    'else echo "WARNING: no digest sidecar $DIGEST; provenance.image_digest will be empty" >&2; : > "$WORKDIR/.no_image_digest"; '
+    'BINDS+=(--bind "$WORKDIR/.no_image_digest:/opt/image_digest.txt:ro"); fi',
+)
 
 
 def find_container_bin(explicit: str | None) -> str:
@@ -29,6 +37,8 @@ def done_marker(job: Job, scratch_root: str) -> str | None:
     export_dir, run_dir, _ = job_layout(job, scratch_root)
     if job.job_type == "export":
         return f"{export_dir}/split.json"  # written last, so its presence means a complete export
+    if job.protocol:
+        return e2_phases.protocol_file(job, run_dir)  # an E2 run is finished once its protocol result exists
     if job.job_type in ("train", "classical"):
         return f"{run_dir}/metrics.json"
     return None
@@ -38,10 +48,6 @@ def local_script(job: Job, scratch_root: str, repo_dir: str, epochs: int, extra_
                  resolve_container: bool = False) -> str:
     """resolve_container=True (queue tasks) finds apptainer/singularity on the machine running the script; an OMP_NUM_THREADS set by the worker wins over `cpus`."""
     _, run_dir, image = job_layout(job, scratch_root)
-    sidecar = f"{image}.sha256"
-    binds = [f"--bind {q(f'{scratch_root}:{scratch_root}')}", f"--bind {q(f'{repo_dir}:/repo:ro')}"]
-    if os.path.exists(sidecar):
-        binds.append(f"--bind {q(f'{sidecar}:/opt/image_digest.txt:ro')}")
     nv = "--nv" if job.job_type in GPU_JOB_TYPES else ""
     container_ref = '"$CONTAINER_BIN"' if resolve_container else q(container_bin)
     lines = [
@@ -58,8 +64,10 @@ def local_script(job: Job, scratch_root: str, repo_dir: str, epochs: int, extra_
         *(['CONTAINER_BIN="$(command -v apptainer || command -v singularity || true)"',
            '[[ -n "$CONTAINER_BIN" ]] || { echo "ERROR: neither apptainer nor singularity on PATH on $(hostname)" >&2; exit 1; }']
           if resolve_container else []),
+        f"BINDS=(--bind {q(f'{scratch_root}:{scratch_root}')} --bind {q(f'{repo_dir}:/repo:ro')})",
+        *DIGEST_BIND_LINES,
         "sing() {",
-        f"    {container_ref} exec {nv} {' '.join(binds)} --pwd \"$WORKDIR\" \"$IMAGE\" \"$@\"",
+        f"    {container_ref} exec {nv} \"${{BINDS[@]}}\" --pwd \"$WORKDIR\" \"$IMAGE\" \"$@\"",
         "}",
         "",
         *job_commands(job, scratch_root, epochs, extra_adapter_args),
@@ -101,8 +109,7 @@ def select_jobs(phases: list[str], args: argparse.Namespace) -> list[Job]:
             phase, tuple(args.seeds), args.spice_file, args.ani1x_file, tuple(args.models) if args.models else None,
             tuple(args.datasets) if args.datasets else None, args.pilot, caps=campaign.parse_caps(args.cap), exclude=tuple(args.exclude),
         )
-    if args.only:
-        jobs = [j for j in jobs if j.job_type == "smoke_test" or j.dataset in args.only]
+    jobs = only_filter.apply_only(jobs, args.only or ())
     return jobs
 
 
@@ -115,8 +122,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--epochs", type=int, default=None, help="default: the epochs in the hparams files, else 1 (pilot)")
     p.add_argument("--seeds", type=int, nargs="+", default=list(campaign.DEFAULT_SEEDS))
     p.add_argument("--models", nargs="+", default=None, help="ML models (or gaff2 / openff for phase3_classical)")
-    p.add_argument("--datasets", nargs="+", default=None, choices=[*campaign.DATASET_FAMILIES, *wave4.E4_SPLITS])
-    p.add_argument("--only", nargs="+", default=None, help="exact dataset ids to keep, e.g. rmd17:aspirin (smoke tests are always kept)")
+    p.add_argument("--datasets", nargs="+", default=None, choices=[*campaign.DATASET_FAMILIES, *wave4.E4_SPLITS, *e2_phases.dataset_keys()])
+    p.add_argument("--only", nargs="+", default=None, help="models, dataset ids and experiment ids to keep (same as campaign --only), e.g. rmd17:aspirin; smoke tests are always kept")
     p.add_argument("--cap", action="append", default=None, metavar="FAMILY=TRAIN,VAL,TEST", help="override a family's frame caps (see slurm.campaign)")
     p.add_argument("--exclude", nargs="+", default=[], metavar="DATASET", help="drop jobs for these dataset ids or MODEL@DATASET")
     p.add_argument("--hparams-dir", action="append", default=None, help="hyperparameter directory (repeatable; default: baselines/hparams)")
