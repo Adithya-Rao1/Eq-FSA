@@ -15,6 +15,9 @@ import yaml
 RUN_ID = "spk"
 ENERGY, FORCES = "energy", "forces"
 REPRESENTATIONS = {"schnet": "schnet", "painn": "painn"}
+CHARGE_MODES = ("none", "embed")
+CHARGE_UNIT = "Ang/Ang"  # SchNetPack parses units through ase.units, which has no elementary charge; ratio 1.0 keeps e as is
+CHARGED_MODEL_TARGET = "baselines.longrange.addons.charge_embed.build_charged_nnp"
 
 
 def run_subdir(run_dir: str) -> str:
@@ -54,7 +57,7 @@ def fit_atomrefs(frames, zmax: int = 100) -> list[float]:
     return refs.tolist()
 
 
-def build_database(data_dir: str, out_dir: str) -> dict:
+def build_database(data_dir: str, out_dir: str, charge: str = "none") -> dict:
     # Writes <out_dir>/data.db and <out_dir>/split.npz (train, then val, then test, in exported order). Returns a summary.
     from baselines.trainers.spk_launch import ensure_schnetpack_importable
 
@@ -62,17 +65,18 @@ def build_database(data_dir: str, out_dir: str) -> dict:
     from ase import Atoms
     from schnetpack.data import ASEAtomsData
 
-    from baselines.export.extxyz import ENERGY_KEY, FORCES_KEY, read_extxyz
+    from baselines.export.extxyz import CHARGE_KEY, ENERGY_KEY, FORCES_KEY, frame_charge, read_extxyz
 
     rec = read_split_record(data_dir)
     frames = {name: read_extxyz(os.path.join(data_dir, f"{name}.xyz")) for name in ("train", "val", "test")}
     has_forces = all(FORCES_KEY in a.arrays for a in frames["train"] + frames["val"] + frames["test"])
+    with_charge = charge == "embed"
     atomrefs = None if rec["fixed_composition"] else {ENERGY: fit_atomrefs(frames["train"])}
     os.makedirs(out_dir, exist_ok=True)
     db_path = os.path.join(out_dir, "data.db")
     if os.path.exists(db_path):
         os.remove(db_path)  # rebuilt from the exported files every time, so it can never drift from them
-    units = {ENERGY: "eV", **({FORCES: "eV/Ang"} if has_forces else {})}
+    units = {ENERGY: "eV", **({FORCES: "eV/Ang"} if has_forces else {}), **({CHARGE_KEY: CHARGE_UNIT} if with_charge else {})}
     db = ASEAtomsData.create(db_path, distance_unit="Ang", property_unit_dict=units, atomrefs=atomrefs)
     bounds, start = {}, 0
     for name in ("train", "val", "test"):
@@ -82,6 +86,8 @@ def build_database(data_dir: str, out_dir: str) -> dict:
             p = {ENERGY: np.array([a.info[ENERGY_KEY]], dtype=np.float64)}
             if has_forces:
                 p[FORCES] = np.asarray(a.arrays[FORCES_KEY], dtype=np.float64)
+            if with_charge:
+                p[CHARGE_KEY] = np.array([frame_charge(a)], dtype=np.float64)
             props.append(p)
         db.add_systems(props, atoms_list)
         bounds[name] = list(range(start, start + len(atoms_list)))
@@ -89,7 +95,7 @@ def build_database(data_dir: str, out_dir: str) -> dict:
     split_path = os.path.join(out_dir, "split.npz")
     np.savez(split_path, train_idx=bounds["train"], val_idx=bounds["val"], test_idx=bounds["test"])
     return {"db": db_path, "split": split_path, "has_forces": has_forces, "fixed_composition": rec["fixed_composition"],
-            "n_train": len(bounds["train"]), "n_val": len(bounds["val"]), "n_test": len(bounds["test"])}
+            "n_train": len(bounds["train"]), "n_val": len(bounds["val"]), "n_test": len(bounds["test"]), "charge": charge}
 
 
 def _output(name: str, weight: float) -> dict:
@@ -138,6 +144,9 @@ def build_experiment(
         "task": {"outputs": outputs},
         "trainer": {"max_epochs": epochs, "accelerator": "gpu" if device.startswith("cuda") else "cpu", "devices": 1},
     }
+    if summary.get("charge", "none") == "embed":
+        exp["model"]["_target_"] = CHARGED_MODEL_TARGET
+        exp["data"]["property_units"]["total_charge"] = CHARGE_UNIT
     for dotted, value in (overrides or {}).items():
         node = exp
         *parents, leaf = dotted.split(".")
@@ -163,14 +172,17 @@ def build_command(cfg_dir: str, model: str) -> list[str]:
             f"model/representation={REPRESENTATIONS[model]}"]
 
 
-def run(model: str, data_dir: str, run_dir: str, seed: int, dry_run: bool = False, **kw) -> int:
+def run(model: str, data_dir: str, run_dir: str, seed: int, dry_run: bool = False, charge: str = "none", **kw) -> int:
     if os.path.exists(best_model_path(run_dir)):
         print(f"[{model}] best_model exists in {run_dir}; nothing to do")
         return 0
     if model not in REPRESENTATIONS:
         raise ValueError(f"model must be one of {sorted(REPRESENTATIONS)}, got {model!r}")
+    if charge not in CHARGE_MODES:
+        raise ValueError(f"charge must be one of {CHARGE_MODES}, got {charge!r}")
     os.makedirs(run_dir, exist_ok=True)
-    summary = build_database(data_dir, os.path.join(run_dir, "spk_data"))
+    db_kw = {"charge": charge} if charge != "none" else {}  # the default path keeps the original call
+    summary = build_database(data_dir, os.path.join(run_dir, "spk_data"), **db_kw)
     exp = build_experiment(summary, run_dir, seed, **kw)
     last = last_checkpoint_path(run_dir)
     if os.path.exists(last):
@@ -179,7 +191,7 @@ def run(model: str, data_dir: str, run_dir: str, seed: int, dry_run: bool = Fals
         print(f"[{model}] resuming from {last}")
     cfg_dir = write_experiment(exp, run_dir)
     with open(os.path.join(run_dir, "wrapper.json"), "w") as f:
-        json.dump({"model": model, "cutoff": exp["globals"]["cutoff"], "has_forces": summary["has_forces"]}, f)
+        json.dump({"model": model, "cutoff": exp["globals"]["cutoff"], "has_forces": summary["has_forces"], "charge": charge}, f)
     cmd = build_command(cfg_dir, model)
     print(f"[{model}] " + " ".join(cmd))
     return 0 if dry_run else subprocess.call(cmd)
@@ -195,6 +207,8 @@ def load_calculator(run_dir: str, device: str = "cpu"):
 
     with open(os.path.join(run_dir, "wrapper.json")) as f:
         meta = json.load(f)
+    if meta.get("charge", "none") == "embed":
+        from baselines.longrange.addons.charge_embed import make_charged_calculator as SpkCalculator  # noqa: N813
     return SpkCalculator(
         model_file=best_model_path(run_dir), neighbor_list=trn.MatScipyNeighborList(cutoff=meta["cutoff"]), energy_key=ENERGY,
         force_key=FORCES, energy_unit="eV", position_unit="Ang", device=device, dtype=torch.float32,
@@ -215,13 +229,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--num-workers", type=int, default=0)
     p.add_argument("--energy-weight", type=float, default=0.01, help="loss weight of the energy term (used when forces are trained)")
     p.add_argument("--forces-weight", type=float, default=0.99)
+    p.add_argument("--charge", choices=CHARGE_MODES, default="none", help="embed: SpookyNet-style total-charge embedding on the initial atom features")
     p.add_argument("--dry-run", action="store_true", help="build the database and experiment file, print the command, do not train")
     return p
 
 
 def main(argv: list[str] | None = None) -> int:
     a = build_parser().parse_args(argv)
-    return run(a.model, a.data_dir, a.run_dir, a.seed, a.dry_run, device=a.device, epochs=a.epochs, batch_size=a.batch_size, lr=a.lr,
+    return run(a.model, a.data_dir, a.run_dir, a.seed, a.dry_run, charge=a.charge, device=a.device, epochs=a.epochs, batch_size=a.batch_size, lr=a.lr,
                cutoff=a.cutoff, num_workers=a.num_workers, energy_weight=a.energy_weight, forces_weight=a.forces_weight)
 
 
