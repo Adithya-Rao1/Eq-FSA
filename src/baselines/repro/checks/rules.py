@@ -1,14 +1,17 @@
-"""Pass rules: band around a reference value, explicit band, exact match of two evaluations, paired LR vs SR, and no regression."""
+"""Pass rules: band around a reference value, explicit band, exact match of two evaluations, paired LR vs SR, and no regression; a miss is DEVIATES, except same-computation checks (FAIL)."""
 from __future__ import annotations
 
 import math
+import re
 
-from baselines.repro.checks import tolerances
+from baselines.repro.checks import reasons, tolerances
 from baselines.repro.checks.runs import Run
 from baselines.repro.checks.specs import FORCE, G7_KEYS, Spec
 from baselines.repro.checks.units import UnitError, convert, unit_of_key
 
-PASS, FAIL, REFUSED = "PASS", "FAIL", "REFUSED"
+PASS, FAIL, REFUSED, DEVIATES = "PASS", "FAIL", "REFUSED", "DEVIATES"
+UNVERIFIED_NOTE = "reference unverified: comparison skipped"
+UNVERIFIED_RE = re.compile(r"^reference \S+ has ")
 EXACT_KEYS = ("energy_mae_meV_per_atom", "energy_rmse_meV_per_atom", "force_mae_meV_per_A", "force_rmse_meV_per_A")
 
 
@@ -56,7 +59,13 @@ def measure(run: Run, spec: Spec, unit: str) -> dict:
 
 def base_check(ref_id: str, refusals: list, reference: dict | None = None, **fields) -> dict:
     ref = {k: reference.get(k) for k in ("value", "unit", "verified", "quantity", "model", "dataset")} if reference else None
-    return {"reference_id": ref_id, "status": REFUSED if refusals else None, "reasons": list(refusals), "reference": ref, **fields}
+    kind = "reference_unverified" if refusals and all(UNVERIFIED_RE.match(r) for r in refusals) else "integrity"
+    return {"reference_id": ref_id, "status": REFUSED if refusals else None, "reasons": [*refusals, *([UNVERIFIED_NOTE] if kind != "integrity" else [])],
+            "refusal_kind": kind if refusals else None, "reference": ref, **fields}
+
+
+def deviates(check: dict, refs: list[dict], gate: str, measured: float, reference: float, why: list[str], **kw) -> dict:
+    return {**check, "status": DEVIATES, "reasons": why, **reasons.describe(refs, gate, measured, reference, **kw)}
 
 
 def _measured_or_refusal(check: dict, run: Run, spec: Spec, unit: str):
@@ -78,8 +87,10 @@ def within(ref: dict, spec: Spec, run: Run, tolerance: dict) -> dict:
     allowed = max(tolerance["value"] * abs(r), tolerance.get("floor", 0.0)) if tolerance["kind"] == "rel" else tolerance["value"]
     dev = m["value"] - r
     ok = abs(dev) <= allowed
-    return {**check, "status": PASS if ok else FAIL, "measured": m, "deviation": {"abs": dev, "rel": dev / r if r else None, "allowed_abs": allowed},
-            "reasons": [] if ok else [f"|{m['value']:.6g} - {r:.6g}| = {abs(dev):.6g} exceeds {allowed:.6g} {ref['unit']}"]}
+    done = {**check, "status": PASS, "measured": m, "deviation": {"abs": dev, "rel": dev / r if r else None, "allowed_abs": allowed}, "reasons": []}
+    if ok:
+        return done
+    return {**done, **deviates(check, [ref], ref["gate"], m["value"], r, [f"|{m['value']:.6g} - {r:.6g}| = {abs(dev):.6g} exceeds {allowed:.6g} {ref['unit']}"])}
 
 
 def band(ref: dict, spec: Spec, run: Run, tolerance: dict) -> dict:
@@ -90,9 +101,12 @@ def band(ref: dict, spec: Spec, run: Run, tolerance: dict) -> dict:
     m, refused = _measured_or_refusal(check, run, spec, ref["unit"])
     if refused:
         return refused
-    ok = tolerance["lo"] <= m["value"] <= tolerance["hi"]
-    return {**check, "status": PASS if ok else FAIL, "measured": m, "deviation": None,
-            "reasons": [] if ok else [f"{m['value']:.6g} {ref['unit']} is outside the band [{tolerance['lo']}, {tolerance['hi']}]"]}
+    v, lo, hi = m["value"], tolerance["lo"], tolerance["hi"]
+    if lo <= v <= hi:
+        return {**check, "status": PASS, "measured": m, "deviation": None, "reasons": []}
+    edge = lo if v < lo else hi
+    why = [f"{v:.6g} {ref['unit']} is outside the band [{lo}, {hi}]"]
+    return {**check, "measured": m, "deviation": {"abs": v - edge, "rel": (v - edge) / edge, "edge": edge}, **deviates(check, [ref], ref["gate"], v, edge, why, better_ratio=1.0)}
 
 
 def compare_keys(run: Run, other: Run, keys) -> list[dict]:
@@ -127,7 +141,12 @@ def exact(ref: dict, spec: Spec, run: Run, ref_run: Run, tolerance: dict, label:
         row["rel_dev"] = _rel(row["run"], row["other"])
         if abs(row["rel_dev"]) > tolerance["value"]:
             bad.append(f"{row['key']}: run {row['run']:.8g} vs reference {row['other']:.8g} (rel {row['rel_dev']:.3g} > {tolerance['value']:g})")
-    return {**check, "status": FAIL if bad else PASS, "compared": rows, "reasons": bad}
+    if not bad:
+        return {**check, "status": PASS, "compared": rows, "reasons": []}
+    if label == "eval":
+        return {**check, "status": FAIL, "compared": rows, "reasons": bad}
+    worst = max(rows, key=lambda r: abs(r["rel_dev"]))
+    return {**check, "compared": rows, "deviation": {"key": worst["key"], "rel": worst["rel_dev"]}, **deviates(check, [ref], ref["gate"], worst["run"], worst["other"], bad)}
 
 
 def regression(run: Run, base: Run, tolerance: dict, spec: Spec) -> dict:
@@ -165,5 +184,10 @@ def paired(lr_ref: dict, sr_ref: dict, lr_spec: Spec, sr_spec: Spec, lr: Run, sr
     reasons = [] if m_lr["value"] < m_sr["value"] else [f"LR {m_lr['value']:.6g} is not below SR {m_sr['value']:.6g} {m_lr['unit']}"]
     if ratio_factor is not None and not (1 / ratio_factor <= ratio / ref_ratio <= ratio_factor):
         reasons.append(f"SR/LR ratio {ratio:.4g} is not within a factor {ratio_factor:g} of the reference ratio {ref_ratio:.4g}")
-    return {**check, "status": FAIL if reasons else PASS, "measured": {"lr": m_lr, "sr": m_sr, "sr_over_lr": ratio},
-            "reference": {"lr": lr_ref["value"], "sr": sr_ref["value"], "sr_over_lr": ref_ratio, "unit": lr_ref["unit"], "role": "context only"}, "reasons": reasons}
+    out = {**check, "status": PASS, "measured": {"lr": m_lr, "sr": m_sr, "sr_over_lr": ratio}, "reasons": [],
+           "reference": {"lr": lr_ref["value"], "sr": sr_ref["value"], "sr_over_lr": ref_ratio, "unit": lr_ref["unit"], "role": "context only"}}
+    if not reasons:
+        return out
+    lr_beats = m_lr["value"] < m_sr["value"]
+    args = (m_lr["value"], m_sr["value"]) if not lr_beats else (ratio, ref_ratio)
+    return {**out, **deviates(check, [lr_ref, sr_ref], "G4", *args, reasons, lower_is_better=not lr_beats)}

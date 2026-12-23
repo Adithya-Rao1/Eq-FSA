@@ -1,4 +1,4 @@
-# Gate runner: every gate and verdict type, the REFUSED paths, unit conversion, tolerance sources and the exit codes.
+# Gate runner: every gate and verdict type, the REFUSED paths, unit conversion, tolerance sources and the exit codes; outside-tolerance cases are in test_gate_deviates.py.
 from __future__ import annotations
 
 import json
@@ -9,7 +9,7 @@ import yaml
 
 from baselines.repro import gate
 from baselines.repro.checks import units
-from baselines.repro.checks.rules import FAIL, PASS, REFUSED
+from baselines.repro.checks.rules import DEVIATES, FAIL, PASS, REFUSED
 from baselines.repro.checks.runs import GateError
 from baselines.repro.checks.selftest import PROVENANCE, write_database, write_references, write_run
 
@@ -54,7 +54,7 @@ def test_g1_pass_fail_and_report_contents(tmp_path):
     assert check["tolerance"]["source"] == "proposed" and check["tolerance"]["default_used"] and not check["tolerance"]["confirmed"]
     assert ok["runs"]["run"]["git_sha"] == PROVENANCE["git_sha"] and ok["runs"]["run"]["data_checksum"] == PROVENANCE["data_checksum"]
     assert ok["tolerances_unconfirmed"] == ["G1-schnet-qm9-u0"]
-    assert _verdict("G1", _g1(tmp_path, 30.0, "bad")) == FAIL
+    assert _verdict("G1", _g1(tmp_path, 30.0, "bad")) == DEVIATES
 
 
 def test_g1_painn_entry_is_selected_by_model(tmp_path):
@@ -65,7 +65,7 @@ def test_g1_painn_entry_is_selected_by_model(tmp_path):
 def test_g2_checks_energy_and_force_and_fails_on_either(tmp_path):
     ok = gate.run_gate("G2", _g2(tmp_path, 2.3, 6.8))
     assert ok["verdict"] == PASS and [c["reference_id"] for c in ok["checks"]] == ["G2-mace-rmd17-aspirin-energy", "G2-mace-rmd17-aspirin-force"]
-    assert _verdict("G2", _g2(tmp_path, 2.3, 12.0, "bad")) == FAIL
+    assert _verdict("G2", _g2(tmp_path, 2.3, 12.0, "bad")) == DEVIATES
 
 
 def test_g2_unverified_nequip_is_refused(tmp_path):
@@ -80,7 +80,7 @@ def test_g3_exact_retrain_and_refusals(tmp_path):
     failed = gate.run_gate("G3", _cace(tmp_path, "b", 1.0 + 1e-3), reference_metrics=ref)
     assert failed["verdict"] == FAIL and failed["checks"][0]["tolerance"]["source"] == "plan_default"
     assert _verdict("G3", _cace(tmp_path, "c", 1.1), reference_metrics=ref, mode="retrain") == PASS
-    assert _verdict("G3", _cace(tmp_path, "d", 1.5), reference_metrics=ref, mode="retrain") == FAIL
+    assert _verdict("G3", _cace(tmp_path, "d", 1.5), reference_metrics=ref, mode="retrain") == DEVIATES
     assert _verdict("G3", _cace(tmp_path, "e", 1.0), reference_metrics=_cace(tmp_path, "f", 1.0, dataset="dimer_PP")) == REFUSED
     assert _verdict("G3", _cace(tmp_path, "g", 1.0)) == REFUSED
 
@@ -90,7 +90,7 @@ def test_g4_pair_passes_fails_and_refuses(tmp_path):
     ok = gate.run_gate("G4", _rc(tmp_path, "lr", "mace_rsa", 70.0), sr_run_dir=sr)
     assert ok["verdict"] == PASS and ok["checks"][0]["reference"]["role"] == "context only"
     assert ok["checks"][0]["measured"]["sr_over_lr"] == pytest.approx(90.0 / 70.0)
-    assert _verdict("G4", _rc(tmp_path, "lr2", "mace_rsa", 95.0), sr_run_dir=sr) == FAIL
+    assert _verdict("G4", _rc(tmp_path, "lr2", "mace_rsa", 95.0), sr_run_dir=sr) == DEVIATES
     assert _verdict("G4", _rc(tmp_path, "lr3", "mace_rsa", 70.0), sr_run_dir=_rc(tmp_path, "sr2", "mace", 90.0, split="other")) == REFUSED
     assert _verdict("G4", _rc(tmp_path, "lr4", "mace_rsa", 70.0)) == REFUSED
 
@@ -98,7 +98,7 @@ def test_g4_pair_passes_fails_and_refuses(tmp_path):
 def test_g4_ratio_factor_is_optional_and_enforced_when_given(tmp_path):
     sr, lr = _rc(tmp_path, "sr", "mace", 900.0), _rc(tmp_path, "lr", "mace_rsa", 10.0)
     assert _verdict("G4", lr, sr_run_dir=sr) == PASS
-    assert _verdict("G4", lr, sr_run_dir=sr, ratio_factor=2.0) == FAIL
+    assert _verdict("G4", lr, sr_run_dir=sr, ratio_factor=2.0) == DEVIATES
 
 
 def test_g5_reference_is_unverified_until_a_human_flips_it(tmp_path):
@@ -109,7 +109,7 @@ def test_g5_reference_is_unverified_until_a_human_flips_it(tmp_path):
     assert energy["status"] == PASS and energy["measured"]["value"] == pytest.approx(0.45) and energy["measured"]["unit"] == "meV/atom"
     force = gate.run_gate("G5", run, references=refs, reference_id="G5-c10h2-4g-force")["checks"][0]
     assert force["status"] == PASS and force["measured"]["unit"] == "eV/Angstrom" and force["measured"]["value"] == pytest.approx(0.033)
-    assert _verdict("G5", _ko(tmp_path, 5.4, 200.0, "bad"), references=refs, reference_id="G5-c10h2-4g-force") == FAIL
+    assert _verdict("G5", _ko(tmp_path, 5.4, 200.0, "bad"), references=refs, reference_id="G5-c10h2-4g-force") == DEVIATES
 
 
 def test_g6_gaff_recomputed_and_gnn_band(tmp_path):
@@ -121,7 +121,7 @@ def test_g6_gaff_recomputed_and_gnn_band(tmp_path):
     refs = write_references(str(tmp_path / "ok.yaml"), ("G6-gnn-moleculenet-random",))
     band = dict(references=refs, reference_id="G6-gnn-moleculenet-random")
     assert _verdict("G6", _gnn(tmp_path, 1.2), **band) == PASS
-    assert _verdict("G6", _gnn(tmp_path, 4.0, "hi"), **band) == FAIL
+    assert _verdict("G6", _gnn(tmp_path, 4.0, "hi"), **band) == DEVIATES
     assert _verdict("G6", _gnn(tmp_path, 1.2, "u"), reference_id="G6-gnn-moleculenet-random") == REFUSED
 
 
@@ -190,10 +190,10 @@ def test_tolerance_overrides_and_strict_mode(tmp_path):
     tol = tmp_path / "tol.json"
     tol.write_text(json.dumps({"G1-schnet-qm9-u0": {"kind": "abs", "value": 0.1}}))
     result = gate.run_gate("G1", run, tolerances_file=str(tol))
-    assert result["verdict"] == FAIL and result["checks"][0]["tolerance"]["source"] == "user" and result["checks"][0]["tolerance"]["confirmed"]
+    assert result["verdict"] == DEVIATES and result["checks"][0]["tolerance"]["source"] == "user" and result["checks"][0]["tolerance"]["confirmed"]
     assert result["tolerances_unconfirmed"] == []
     assert gate.run_gate("G1", run, require_confirmed=True)["verdict"] == REFUSED
-    assert gate.run_gate("G1", run, require_confirmed=True, tolerances_file=str(tol))["verdict"] == FAIL
+    assert gate.run_gate("G1", run, require_confirmed=True, tolerances_file=str(tol))["verdict"] == DEVIATES
 
 
 def test_reference_file_tolerance_field_wins_over_defaults(tmp_path):
@@ -203,7 +203,7 @@ def test_reference_file_tolerance_field_wins_over_defaults(tmp_path):
     path = tmp_path / "refs.yaml"
     path.write_text(yaml.safe_dump(data))
     check = gate.run_gate("G1", _g1(tmp_path, 14.5), references=str(path))["checks"][0]
-    assert check["status"] == FAIL and check["tolerance"]["confirmed"]
+    assert check["status"] == DEVIATES and check["tolerance"]["confirmed"]
 
 
 def test_cli_writes_json_and_markdown_and_returns_the_exit_code(tmp_path, capsys):
@@ -211,7 +211,7 @@ def test_cli_writes_json_and_markdown_and_returns_the_exit_code(tmp_path, capsys
     assert gate.main(["G1", "--run-dir", run, "--out", str(out)]) == 0
     report = json.loads(out.read_text())
     assert report["verdict"] == PASS and "G1-schnet-qm9-u0" in (tmp_path / "report.md").read_text()
-    assert gate.main(["G1", "--run-dir", _g1(tmp_path, 40.0, "x"), "--out", str(out)]) == 1
+    assert gate.main(["G1", "--run-dir", _g1(tmp_path, 40.0, "x"), "--out", str(out)]) == 4
     assert gate.main(["G1", "--run-dir", _g1(tmp_path, 14.0, "y", provenance=None), "--out", str(out)]) == 3
     assert json.loads(out.read_text())["verdict"] == REFUSED
     assert gate.main(["G1", "--run-dir", str(tmp_path / "missing"), "--out", str(out)]) == 2
