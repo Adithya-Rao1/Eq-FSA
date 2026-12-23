@@ -12,7 +12,7 @@ from .hdnnp4g_data import CHARGES_KEY, frame_total_charge
 
 
 def save_model(path: str, model: HDNNP4G, meta: dict | None = None) -> None:
-    torch.save({"config": model.cfg.to_dict(), "state": model.state_dict(), "meta": meta or {}}, path)
+    torch.save({"config": model.cfg.to_dict(), "state": {k: v.cpu() for k, v in model.state_dict().items()}, "meta": meta or {}}, path)
 
 
 def load_model(path: str, device: str = "cpu") -> HDNNP4G:

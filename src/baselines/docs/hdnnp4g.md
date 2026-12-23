@@ -5,14 +5,14 @@ PyTorch 4G-HDNNP (Ko, Finkler, Goedecker, Behler, Nat. Commun. 12, 398 (2021), d
 | Function | Location | Implements |
 |---|---|---|
 | `AtomicNets.forward` | hdnnp4g.py:32 | per-species tanh MLP, one scalar per atom |
-| `HDNNP4G.hardness` | hdnnp4g.py:69 | J_i = softplus(raw), eV/e^2 |
-| `HDNNP4G.raw_features` | hdnnp4g.py:85 | unscaled symmetry functions G_i |
-| `HDNNP4G.parts` | hdnnp4g.py:91 | chi_i from G_i; q from QEq (eqs 5-7); E_elec (eq 3); E_short = sum_i E_i(G_i, q_i) (eq 8) |
-| `HDNNP4G.energy` | hdnnp4g.py:105 | E_total = E_elec + E_short (eq 1) |
-| `HDNNP4G.forward` | hdnnp4g.py:109 | F = -dE/dr by autograd |
-| `HDNNP4G.fit_scaling` | hdnnp4g.py:113 | per-species mean/std input scaling |
-| `HDNNP4G.fit_reference_energies` | hdnnp4g.py:123 | least-squares per-species energy offsets |
-| `build_hdnnp4g` | hdnnp4g.py:129 | factory registered as `hdnnp4g` |
+| `HDNNP4G.hardness` | hdnnp4g.py:71 | J_i = softplus(raw), eV/e^2 |
+| `HDNNP4G.raw_features` | hdnnp4g.py:87 | unscaled symmetry functions G_i |
+| `HDNNP4G.parts` | hdnnp4g.py:93 | chi_i from G_i; q from QEq (eqs 5-7); E_elec (eq 3); E_short = sum_i E_i(G_i, q_i) (eq 8) |
+| `HDNNP4G.energy` | hdnnp4g.py:107 | E_total = E_elec + E_short (eq 1) |
+| `HDNNP4G.forward` | hdnnp4g.py:111 | F = -dE/dr by autograd |
+| `HDNNP4G.fit_scaling` | hdnnp4g.py:115 | per-species mean/std input scaling |
+| `HDNNP4G.fit_reference_energies` | hdnnp4g.py:125 | least-squares per-species energy offsets |
+| `build_hdnnp4g` | hdnnp4g.py:131 | factory registered as `hdnnp4g` |
 | `save_model` | hdnnp4g_calc.py:14 | model.pt: config, state, meta |
 | `load_model` | hdnnp4g_calc.py:18 | rebuild and load model.pt |
 | `make_calculator` | hdnnp4g_calc.py:25 | ASE calculator: energy, forces, charges |
@@ -21,10 +21,10 @@ PyTorch 4G-HDNNP (Ko, Finkler, Goedecker, Behler, Nat. Commun. 12, 398 (2021), d
 | `frame_total_charge` | hdnnp4g_data.py:36 | total_charge, else rounded sum of reference charges, else 0 |
 | `load_frames` | hdnnp4g_data.py:45 | extxyz to frames (cell, pbc, charge, REF_charges) |
 | `make_batch` | hdnnp4g_data.py:57 | frames to contract Batch plus targets |
-| `composition_counts` | hdnnp4g_data.py:67 | species counts per frame |
-| `num_features` | hdnnp4g_descriptors.py:24 | F = S*n_radial + S(S+1)/2*n_angular |
-| `cutoff_function` | hdnnp4g_descriptors.py:28 | fc = (cos(pi r/rc)+1)/2 |
-| `symmetry_functions` | hdnnp4g_descriptors.py:61 | G2 radial and G3/G4 angular, resolved by neighbor species |
+| `composition_counts` | hdnnp4g_data.py:71 | species counts per frame |
+| `num_features` | hdnnp4g_descriptors.py:25 | F = S*n_radial + S(S+1)/2*n_angular |
+| `cutoff_function` | hdnnp4g_descriptors.py:29 | fc = (cos(pi r/rc)+1)/2 |
+| `symmetry_functions` | hdnnp4g_descriptors.py:67 | G2 radial and G3/G4 angular, resolved by neighbor species |
 | `pad_layout` | hdnnp4g_geometry.py:22 | slot of each atom inside its graph |
 | `to_padded` | hdnnp4g_geometry.py:33 | flat (N,...) to (B,n,...) |
 | `from_padded` | hdnnp4g_geometry.py:39 | (B,n,...) back to flat |
@@ -44,12 +44,13 @@ PyTorch 4G-HDNNP (Ko, Finkler, Goedecker, Behler, Nat. Commun. 12, 398 (2021), d
 | `train` | hdnnp4g_train.py:81 | epochs with checkpoint, exact resume and best-validation state |
 | `model_path` | trainers/hdnnp4g_wrapper.py:28 | model.pt location |
 | `resolve_configs` | trainers/hdnnp4g_wrapper.py:32 | CLI to model and training configs |
-| `initialize` | trainers/hdnnp4g_wrapper.py:44 | input scaling and energy offsets from the training set |
-| `evaluate` | trainers/hdnnp4g_wrapper.py:57 | shared evaluator on val and test, writes metrics.json |
-| `load_calculator` | trainers/hdnnp4g_wrapper.py:80 | ASE calculator from a run directory |
-| `run` | trainers/hdnnp4g_wrapper.py:86 | train (on the `--train-fraction` subset when below 1) then evaluate on the full val and test files |
-| `build_parser` | trainers/hdnnp4g_wrapper.py:126 | CLI parser |
-| `main` | trainers/hdnnp4g_wrapper.py:151 | CLI entry |
+| `resolve_device` | trainers/hdnnp4g_wrapper.py:44 | `auto` to cuda when available, else cpu; an unavailable cuda is an error |
+| `initialize` | trainers/hdnnp4g_wrapper.py:52 | input scaling and energy offsets from the training set |
+| `evaluate` | trainers/hdnnp4g_wrapper.py:65 | shared evaluator on val and test, writes metrics.json |
+| `load_calculator` | trainers/hdnnp4g_wrapper.py:88 | ASE calculator from a run directory |
+| `run` | trainers/hdnnp4g_wrapper.py:94 | train (on the `--train-fraction` subset when below 1) then evaluate on the full val and test files |
+| `build_parser` | trainers/hdnnp4g_wrapper.py:135 | CLI parser |
+| `main` | trainers/hdnnp4g_wrapper.py:160 | CLI entry |
 
 ## Sources (verified: true unless marked)
 
@@ -71,6 +72,7 @@ Nothing was copied from RuNNer; no numerical cross-check against it was done (no
 - Periodic cells: Gaussian charges via point-charge tin-foil Ewald (existing kernels' conventions) minus the real-space erfc(r/(sqrt2 gamma)) correction plus the Gaussian self term; the real-space cutoff is raised to s*2*sigma_max (s = sqrt(-ln eps)) so the Gaussian correction converges. Graphs with any pbc axis use the full cell as 3D periodic (as LES does); slabs need vacuum padding in the cell (the Au2-MgO file has 26 A in z). Net-charged cells use the point-charge background convention, a Q^2-dependent constant absorbed in training.
 - Loss: w_e mean((dE/N)^2) + w_f mean(dF^2) + w_q mean(dq^2) with Adam, joint end to end. Reference charges are an auxiliary loss when the extxyz has the per-atom array `REF_charges` (`--charge-key` selects another array); `--charge-stage-epochs k` reproduces the RuNNer-style order: first k epochs fit only chi networks and J on the reference charges, then they are frozen. Without charge labels the chi network is trained through energies and forces only (CENT-like).
 - Total charge: `total_charge` in the extxyz header, else the rounded sum of the reference charges, else 0; enters only through the QEq constraint.
+- Devices: `--device cpu` (default) | `cuda` | `auto` (cuda if available). Batches, targets and model live on the device; QEq (dense bordered solve, float64), Ewald and the symmetry functions run there, the least-squares energy offsets stay on the CPU. On CUDA the element networks run on all atoms and are selected by species (no boolean indexing). Checkpoints and `model.pt` are device independent (loaded with `map_location`, `model.pt` stored on the CPU), so a run started on one device resumes on the other. Float64 CPU vs CUDA agree to about 1e-15 (energy, forces, charges; tests print them). CUDA training is not bit-reproducible (atomics in the index backward, residual ~1e-16 per parameter over 12 steps even with `use_deterministic_algorithms`); the wrapper therefore keeps `set_seed(..., deterministic=False)`. About 11 host syncs per step remain, all from dynamic shapes (padded atom count, neighbor count, image and k-vector grids) or linalg error checks.
 - Resume: `checkpoint_latest.pt` every epoch (model, Adam state, step, RNG, best-validation state); epoch order depends only on (seed, epoch). Final model is the best-validation epoch (last epoch without validation data).
 
 ## Deviations from the paper (not implemented)

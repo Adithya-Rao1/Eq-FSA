@@ -33,7 +33,9 @@ class AtomicNets(nn.Module):
         out = torch.zeros(x.shape[:2], dtype=x.dtype, device=x.device)
         for s, net in enumerate(self.nets):
             sel = (species == s) & mask
-            if bool(sel.any()):
+            if x.is_cuda:  # every net on every atom and a select: no boolean indexing, so no host sync
+                out = out + torch.where(sel, net(x).squeeze(-1), torch.zeros_like(out))
+            elif bool(sel.any()):
                 out = out.index_put((sel,), net(x[sel]).squeeze(-1))
         return out
 

@@ -5,14 +5,14 @@ Function index of `longrange/standalone/`: the 4G-HDNNP (`hdnnp4g*.py`, see `doc
 | Function | Location | Implements |
 |---|---|---|
 | `AtomicNets.forward` | hdnnp4g.py:32 | per-species tanh MLP, one scalar per atom |
-| `HDNNP4G.hardness` | hdnnp4g.py:69 | J_i = softplus(raw), eV/e^2 |
-| `HDNNP4G.raw_features` | hdnnp4g.py:85 | unscaled symmetry functions G_i |
-| `HDNNP4G.parts` | hdnnp4g.py:91 | chi_i from G_i; q from QEq (eqs 5-7); E_elec (eq 3); E_short = sum_i E_i(G_i, q_i) (eq 8) |
-| `HDNNP4G.energy` | hdnnp4g.py:105 | E_total = E_elec + E_short (eq 1) |
-| `HDNNP4G.forward` | hdnnp4g.py:109 | F = -dE/dr by autograd |
-| `HDNNP4G.fit_scaling` | hdnnp4g.py:113 | per-species mean/std input scaling |
-| `HDNNP4G.fit_reference_energies` | hdnnp4g.py:123 | least-squares per-species energy offsets |
-| `build_hdnnp4g` | hdnnp4g.py:129 | factory registered as `hdnnp4g` |
+| `HDNNP4G.hardness` | hdnnp4g.py:71 | J_i = softplus(raw), eV/e^2 |
+| `HDNNP4G.raw_features` | hdnnp4g.py:87 | unscaled symmetry functions G_i |
+| `HDNNP4G.parts` | hdnnp4g.py:93 | chi_i from G_i; q from QEq (eqs 5-7); E_elec (eq 3); E_short = sum_i E_i(G_i, q_i) (eq 8) |
+| `HDNNP4G.energy` | hdnnp4g.py:107 | E_total = E_elec + E_short (eq 1) |
+| `HDNNP4G.forward` | hdnnp4g.py:111 | F = -dE/dr by autograd |
+| `HDNNP4G.fit_scaling` | hdnnp4g.py:115 | per-species mean/std input scaling |
+| `HDNNP4G.fit_reference_energies` | hdnnp4g.py:125 | least-squares per-species energy offsets |
+| `build_hdnnp4g` | hdnnp4g.py:131 | factory registered as `hdnnp4g` |
 | `save_model` | hdnnp4g_calc.py:14 | model.pt: config, state, meta |
 | `load_model` | hdnnp4g_calc.py:18 | rebuild and load model.pt |
 | `make_calculator` | hdnnp4g_calc.py:25 | ASE calculator: energy, forces, charges |
@@ -21,10 +21,10 @@ Function index of `longrange/standalone/`: the 4G-HDNNP (`hdnnp4g*.py`, see `doc
 | `frame_total_charge` | hdnnp4g_data.py:36 | total_charge, else rounded sum of reference charges, else 0 |
 | `load_frames` | hdnnp4g_data.py:45 | extxyz to frames (cell, pbc, charge, REF_charges) |
 | `make_batch` | hdnnp4g_data.py:57 | frames to contract Batch plus targets |
-| `composition_counts` | hdnnp4g_data.py:67 | species counts per frame |
-| `num_features` | hdnnp4g_descriptors.py:24 | F = S*n_radial + S(S+1)/2*n_angular |
-| `cutoff_function` | hdnnp4g_descriptors.py:28 | fc = (cos(pi r/rc)+1)/2 |
-| `symmetry_functions` | hdnnp4g_descriptors.py:61 | G2 radial and G3/G4 angular, resolved by neighbor species |
+| `composition_counts` | hdnnp4g_data.py:71 | species counts per frame |
+| `num_features` | hdnnp4g_descriptors.py:25 | F = S*n_radial + S(S+1)/2*n_angular |
+| `cutoff_function` | hdnnp4g_descriptors.py:29 | fc = (cos(pi r/rc)+1)/2 |
+| `symmetry_functions` | hdnnp4g_descriptors.py:67 | G2 radial and G3/G4 angular, resolved by neighbor species |
 | `pad_layout` | hdnnp4g_geometry.py:22 | slot of each atom inside its graph |
 | `to_padded` | hdnnp4g_geometry.py:33 | flat (N,...) to (B,n,...) |
 | `from_padded` | hdnnp4g_geometry.py:39 | (B,n,...) back to flat |
