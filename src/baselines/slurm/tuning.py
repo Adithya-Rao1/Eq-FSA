@@ -9,7 +9,7 @@ import os
 import re
 from typing import Optional
 
-from baselines.slurm import addon_grids, standalone_grids
+from baselines.slurm import addon_grids, standalone_grids, sweeps
 
 REPRESENTATIVE = {"qm9": "qm9", "rmd17": "rmd17:aspirin", "md22": "md22:Ac-Ala3-NHMe", "ani1x": "ani1x", "spice": "spice"}
 DEFAULT_LR = {"schnet": 1e-3, "painn": 1e-3, "nequip": 5e-3, "allegro": 5e-3, "mace": 1e-2, "equiformerv2": 4e-4}
@@ -31,10 +31,12 @@ def _tag_number(x: float) -> str:
     return f"{x:.3g}".replace("-", "m").replace("+", "").replace(".", "p")
 
 
-def grid(model: str, family: str, scope: str) -> list[tuple[str, dict]]:
-    """[(tag, {flag: value})]; the untuned default comes first, so tuning can only match or beat it."""
+def grid(model: str, family: str, scope: str, sweep: Optional[dict] = None) -> list[tuple[str, dict]]:
+    """[(tag, {flag: value})]; the untuned default comes first, so tuning can only match or beat it. A loaded sweep file replaces the built-in grid."""
     if scope == "none":
         return []
+    if sweep is not None:
+        return sweeps.trials(sweep, model, family) if family in sweep["models"].get(model, {}).get("families", ()) else []
     if scope not in SCOPES:
         raise ValueError(f"tune scope must be one of {SCOPES}, got {scope!r}")
     lr0 = DEFAULT_LR[model]
@@ -66,7 +68,7 @@ def skip_messages(models: Optional[tuple[str, ...]], datasets: Optional[tuple[st
 _TUNE_RUN = re.compile(r"^(?P<model>[a-z0-9]+(?:_les|_rsa|_ewald)?)_(?P<export>.+)_tune-(?P<tag>[^_]+(?:_e[^_]+)?)_s\d+$")
 
 
-def select(runs_root: str, scope: str, out_dir: str, production_epochs: Optional[int] = None, log=print) -> dict[str, dict]:
+def select(runs_root: str, scope: str, out_dir: str, production_epochs: Optional[int] = None, log=print, sweep: Optional[dict] = None) -> dict[str, dict]:
     best: dict[tuple, tuple[float, str, dict]] = {}
     seen: dict[tuple, int] = {}
     for path in sorted(glob.glob(os.path.join(runs_root, "phase1b_tune", "*", "metrics.json"))):
@@ -76,7 +78,7 @@ def select(runs_root: str, scope: str, out_dir: str, production_epochs: Optional
         family = next((f for f in REPRESENTATIVE if m["export"] == f or m["export"].startswith((f + "_", f + "-"))), None)
         if family is None or m["model"] not in DEFAULT_LR:
             continue
-        args = dict(grid(m["model"], family, scope)).get(m["tag"])
+        args = dict(grid(m["model"], family, scope, sweep)).get(m["tag"])
         if args is None:
             log(f"[tuning] {path}: tag {m['tag']!r} is not in the {scope} grid; ignored")
             continue
@@ -108,12 +110,25 @@ def select(runs_root: str, scope: str, out_dir: str, production_epochs: Optional
 def main(argv: Optional[list[str]] = None) -> int:
     import argparse
     p = argparse.ArgumentParser(description="Write <model>_<family>.json hparams files from finished phase1b_tune runs (validation error only).")
-    p.add_argument("--runs-root", required=True)
-    p.add_argument("--out-dir", required=True, help="e.g. $HOME/scratch/tuning; pass it to campaign via --hparams-dir after the repo defaults")
-    p.add_argument("--scope", choices=("short", "full"), required=True, help="the scope the tuning runs were launched with")
+    p.add_argument("--runs-root")
+    p.add_argument("--out-dir", help="e.g. $HOME/scratch/tuning; pass it to campaign via --hparams-dir after the repo defaults")
+    p.add_argument("--scope", choices=("short", "full"), help="the scope the tuning runs were launched with")
     p.add_argument("--production-epochs", type=int, default=None, help="epochs written into the files (the tuning runs use only a few)")
+    p.add_argument("--sweep-file", nargs="?", const=sweeps.SWEEP_PATH, default=None, help="hyperparameter sweep definition (default config/hparam_sweeps.yaml); replaces the built-in grid")
+    p.add_argument("--render", action="store_true", help="print the trial list and the GPU-hour arithmetic of the sweep file and exit")
+    p.add_argument("--models", nargs="+", default=None, help="--render: restrict to these models")
+    p.add_argument("--families", nargs="+", default=None, help="--render: restrict to these data-set groups")
+    p.add_argument("--no-trials", action="store_true", help="--render: print only the budget table")
     a = p.parse_args(argv)
-    written = select(a.runs_root, a.scope, a.out_dir, a.production_epochs)
+    sweep = sweeps.load_sweep(a.sweep_file) if a.sweep_file else None
+    if a.render:
+        if sweep is None:
+            p.error("--render needs --sweep-file")
+        print(sweeps.render(sweep, a.models, a.families, show_trials=not a.no_trials))
+        return 0
+    if not (a.runs_root and a.out_dir and (a.scope or sweep)):
+        p.error("--runs-root, --out-dir and --scope (or --sweep-file) are required unless --render")
+    written = select(a.runs_root, a.scope or "short", a.out_dir, a.production_epochs, sweep=sweep)
     print(f"[tuning] wrote {len(written)} file(s) to {a.out_dir}")
     return 0
 
