@@ -3,12 +3,12 @@
 This continues `RUNBOOK_FULL.md` (task queue, workers, safety tests) and adds the long-range baselines, the E2 data sets, the E4 solvation heads and the reproduction gates G1-G7. Follow the sections in order; each section ends only when its check prints what is written under **Expected**.
 Run every command from `$HOME/scratch/Eq-FSA/src` (after section 1) unless a step says otherwise. Copy the commands exactly. When a step says **REPORT**, paste the output back to Adithya. A step that says **STOP** means do not continue until Adithya answers.
 
-How to read the status of this document: every command was tried on a single Ubuntu box with a fake Slurm (`sbatch`, `squeue`, `scancel` stand-ins, no `scontrol`, no `sacctmgr`, no real `apptainer`) before it was written down. The table in section 14 says per command what was tried and what could not be; anything marked `no` or `partially` is the first place to look if it fails on the cluster. Section 15 lists the steps for which the code has no command yet.
+How to read the status of this document: every command was tried on a single Ubuntu box with a fake Slurm (`sbatch`, `squeue`, `scancel` stand-ins, no `scontrol`, no `sacctmgr`, no real `apptainer`) before it was written down. The table in section 14 says per command what was tried and what could not be; anything marked `no` or `partially` is the first place to look if it fails on the cluster. Section 15 lists the gaps (closed and open) and section 12 the open items.
 
 Rules that hold for the whole document:
 - Everything we keep goes under `$HOME/scratch` (images, data, exports, runs, logs, results). Nothing is written to `/tmp`, `~` or the repo's `containers/` folder.
 - Nothing is submitted by `campaign`: it only adds runs to the queue and writes `submit_workers_*.sh`. Run a `submit_workers_*.sh` file only when your `squeue` listing shows no `eqfsa_worker_*` job of that kind (limit: 4 submitted jobs).
-- A failed gate (section 7) blocks that model and data set from production until Adithya has read the report.
+- A gate that FAILS or is refused for an integrity reason (section 7) blocks that model and data set until Adithya has read the report. A gate that DEVIATES from its reference never removes a model or data set: read the possible reasons, decide, record the decision.
 - Never print or paste passwords, tokens or keys into a report. Never loosen a test tolerance to make a test pass; report the failure.
 
 Variables used below (paste once per terminal):
@@ -119,15 +119,16 @@ Expected, per image: `[build_and_verify] mlip-xxx.sif OK`. Then:
 ls -l $S/mlip-*.sif | wc -l
 ```
 Expected: `6`.
-Record the digests (they go into every `metrics.json` provenance block only when the job binds the sidecar; see open item 7):
+Record the digests. A queue or sbatch job binds each image's `.sif.sha256` file as its digest, so the six files must exist before any real run (open item 7):
 ```bash
 for f in $S/mlip-*.sif.sha256; do echo "$(basename $f .sha256) $(cat $f)"; done | tee $S/image_digests.txt
 ```
 Expected: six lines `mlip-xxx.sif <64 hex characters>`. **REPORT** the six lines.
-Smoke test on the GPU nodes (imports and CUDA passthrough of the four older images; `phase0_smoke` does not cover `mlip-lode` and `mlip-lorem`):
+Smoke test on the GPU nodes: `phase0_smoke` renders one script per image and covers all six (imports and CUDA passthrough). If the CUDA 13 driver check above failed, add `--base-images-only` to skip `mlip-lode` and `mlip-lorem`:
 ```bash
 python3 -m baselines.slurm.campaign --phase phase0_smoke --scratch-root $S --out-dir $O --gpu-partition $GPU_PART
 ```
+Expected: `rendered 6 job scripts` (4 with `--base-images-only`).
 ```bash
 bash $O/submit_phase0_smoke.sh
 ```
@@ -135,7 +136,7 @@ Wait until your `squeue` listing is empty, then:
 ```bash
 grep -h cuda_available $O/logs/*.out
 ```
-Expected: four lines `cuda_available= True`. For the two new images:
+Expected: five lines `cuda_available= True` (`mlip-classical` imports OpenMM and prints no CUDA line; with `--base-images-only` three lines). Optionally, the CUDA version of the two new images:
 ```bash
 srun -p $GPU_PART --gres=gpu:1 -t 00:10:00 $SING $S/mlip-lorem.sif python3 -c "import torch, metatrain.experimental.lorem; print('cuda_available=', torch.cuda.is_available(), torch.version.cuda)"
 ```
@@ -386,16 +387,23 @@ After all blocks, check the whole manifest in one command:
 ```bash
 python3 -c "import json,hashlib,os; m=json.load(open('$S/Eq-FSA/src/baselines/data/manifests/e2_longrange.json'))['entries']; bad=[e['path'] for e in m if not e['path'].startswith('longrange/e2h') and (not os.path.exists('$S/data/'+e['path']) or hashlib.sha256(open('$S/data/'+e['path'],'rb').read()).hexdigest()!=e['sha256'])]; print('bad:', bad)"
 ```
-Expected: `bad: []` (the E2h entry is skipped by name; the command reads about 0.4 GB). The random-charge file is only a download: the exporter reads it by path in section 5.
+Expected: `bad: []` (the E2h entry is skipped by name; the command reads about 0.4 GB). The exporters of section 5.2 read the files from the folders used above; the random-charge file must sit in `longrange/e2c_random_charge/`.
 
 ### 3.7 E4 data: FreeSolv and Solv@TUM
 ```bash
-mkdir -p $S/Eq-FSA/src/FreeSolv && wget -q -O $S/Eq-FSA/src/FreeSolv/database.txt https://raw.githubusercontent.com/MobleyLab/FreeSolv/master/database.txt
+mkdir -p $S/Eq-FSA/src/stage_1/FreeSolv && wget -q -O $S/Eq-FSA/src/stage_1/FreeSolv/database.txt https://raw.githubusercontent.com/MobleyLab/FreeSolv/master/database.txt
 ```
 ```bash
-echo "2d13f095713bc39b85f85dd7b4e5483fbb12fc694bf253bb1d92a4c4d484f260  $S/Eq-FSA/src/FreeSolv/database.txt" | sha256sum -c -
+echo "2d13f095713bc39b85f85dd7b4e5483fbb12fc694bf253bb1d92a4c4d484f260  $S/Eq-FSA/src/stage_1/FreeSolv/database.txt" | sha256sum -c -
 ```
-Expected: `OK` (144,897 bytes, FreeSolv v0.52, CC BY 4.0). The E4 jobs read this exact path.
+Expected: `OK` (144,897 bytes, FreeSolv v0.52, CC BY 4.0). The E4 jobs and the G6 gate read this exact path. The new folder would make the checkout dirty, and a dirty checkout makes every run's provenance `git_dirty` and every gate refuse it; hide it from git (this edits only the local checkout's exclude list):
+```bash
+echo 'src/stage_1/FreeSolv/' >> $S/Eq-FSA/.git/info/exclude
+```
+```bash
+git -C $S/Eq-FSA status --short | wc -l
+```
+Expected: `0`.
 ```bash
 git clone https://github.com/hille721/solvatum.git $S/Eq-FSA/src/stage_1/solvatum
 ```
@@ -405,7 +413,7 @@ git -C $S/Eq-FSA/src/stage_1/solvatum checkout 711f195c6de5b64a1f62da8d8e5257738
 ```bash
 echo "4ed8236e81a11030ebc09a8be0110b594afe8e235d8d27a9a05040982ccfe198  $S/Eq-FSA/src/stage_1/solvatum/solvatum/data/solvatum.sdf" | sha256sum -c -
 ```
-Expected: `OK`. `src/stage_1/solvatum` exists as an empty folder in a checkout without submodules; cloning into an empty folder works. Both paths sit inside the repo checkout; git's status listing will show `src/stage_1/FreeSolv/`, which is fine.
+Expected: `OK`. `src/stage_1/solvatum` exists as an empty folder in a checkout without submodules; cloning into an empty folder works. Both paths sit inside the repo checkout; the solvatum folder is a submodule at the recorded commit, so git's status listing stays empty (run the status command above again to confirm).
 
 ### 3.8 Data not fetched on purpose
 Liquid NaCl needs no converter (the loader reads the ML_AB file). Dipeptides (E2g) come from `SPICE.hdf5`; the cace-lr-fit dipeptide files in 3.6 are only a cross-check. Random charges (E2c) is the cace-lr-fit file; the classical energy function that generated it is used only by the unit test.
@@ -415,9 +423,9 @@ Run **one file at a time** inside the image whose libraries the file needs; the 
 ```bash
 cd $S/Eq-FSA/src; B="--bind $S:$S --bind $S/Eq-FSA:/repo:ro"
 ```
-mlip-mpnn (79 files):
+mlip-mpnn (91 files):
 ```bash
-for f in test_adapter_checkpoint_rng test_aggregate test_campaign test_campaign_scale test_caps test_charge_export test_check_outputs test_ckpt_guard test_contract test_dataset_loading test_dimers test_dissimilar_split test_docs_and_size test_env_manifest test_estimate test_evaluate test_ewald_mp test_experiments_registry test_experiments_run test_export test_export_cell test_freesolv_splits test_gaff_column test_hdnnp4g test_hdnnp4g_naive test_hdnnp4g_wrapper test_ko_sets test_les test_longrange_export test_lr_kernels test_lr_kernels_naive test_mace_ewald test_mace_les test_mace_rsa test_mace_wrapper test_md_metrics test_nequip_wrapper test_protocol_binding_curve test_protocol_cutoff_sweep test_protocol_dipeptide test_protocol_learning_curve test_protocol_schema test_protocol_sn2 test_provenance_block test_qm9_exclusion test_queue_campaign test_random_charges test_references test_report_e2_tables test_report_e4_tables test_report_figures test_report_reader test_rsa test_run_eval test_run_local test_schema test_slurm_launch test_sn2 test_solvation_allegro test_solvation_head test_solvation_mace test_solvation_nequip test_solvtum_splits test_spice_dipeptides test_spice_empty_groups test_splits test_standalone_docs test_taskqueue_worker test_train_fraction test_tuning test_units test_vasp_mlab test_water test_wave3_launch test_wave3_registry test_wave3_wiring test_wave4_check_outputs test_wave4_hparams test_wave4_launch; do printf "%-30s" $f; $CT exec $B --env PYTHONPATH=/repo/src $S/mlip-mpnn.sif python -m pytest /repo/src/baselines/tests/$f.py -q -p no:cacheprovider 2>&1 | tail -n 1; done
+for f in test_adapter_checkpoint_rng test_aggregate test_campaign test_campaign_scale test_caps test_charge_export test_check_outputs test_ckpt_guard test_contract test_dataset_loading test_dimers test_dissimilar_split test_docs_and_size test_env_manifest test_eqfsa_conformance test_eqfsa_stub test_estimate test_evaluate test_ewald_mp test_experiments_registry test_experiments_run test_export test_export_cell test_freesolv_splits test_gaff_column test_gate test_gate_deviates test_gate_selftest test_hdnnp4g test_hdnnp4g_cuda test_hdnnp4g_naive test_hdnnp4g_wrapper test_ko_sets test_les test_longrange_cli test_longrange_export test_lr_kernels test_lr_kernels_naive test_mace_ewald test_mace_les test_mace_rsa test_mace_wrapper test_md_metrics test_nequip_wrapper test_protocol_binding_curve test_protocol_cutoff_sweep test_protocol_dipeptide test_protocol_learning_curve test_protocol_schema test_protocol_sn2 test_protocols_cli test_provenance_block test_qm9_exclusion test_queue_campaign test_random_charges test_references test_report_cli test_report_e2_tables test_report_e4_tables test_report_figures test_report_reader test_repro_specs test_rsa test_run_eval test_run_eval_train_fraction test_run_local test_schema test_slurm_launch test_sn2 test_solvation_allegro test_solvation_head test_solvation_mace test_solvation_nequip test_solvtum_splits test_spice_dipeptides test_spice_empty_groups test_splits test_standalone_docs test_taskqueue_worker test_train_fraction test_tuning test_units test_vasp_mlab test_water test_wave3_launch test_wave3_registry test_wave3_wiring test_wave4_check_outputs test_wave4_hparams test_wave4_launch test_wave5b_campaign; do printf "%-30s" $f; $CT exec $B --env PYTHONPATH=/repo/src $S/mlip-mpnn.sif python -m pytest /repo/src/baselines/tests/$f.py -q -p no:cacheprovider 2>&1 | tail -n 1; done
 ```
 
 mlip-legacy (11 files):
@@ -446,7 +454,7 @@ for f in test_lorem_physics test_lorem_wrapper; do printf "%-30s" $f; $CT exec $
 ```
 
 Every line should end in `passed` (some `skipped` is fine). **REPORT** any `failed` with the file name; do not edit tolerances. Test files that read git provenance (`test_provenance_block`, `test_env_manifest`) need the git checkout from section 1, not a copied tree.
-Last, the runbook lint (checks that every module and file named in this document exists):
+Last, the runbook lint (checks that every module and file named in this document exists, and that every option written next to a module exists in its parser):
 ```bash
 $CT exec $B --env PYTHONPATH=/repo/src $S/mlip-mpnn.sif python -m pytest /repo/src/baselines/tests/test_runbook_longrange.py -q -p no:cacheprovider 2>&1 | tail -1
 ```
@@ -471,45 +479,54 @@ python3 -m baselines.slurm.check_outputs --phase phase1_export --scratch-root $S
 ```
 Expected: `[check] 20/20 jobs complete; 0 log file(s) with error text`, exit code 0 (the rMD17-only variant printed `10/10` on the test box). If `failed` is not 0, read the log of each failed run (section 11), **REPORT** it, then retry once with the `retry-failed` command of section 11.
 
-### 5.2 E2 exports (Python calls: no command-line entry point exists yet)
-The E2 exporters are the functions of `baselines/export/longrange_export.py`; the file has no `__main__`, so each export is one Python one-liner (see gap 1 in section 15). The export folder names are the ones the registry expects (`DatasetSpec.name`); do not rename them. They are tiny and quick (4 to 25 seconds each on the test box), so run them on a compute node with the image's Python:
+### 5.2 E2 exports (CPU, one command per data set)
+The command is `baselines.export.longrange_cli` (`docs/export_longrange_cli.md`): it takes the registry export name, reads `$S/data` and writes `$S/exports/<name>`. There are no cap flags, so the E2 exports are uncapped. The names are the registry's `DatasetSpec.name`; do not rename them. Each export takes 4 to 25 seconds on the test box (the dipeptide one about 40 seconds of scanning), so run them on a compute node with the image's Python:
 ```bash
 srun -p $CPU_PART -c 4 --mem 16G -t 01:00:00 --pty bash
 ```
 ```bash
-cd $S/Eq-FSA/src; E="$CT exec --bind $S:$S --bind $S/Eq-FSA:/repo:ro --env PYTHONPATH=/repo/src $S/mlip-mpnn.sif python3 -c"
+cd $S/Eq-FSA/src; E="$CT exec --bind $S:$S --bind $S/Eq-FSA:/repo:ro --env PYTHONPATH=/repo/src $S/mlip-mpnn.sif python3 -m baselines.export.longrange_cli"
 ```
-(`mlip-mpnn` has torch, ASE and e3nn, which `longrange_export` imports.) One call per export; every call writes `$S/exports/<name>` and returns silently:
+(`mlip-mpnn` has torch, ASE and e3nn, which the exporters import.) The names and the input file of each:
 ```bash
-$E "import os; from baselines.export import longrange_export as lx; from baselines.datasets.dimers import DimerConfig; [lx.export_dimers('$S/exports/dimer_%s_fixed_train_test' % c, dimer_cfg=DimerConfig(classes={i: c})) for i, c in {0: 'CC', 2: 'CA', 3: 'PA', 4: 'CP', 5: 'PP', 6: 'AA'}.items()]"
+$E --list
 ```
+Expected: 17 lines `<name>  <-  <input files>`. A missing input file stops that export with exit code 2 and `error: missing input file for <name>: <path>`; fetch it in section 3.6 first. The data root is `$S/data` (override: `EQFSA_DATA_ROOT`); the random-charge input is read from `$S/data/longrange/e2c_random_charge/random_charge.xyz` (folder name singular, as in section 3.6; a copy elsewhere is not found). Six dimer exports, one per class:
 ```bash
-$E "from baselines.export import longrange_export as lx; lx.export_sn2('$S/data/longrange/e2b/sn2_reactions.npz', '$S/exports/sn2_dissimilar_90_10')"
+for n in CC CA PA CP PP AA; do $E dimer_${n}_fixed_train_test; done
 ```
+Then one call per data set:
 ```bash
-$E "from baselines.export import longrange_export as lx; lx.export_random_charges('$S/data/longrange/e2c_random_charge/random_charge.xyz', '$S/exports/random_charges_random_80_10_10')"
-```
-```bash
-$E "from baselines.export import longrange_export as lx; lx.export_nacl('$S/exports/nacl_liquid_mlab_80_20')"
-```
-```bash
-$E "from baselines.export import longrange_export as lx; [getattr(lx, 'export_ko_' + k)('$S/exports/ko_%s_random_90_10' % k) for k in ('c10', 'ag3', 'nacl', 'aumgo')]"
+$E sn2_dissimilar_90_10
 ```
 ```bash
-$E "from baselines.export import longrange_export as lx; lx.export_water('$S/exports/water_random_80_10_10'); lx.export_water_rpbe('$S/exports/water_rpbe_test_50')"
+$E random_charges_random_80_10_10
 ```
 ```bash
-$E "from baselines.export import longrange_export as lx; lx.export_dipeptides_spice('$S/exports/dipeptides_glu_arg_test')"
+$E nacl_liquid_mlab_80_20
 ```
-The loaders default to `$HOME/scratch/data` as the data root (override: `EQFSA_DATA_ROOT`). The dipeptide export reads `$S/data/spice/SPICE.hdf5` (about 40 seconds of scanning). Verify:
+```bash
+for n in c10 ag3 nacl aumgo; do $E ko_${n}_random_90_10; done
+```
+```bash
+for n in water_random_80_10_10 water_rpbe_test_50; do $E $n; done
+```
+```bash
+$E dipeptides_glu_arg_test
+```
+The last name, `dipeptides_crosscheck`, exports the three cace-lr-fit dipeptide files for the comparison of section 3.6; no experiment reads it:
+```bash
+$E dipeptides_crosscheck
+```
+Each call prints `<name>: {'train': n, 'val': n, 'test': n} -> <path>`. The 16 names without `dipeptides_crosscheck` are also what the queue phase `phase5_e2_export` builds (section 9.1), so do this by hand only to check the data first. Verify the folders:
 ```bash
 for d in $S/exports/*/; do python3 -c "import json,sys; r=json.load(open(sys.argv[1]+'split.json')); print(sys.argv[1].split('/')[-2], {k: v['n'] for k, v in r['splits'].items()})" $d; done | grep -v -e rmd17 -e md22 -e qm9 -e ani1x -e spice_
 ```
-Expected (train, val, test; measured on the test box):
-- `dimer_CC_fixed_train_test` and the five other classes: 9 / 1 / 3 each
-- `dipeptides_glu_arg_test`: 495 / 55 / 50
+Expected (train, val, test; measured on the test box with the real files):
+- the six `dimer_<class>_fixed_train_test` folders (CC, CA, PA, CP, PP, AA): 9 / 1 / 3 each
+- `dipeptides_glu_arg_test` and `dipeptides_crosscheck`: 495 / 55 / 50
 - `ko_ag3_random_90_10`: 8921 / 991 / 1101; `ko_aumgo_random_90_10`: 4050 / 450 / 500; `ko_c10_random_90_10`: 8115 / 902 / 1002; `ko_nacl_random_90_10`: 4050 / 450 / 500
-- `nacl_liquid_mlab_80_20`: 730 / 203 / 81
+- `nacl_liquid_mlab_80_20`: 730 / 203 / 81 (see open item 14)
 - `random_charges_random_80_10_10`: 800 / 100 / 100
 - `sn2_dissimilar_90_10`: 15325 / 1703 / 1997 (the split removes 975 more training structures that are too close to the test set and leaves 432,709 unused; `split.json` records the counts)
 - `water_random_80_10_10`: 1291 / 159 / 143; `water_rpbe_test_50`: 544 / 60 / 50
@@ -590,14 +607,48 @@ mv $S/runs/phase2_train_calibration $S/runs_safety_test
 ```
 
 ## 7. Reproduction gates G1-G7
-A gate compares one of our runs with a reference from `src/baselines/repro/references.yaml` (only `verified: true` entries can gate) and writes a PASS or FAIL report. The gate runner is written next to this document by another agent; this runbook uses its interface as specified:
+A gate compares one of our runs with a reference from `src/baselines/repro/references.yaml` and writes a JSON report with a Markdown summary beside it (`docs/repro.md`). Gates catch bugs in our pipeline; they never remove an experiment (policy of 2026-12-23).
 ```bash
 python3 -m baselines.repro.gate --selftest
 ```
-Expected: the runner's own self-test passes (exit code 0). Every gate below is then checked with the same module, the gate id (`G1` to `G7`), `--run-dir DIR`, optionally `--reference-id ID` and `--out report.json`. **A failed gate blocks that model on that data set from the production queue until Adithya has read the report; a refusal because a reference is unverified or a tolerance is unset is NOT a pass: report it.** Tolerances are not set yet (open item 4): read the numbers the gate prints and send them; Adithya sets the tolerance.
-All gate runs live under `$S/gates` (direct runs) or `$S/runs` (queue runs). Direct runs need a GPU node and are written below with `srun` in front (run them inside `tmux`; shorten `-t` if your partition has a shorter limit).
+Expected: one `ok` line per case and the last line `selftest: PASS (0 unexpected verdicts)`, exit code 0. Run it first; if it does not print that line, **STOP**.
 
-### G1: SchNet and PaiNN on QM9 U0 (reference: SchNet 14 meV, PaiNN 5.85 meV, both verified)
+Every gate is the same command shape: the gate id (`G1` to `G7`), `--run-dir DIR`, optionally `--reference-id ID` and `--out report.json`. All gate runs live under `$S/gates` (direct runs) or `$S/runs` (queue runs). The checkout of section 1 must be clean: a run whose provenance says `git_dirty` is refused (exit 3, blocking). The extra files of section 3.7 are kept out of git's view for that reason.
+
+### How to read a gate result
+| Verdict | Exit | What it means | What you do |
+|---|---|---|---|
+| PASS | 0 | every check is inside its tolerance | **REPORT** the line |
+| DEVIATES | 4 | a value is outside the tolerance | never removes the model/data set pair. Open the `.md` beside `--out` and read `possible_reasons`, the `comparability` class and `suspiciously_better`; **REPORT** them, Adithya decides and the decision is recorded |
+| FAIL | 1 | an integrity check broke (G3 evaluation against the stored evaluation, G6 GAFF recomputation, G7 regression after a refactor) | blocks that model and data set from production until Adithya has read the report |
+| ERROR | 2 | unusable input (missing file, unit that does not convert, G4 folder without `lr/` or `sr/`) | fix the input, run again |
+| REFUSED | 3 | the comparison could not be made | blocks, except `reference unverified: comparison skipped` (`blocks_production` is false in the report): that one is reported, not blocking |
+
+- `suspiciously_better` (the error is below half the reference): look for leakage between train and test, a shared frame or a convention that changes the error before anything else.
+- `apples_to_oranges` (G5): a miss means the experiment runs as our own experiment applied to this domain; do not try to match the paper.
+- A REFUSED for a dirty tree, missing provenance, a non-finite metric, or a model, data set or split the reference does not describe blocks until the cause is fixed. `--allow-dirty` exists for local tests only; never use it for a production run.
+- `--require-image-digest` makes a missing `provenance.image_digest` a refusal (a warning otherwise); see section 9.1 for what a real digest looks like.
+
+### Tolerances (proposals, not decisions)
+Print them with:
+```bash
+python3 -m baselines.repro.gate --show-tolerances
+```
+| Gate | Default | Source | Adithya confirms |
+|---|---|---|---|
+| G1 | 15% of the reference, at least 1 meV | proposed | yes |
+| G2 | 25% | proposed | yes |
+| G3 evaluation | relative 1e-6 | plan default | no |
+| G3 retrain | 25% | proposed | yes |
+| G4 | none: LR force MAE below SR | plan default | no |
+| G5 | 50% | proposed | yes |
+| G6 GAFF | relative 1e-9 | plan default | no |
+| G6 GNN | band 0.6 to 2.0 kcal/mol (RMSE) | proposed | yes |
+| G7 | 2% | plan default | threshold |
+
+To change one, write a YAML or JSON file such as `G5: {kind: rel, value: 0.8}` (keys are a reference id or a gate id) and pass it with `--tolerances FILE`; the report then marks the tolerance as set by the user. Never loosen a tolerance on your own; send Adithya the numbers.
+
+### G1: SchNet and PaiNN on QM9 U0 (reference: SchNet 14 meV, PaiNN 5.85 meV, both verified; comparability: SchNet comparable, PaiNN partly)
 Needs the QM9 export (section 5.1) and the uncharacterized list. The published recipe (epochs, learning-rate schedule, batch size) is NOT coded: the wrappers' defaults are placeholders. Adithya gives the epoch count `EP`; the rest of the recipe stays at the wrapper defaults until he says otherwise (open item 3).
 ```bash
 python3 -m baselines.slurm.campaign --phase phase2_train_calibration --datasets qm9 --models schnet painn --seeds 0 --epochs EP $COMMON
@@ -612,9 +663,9 @@ python3 -m baselines.repro.gate G1 --run-dir $S/runs/phase2_train_calibration/sc
 ```bash
 python3 -m baselines.repro.gate G1 --run-dir $S/runs/phase2_train_calibration/painn_qm9_gilmer_110k_10k_rest_s0 --reference-id G1-painn-qm9-u0 --out $S/gates/G1_painn.json
 ```
-Expected PASS evidence: the report lists the test energy MAE of the run next to 14 meV (SchNet) and 5.85 meV (PaiNN) and says PASS; the export has 110,000 / 10,000 / 10,831 molecules (check `split.json`).
+Expected: exit 0 with the test energy MAE next to 14 meV (SchNet) and 5.85 meV (PaiNN); the export has 110,000 / 10,000 / 10,831 molecules (check `split.json`). A miss is exit 4: read the possible reasons (epochs and schedule below the paper's, three-split averaging, our split) before anything else.
 
-### G2: MACE and NequIP on rMD17 aspirin (reference: MACE 2.2 meV and 6.6 meV/A verified; NequIP 2.3 and 8.2 unverified, so the NequIP gate refuses)
+### G2: MACE and NequIP on rMD17 aspirin (reference: MACE 2.2 meV and 6.6 meV/A verified; NequIP 2.3 and 8.2 unverified, so the NequIP gate is REFUSED and does not block)
 ```bash
 python3 -m baselines.slurm.campaign --phase phase2_train_calibration --datasets rmd17 --pilot --models mace nequip --epochs EP $COMMON
 ```
@@ -627,10 +678,10 @@ python3 -m baselines.repro.gate G2 --run-dir $S/runs/phase2_train_calibration/ma
 ```bash
 python3 -m baselines.repro.gate G2 --run-dir $S/runs/phase2_train_calibration/mace_rmd17-aspirin_rmd17_split_0_val50_s0 --reference-id G2-mace-rmd17-aspirin-force --out $S/gates/G2_mace_force.json
 ```
-Expected PASS evidence: energy MAE near 2.2 meV and force MAE near 6.6 meV/A (950 train, 50 validation, `rmd17_split_0_val50`). Run the NequIP command as well, with `--reference-id G2-nequip-rmd17-aspirin-energy`: **REPORT** the refusal.
+Expected: energy MAE near 2.2 meV and force MAE near 6.6 meV/A (950 train, 50 validation, `rmd17_split_0_val50`). Run the NequIP command as well, with `--reference-id G2-nequip-rmd17-aspirin-energy`: expect exit 3 and `reference unverified: comparison skipped`; **REPORT** it (not blocking).
 
 ### G3: LES against the shipped cace-lr-fit checkpoints (needs the CACE code, not one of our images)
-Reference: the shipped `best_model.pth` evaluated by us, then a retrain with their script. Requires CC BY-NC code: academic use only (section 3.0).
+Reference: the shipped `best_model.pth` evaluated by us, then a retrain with their script. Requires CC BY-NC code: academic use only (section 3.0). The gate itself exists (`--reference-metrics STORED --mode eval|retrain`); what is missing is the evaluation of the shipped checkpoint (gap 4), so there is nothing to compare yet.
 ```bash
 git clone https://github.com/BingqingCheng/cace-lr-fit.git $S/cace-lr-fit
 ```
@@ -650,10 +701,14 @@ cp $S/data/longrange/e2e_ko/NaCl.xyz $S/gates/G3/work/NaCl.xyz && cp $S/cace-lr-
 ```bash
 cd $S/gates/G3/work/fit && srun -p $GPU_PART --gres=gpu:1 -c 8 --mem 40G -t 1-00:00:00 $SING $S/mlip-mpnn.sif python3 fit-cace-nnp.py
 ```
-Expected: training logs, then `best_model.pth` and `hydrocarbon-model.pth` in `$S/gates/G3/work/fit` (the script is hard-wired to `cuda`; `import cace` works in the `mlip-mpnn` Python with the clone on the path, which the script sets itself). The shipped checkpoint to compare with is `$S/cace-lr-fit/fit-4hdnnp-NaCl/best_model.pth` (78,242 bytes); the dimer checkpoints are `$S/cace-lr-fit/fit-lode/fit-lode-<class>-r5/model.pth` (classes AA, CA, CC, CP, PA, PP; `-sr` folders are the short-range fits). **There is no command that evaluates a shipped checkpoint and no command that turns the retrain into a gate input** (gap 4): CACE ships `cace.tasks.EvaluateTask(model_path=...)` but nobody has written the evaluation script, so G3 cannot be run to a PASS today. Do the clone and retrain only if Adithya asks; otherwise **REPORT** that G3 is blocked on gap 4.
+Expected: training logs, then `best_model.pth` and `hydrocarbon-model.pth` in `$S/gates/G3/work/fit` (the script is hard-wired to `cuda`; `import cace` works in the `mlip-mpnn` Python with the clone on the path, which the script sets itself). The shipped checkpoint to compare with is `$S/cace-lr-fit/fit-4hdnnp-NaCl/best_model.pth` (78,242 bytes); the dimer checkpoints are `$S/cace-lr-fit/fit-lode/fit-lode-<class>-r5/model.pth` (classes AA, CA, CC, CP, PA, PP; `-sr` folders are the short-range fits). There is no command that evaluates a shipped checkpoint (gap 4). Do the clone and retrain only if Adithya asks; otherwise **REPORT** that G3 is blocked on gap 4. When the evaluation script exists, the two comparisons are:
+```bash
+python3 -m baselines.repro.gate G3 --run-dir RUN --reference-metrics STORED_EVAL_METRICS --mode eval --out $S/gates/G3_eval.json
+```
+Evaluation against the stored evaluation must match to 1e-6 relative: a miss is FAIL (exit 1, blocking). The retrain comparison (`--mode retrain`, 25% proposal) is DEVIATES on a miss.
 
 ### G4: RSA random charges and liquid NaCl, short range (SR) against long range (LR) at equal receptive field
-Qualitative (decision of 2026-12-23): PASS when the long-range model has the lower force MAE than the short-range model on both data sets. RSA's published numbers are context only. The queue cannot run E2 sets yet (gap 2), so the four runs are direct commands (6 A cutoff and two message-passing layers: mace-torch 0.3.9 cannot save a model with one layer, so RSA's one-layer setting cannot be matched). MACE is the short-range model and `mace_rsa` the long-range one; `EP` is Adithya's epoch count.
+Qualitative (decision of 2026-12-23): PASS when the long-range model has the lower force MAE than the short-range model on both data sets. RSA's published numbers are context only (comparability: partly). The four runs are direct commands (6 A cutoff and two message-passing layers: mace-torch 0.3.9 cannot save a model with one layer, so RSA's one-layer setting cannot be matched). MACE is the short-range model and `mace_rsa` the long-range one; `EP` is Adithya's epoch count. Needs the exports of section 5.2.
 ```bash
 for d in random_charges_random_80_10_10 nacl_liquid_mlab_80_20; do srun -p $GPU_PART --gres=gpu:1 -c 8 --mem 40G -t 2-00:00:00 $SING $S/mlip-mpnn.sif python3 -m baselines.trainers.mace_wrapper --data-dir $S/exports/$d --run-dir $S/gates/G4/$d/sr --seed 0 --epochs EP --r-max 6 --num-interactions 2 --batch-size 4; done
 ```
@@ -667,29 +722,30 @@ for d in random_charges_random_80_10_10 nacl_liquid_mlab_80_20; do $SING $S/mlip
 ```bash
 for d in random_charges_random_80_10_10 nacl_liquid_mlab_80_20; do $SING $S/mlip-mpnn.sif python3 -m baselines.slurm.addon_eval --model mace_rsa --data-dir $S/exports/$d --run-dir $S/gates/G4/$d/lr --out $S/gates/G4/$d/lr/metrics.json --seed 0; done
 ```
+The gate takes the folder that holds `sr/` and `lr/`:
 ```bash
 python3 -m baselines.repro.gate G4 --run-dir $S/gates/G4/random_charges_random_80_10_10 --out $S/gates/G4_random_charges.json
 ```
 ```bash
 python3 -m baselines.repro.gate G4 --run-dir $S/gates/G4/nacl_liquid_mlab_80_20 --out $S/gates/G4_nacl.json
 ```
-The gate interface names a single run directory, so these two commands assume the `sr` and `lr` folders under the given directory (open item 5: confirm after the merge). Expected PASS evidence: `lr` force MAE below `sr` force MAE in both reports. RSA's own values (random charges, NaCl, SR 175.1 and LR 141.9 meV/A for NaCl) are in `references.yaml` for context only.
+Expected: exit 0 with `LR` below `SR` force MAE in both reports. If LR is not below SR the exit is 4 (DEVIATES): read the possible reasons; it does not remove RSA from E2. The NaCl test set has about 81 frames, so its force MAE carries a sampling noise of several percent. RSA's own values (NaCl SR 175.1 and LR 141.9 meV/A) are in `references.yaml` for context only.
 
-### G5: 4G-HDNNP on the Ko et al. set (references unverified, so the gate refuses until Adithya compares them with the published table)
-Needs `ko_c10_random_90_10` and `ko_ag3_random_90_10` (section 5.2). The wrapper trains on CPU by default (`--device`); a CUDA path for it is being added on a separate branch (open item 8): until it is merged, give the job CPUs, not a GPU.
+### G5: 4G-HDNNP on the Ko et al. set (apples to oranges; the references are unverified, so the gate is REFUSED and does not block)
+Needs `ko_c10_random_90_10` (section 5.2). The paper's errors are on DFT-optimized structures; ours are on a random 90/10 split of all frames, so a number far from the paper is not a failure: the experiment runs as our own, applied to this domain. The launcher passes `--device cuda` for queue runs (job class: 1 GPU, 8 CPUs, 32 GB, two days; all placeholders). A direct run passes it itself. The walltime of the GPU run is not measured: time this one run before queueing E2e (open item 8).
 ```bash
-srun -p $GPU_PART -c 16 --mem 64G -t 2-00:00:00 $SING $S/mlip-mpnn.sif python3 -m baselines.trainers.hdnnp4g_wrapper --data-dir $S/exports/ko_c10_random_90_10 --run-dir $S/gates/G5/hdnnp4g_c10_s0 --seed 0 --epochs EP
+srun -p $GPU_PART --gres=gpu:1 -c 8 --mem 32G -t 2-00:00:00 $SING $S/mlip-mpnn.sif python3 -m baselines.trainers.hdnnp4g_wrapper --data-dir $S/exports/ko_c10_random_90_10 --run-dir $S/gates/G5/hdnnp4g_c10_s0 --seed 0 --epochs EP --device cuda
 ```
 ```bash
-$SING $S/mlip-mpnn.sif python3 -m baselines.evaluation.run_eval --model hdnnp4g --data-dir $S/exports/ko_c10_random_90_10 --run-dir $S/gates/G5/hdnnp4g_c10_s0 --out $S/gates/G5/hdnnp4g_c10_s0/metrics.json --seed 0
+$SING $S/mlip-mpnn.sif python3 -m baselines.evaluation.run_eval --model hdnnp4g --data-dir $S/exports/ko_c10_random_90_10 --run-dir $S/gates/G5/hdnnp4g_c10_s0 --out $S/gates/G5/hdnnp4g_c10_s0/metrics.json --seed 0 --device cuda
 ```
 ```bash
-python3 -m baselines.repro.gate G5 --run-dir $S/gates/G5/hdnnp4g_c10_s0 --reference-id G5-c10h2-4g-energy --out $S/gates/G5_c10.json
+python3 -m baselines.repro.gate G5 --run-dir $S/gates/G5/hdnnp4g_c10_s0 --out $S/gates/G5_c10.json
 ```
-Repeat with `ko_ag3_random_90_10` and `hdnnp4g_ag3_s0`. Expected: the training finishes with `TRAIN_DONE` in the run directory and a `metrics.json` with test energy, force and charge errors; the paper's numbers (C10H2 4G: 0.463 meV/atom, 0.032 eV/A) are unverified. The paper's table is on DFT-optimized structures, not on our random 90/10 test split, so a quantitative comparison is only indicative (`docs/hdnnp4g.md`, section "G5 spec").
+Expected: `TRAIN_DONE` in the run directory and a `metrics.json` with test energy, force and charge errors per charge (`energy_mae_meV_by_charge` and `force_mae_meV_per_A_by_charge`, keys `+0` for C10H2 and `+1` for C10H3+); the gate checks the four reference entries (energy and force, two charge states) and prints exit 3 until the references are verified. **REPORT** the four measured values next to 0.463 meV/atom and 0.032 eV/A (C10H2), 0.176 meV/atom and 0.042 eV/A (C10H3+). `ko_ag3_random_90_10` has no reference: do not run a G5 gate on it (the gate answers `match no G5 reference`, a blocking refusal).
 
 ### G6: FreeSolv GAFF column recomputed, and one GNN under the MoleculeNet random split
-Needs section 3.7. The GAFF numbers are recomputed from the file (no literature value); the GNN band is not set yet (reference unverified).
+Needs section 3.7. The GAFF numbers are recomputed from the file (no literature value); the GNN band is a proposal and its reference is unverified. The E4 run model names are `solvation_schnet`, `solvation_painn`, `solvation_nequip`, `solvation_allegro`, `solvation_mace` and `solvation_equiformerv2`.
 ```bash
 python3 -m baselines.slurm.campaign --phase phase4_e4_heads --models solvation_schnet --datasets freesolv --seeds 0 --epochs EP $COMMON
 ```
@@ -698,15 +754,15 @@ bash $O/submit_workers_phase4_e4_heads.sh
 ```
 When the queue is idle:
 ```bash
-python3 -m baselines.repro.gate G6 --run-dir $S/runs/phase4_e4_heads/solvation_schnet_freesolv_random_s0 --reference-id G6-gaff-recomputed --out $S/gates/G6_gaff.json
+python3 -m baselines.repro.gate G6 --run-dir $S/runs/phase4_e4_heads/solvation_schnet_freesolv_random_s0 --freesolv-file $S/Eq-FSA/src/stage_1/FreeSolv/database.txt --reference-id G6-gaff-recomputed --out $S/gates/G6_gaff.json
 ```
 ```bash
 python3 -m baselines.repro.gate G6 --run-dir $S/runs/phase4_e4_heads/solvation_schnet_freesolv_random_s0 --reference-id G6-gnn-moleculenet-random --out $S/gates/G6_gnn.json
 ```
-Expected: the first passes with the GAFF MAE and RMSE recomputed from `database.txt` over its 642 molecules; the second refuses until the band is set (report it).
+Expected: the first exits 0 (the GAFF MAE and RMSE recomputed from `database.txt` over its 642 molecules agree with an independent formula and with the run's `gaff_column_test` block); a mismatch is FAIL (exit 1, blocking) and means a bug in our GAFF column. The second exits 3 (band unverified, not blocking); the test RMSE it would compare is printed in the report.
 
 ### G7: the six baselines on QM9 and rMD17 after the refactor (regression smoke)
-Starts from a base where QM9 exclusion, resume after a kill and the walltime signal have not been verified on this cluster (sections 3.2 and 6). No reference values are stored in `references.yaml` for G7 (open item 6): the comparison is against the earlier pilot logs.
+Starts from a base where QM9 exclusion, resume after a kill and the walltime signal have not been verified on this cluster (sections 3.2 and 6). No reference values are stored in `references.yaml` for G7 (open item 6): the comparison is against the `metrics.json` of the earlier one-epoch pilot runs, which Adithya supplies (none is stored in the repo).
 ```bash
 python3 -m baselines.slurm.campaign --phase phase2_train_calibration --datasets rmd17 qm9 --pilot --epochs 1 --models mace nequip allegro schnet painn equiformerv2 $COMMON
 ```
@@ -718,12 +774,12 @@ Expected: 12 runs (six on rMD17 aspirin, six on QM9; seed 0). Then:
 python3 -m baselines.slurm.check_outputs --phase phase2_train_calibration --datasets rmd17 qm9 --pilot --models mace nequip allegro schnet painn equiformerv2 --scratch-root $S --log-dir $O/logs $Q/logs
 ```
 ```bash
-python3 -m baselines.repro.gate G7 --run-dir $S/runs/phase2_train_calibration/schnet_rmd17-aspirin_rmd17_split_0_val50_s0 --out $S/gates/G7_schnet_rmd17.json
+python3 -m baselines.repro.gate G7 --run-dir $S/runs/phase2_train_calibration/schnet_rmd17-aspirin_rmd17_split_0_val50_s0 --baseline-metrics PILOT_METRICS_JSON --out $S/gates/G7_schnet_rmd17.json
 ```
-Repeat the gate line for each of the 12 run directories. Expected: `[check] 12/12 jobs complete` and no regression in the report.
+Repeat the gate line for each of the 12 run directories, each with its own pilot file. Expected: `[check] 12/12 jobs complete` and exit 0; a regression (a test MAE more than 2% above the pilot) is FAIL and blocks that model on that data set.
 
 ## 8. Tuning and cost estimate (opt-in, recommended)
-Hyperparameters and epoch counts are placeholders. Tuning runs a short grid on one representative instance per data-set family (QM9, rMD17, MD22, ANI-1x, SPICE) and writes `<model>_<family>.json` files. It does not cover the E2 and E4 data sets (open item 10).
+Hyperparameters and epoch counts are placeholders. Tuning runs a short grid on one representative instance per data-set family (QM9, rMD17, MD22, ANI-1x, SPICE) and writes `<model>_<family>.json` files. It does not cover the E2 and E4 data sets: the campaign says so and renders nothing for them (open item 10).
 ```bash
 python3 -m baselines.slurm.campaign --phase phase1b_tune --tune-scope short $COMMON
 ```
@@ -739,7 +795,7 @@ python3 -c "import json,glob; [print(p.split('/')[-2], round(json.load(open(p)).
 ```bash
 python3 -m baselines.slurm.estimate --epochs qm9=EP rmd17=EP md22=EP ani1x=EP spice=EP --seeds 5 --gpus 8 --models mace nequip allegro schnet painn equiformerv2 mace_les painn_les mace_rsa painn_rsa mace_ewald painn_ewald lode lorem hdnnp4g
 ```
-Add measured numbers with `--timing nequip:qm9=MIN_PER_EPOCH ...`. Add-on and standalone rows are placeholders marked with `*`. The estimate covers the E1 families only; there is none for E2 or E4 (open item 10). Then write the tuned settings:
+Add measured numbers with `--timing nequip:qm9=MIN_PER_EPOCH ...`. Add-on and standalone rows are placeholders marked with `*`. For E2 and E4 give the family (`e2a` to `e2k`, `e4`) in `--epochs` and the minutes in `--timing` (for example `solvation_schnet:e4=MIN`); a model without a timing is listed under NOT INCLUDED (open item 10). Then write the tuned settings:
 ```bash
 python3 -m baselines.slurm.tuning --runs-root $S/runs --out-dir $S/tuning --scope short --production-epochs EP
 ```
@@ -760,8 +816,84 @@ python3 -m baselines.experiments.run E2e --dry-run
 ```
 `--json` gives one record per task and `--list` prints all ids with their status. E2h and E2i are refused on purpose (dropped).
 
-### 9.1 E2 and E2k (first priority): BLOCKED
-No command queues the E2 tasks: `campaign` has no E2 phase and the registry's `ExperimentTask.to_queue_task` has no caller (gap 2). Do not improvise a loop over `--dry-run --json`. When Adithya confirms the entry point exists, the order is E2g, E2c, E2d, E2a, E2b, E2e, E2f, E2k, the exports of section 5.2 must exist first, and `mlip-lorem` runs only if section 2's driver check passed. The E2 evaluation protocols (binding curve, SN2 generalization, dipeptide, learning curve, cutoff sweep) write `protocol_<name>.json` next to `metrics.json` through `experiments/protocols`, which also has no command (gap 3).
+### 9.1 E2 and E2k (first priority)
+The campaign has one phase per E2 experiment (`docs/slurm_wave5b.md`). Each phase adds its tasks to the queue `$Q` (nothing is submitted) and writes `submit_workers_<phase>.sh`. Run the phases in this order, one command each. `$H` is optional (section 8); without tuning add `--epochs EP` instead.
+
+**Image digest first.** A job binds `<image>.sif.sha256` (written by section 2) to `/opt/image_digest.txt` when the file exists and otherwise prints `WARNING: no digest sidecar` and records an empty digest. So the six `$S/mlip-*.sif.sha256` files must exist before the first real run. After the first finished run (any phase), check what the run recorded:
+```bash
+python3 -c "import json,glob; print(sorted({json.load(open(p)).get('provenance', {}).get('image_digest') for p in glob.glob('$S/runs/*/*/metrics.json')}))"
+```
+Expected: only 64-character hex strings that appear in `$S/image_digests.txt`. A value that is empty, `None` or `UNVERIFIED-BUILD` means the bind did not reach the container: **REPORT** it and do not queue further phases. This has never been seen in a real container (the test box has no apptainer): it is the open verification (open item 7).
+
+The export phase first (16 CPU tasks, one per export name; `dipeptides_crosscheck` is not queued). If you did section 5.2 by hand the tasks finish at once (`export already complete`):
+```bash
+python3 -m baselines.slurm.campaign --phase phase5_e2_export $COMMON
+```
+Expected: `(0 GPU task(s), 16 CPU task(s) in this phase)` and `rendered 2 worker script(s)`. Export and group tasks are CPU tasks: `--cpu-partition` in `COMMON` names their partition.
+```bash
+bash $O/submit_workers_phase5_e2_export.sh
+```
+```bash
+python3 -m baselines.slurm.check_outputs --phase phase5_e2_export --scratch-root $S --log-dir $O/logs $Q/logs
+```
+Expected: `[check] 16/16 jobs complete; 0 log file(s) with error text`. Then the training phases, each with its expected line (`... GPU task(s)`) and 4 worker scripts:
+```bash
+python3 -m baselines.slurm.campaign --phase phase5_e2g $H $COMMON
+```
+Expected: `(70 GPU task(s), 0 CPU task(s) in this phase)`. The same line with `phase5_e2c` (70), `phase5_e2d` (70), `phase5_e2a` (420), `phase5_e2b` (80), `phase5_e2e` (320), `phase5_e2f` (1120) and `phase5_e2k` (480):
+```bash
+python3 -m baselines.slurm.campaign --phase phase5_e2c $H $COMMON
+```
+```bash
+python3 -m baselines.slurm.campaign --phase phase5_e2d $H $COMMON
+```
+```bash
+python3 -m baselines.slurm.campaign --phase phase5_e2a $H $COMMON
+```
+```bash
+python3 -m baselines.slurm.campaign --phase phase5_e2b $H $COMMON
+```
+```bash
+python3 -m baselines.slurm.campaign --phase phase5_e2e $H $COMMON
+```
+```bash
+python3 -m baselines.slurm.campaign --phase phase5_e2f $H $COMMON
+```
+```bash
+python3 -m baselines.slurm.campaign --phase phase5_e2k $H $COMMON
+```
+The workers take any pending task of the queue, highest priority first (exports 0, E2 `16 + seed`, groups 40, E4 `60 + seed`, E1 100 and up, deferred 1000), so submit the GPU workers once:
+```bash
+bash $O/submit_workers_phase5_e2g.sh
+```
+Skip that line if `eqfsa_worker_gpu` jobs are already in `squeue`. The worker scripts of every phase are written to the one folder `$O/workers` (`eqfsa_worker_gpu_*` and `eqfsa_worker_cpu_*`); `submit_workers_<phase>.sh` only submits the ones that phase rendered, and `refill` (section 11) is pointed at that folder. Watch with the `status` line of section 5.1.
+
+Two phases hold CPU tasks that wait for their member runs (a task is claimed only when every `metrics.json` it needs exists): `phase5_e2f_curve` (28 tasks, the learning curve of each model and water set from 40 runs) and `phase5_e2k_sweep` (4 tasks, the cutoff sweep of each data set from 120 runs). Queue them right after the training phases; they run when their members finish:
+```bash
+python3 -m baselines.slurm.campaign --phase phase5_e2f_curve $COMMON
+```
+```bash
+python3 -m baselines.slurm.campaign --phase phase5_e2k_sweep $COMMON
+```
+Their tasks need CPU workers; a CPU worker exits after 15 idle minutes, so submit again when `squeue` shows no `eqfsa_worker_cpu` job:
+```bash
+bash $O/submit_workers_phase5_e2f_curve.sh
+```
+Expected for the two campaign lines: `(0 GPU task(s), 28 CPU task(s) ...)` and `(0 GPU task(s), 4 CPU task(s) ...)`.
+
+**Protocol steps.** A train task is one script: export check, trainer, evaluation (`metrics.json`), then for E2a, E2b and E2g the protocol step (`protocol_binding_curve.json`, `protocol_sn2_generalization.json`, `protocol_dipeptide.json` in the run directory). That file is the done-marker of the task; E2c, E2d, E2e, E2f and E2k runs finish on `metrics.json`. The group phases write `protocol_learning_curve.json` and `protocol_cutoff_sweep.json` into `$S/runs/phase5_e2f_curve/<group>` and `$S/runs/phase5_e2k_sweep/<group>`. Run directories of the E2 phases are `$S/runs/phase5_e2<x>/<task id>`.
+
+**One slice only.** `--only` keeps the named models, data set ids and experiment ids (alternatives within a kind, AND across kinds; smoke tests are kept); `check_outputs` takes the same flag:
+```bash
+python3 -m baselines.slurm.campaign --phase phase5_e2c --only mace_rsa --seeds 0 $H $COMMON
+```
+Expected: `(1 GPU task(s), 0 CPU task(s) in this phase)`.
+
+**Check each phase** when its tasks are done (exit code 0 means complete; a run lacking its protocol file is listed as `FAIL ... missing protocol_...`):
+```bash
+for p in phase5_e2g phase5_e2c phase5_e2d phase5_e2a phase5_e2b phase5_e2e phase5_e2f phase5_e2k phase5_e2f_curve phase5_e2k_sweep; do python3 -m baselines.slurm.check_outputs --phase $p --scratch-root $S --log-dir $O/logs $Q/logs | tail -1; done
+```
+Expected: `[check] 70/70`, `70/70`, `70/70`, `420/420`, `80/80`, `320/320`, `1120/1120`, `480/480`, `28/28`, `4/4 jobs complete` and `0 log file(s) with error text` on each line. **REPORT** each phase as it finishes. `lorem` tasks fail at import if section 2's driver check failed; in that case leave `lorem` out by passing every other model name to `--models` of the phase.
 
 ### 9.2 E4 solvation heads (second priority; 240 runs)
 Needs section 3.7 and a passed or reported G6.
@@ -806,35 +938,68 @@ Not scheduled. The dry-run exists only to show the spec:
 ```bash
 python3 -m baselines.experiments.run E3 --dry-run | sed -n 1p
 ```
-Expected: `# E3: ... 480 tasks [deferred: spec only, not scheduled]` (E5 prints 0 tasks). Do not queue them.
+Expected: `# E3: ... 480 tasks [deferred: spec only, not scheduled]` (E5 prints 0 tasks). Without a flag the campaign refuses them (`E3 is deferred (spec only); pass --allow-deferred to render it anyway`). Adithya decides when; then, and only then:
+```bash
+python3 -m baselines.slurm.campaign --phase phase5_e3 --allow-deferred $H $COMMON
+```
+Expected: `(480 GPU task(s), 0 CPU task(s) in this phase)` at priority 1000, below every E1 task. `phase5_e5` renders nothing (0 tasks). Do not run these until Adithya says so.
+
+### 9.5 Eq-FSA: not in the queue
+The Eq-FSA model joins no phase above until the requirements in `docs/eqfsa_requirements.md` are met (total-charge input, a no-SMILES input mode, Ag and Au, partial periodicity, force consistency, translation invariance, no silent unknown elements). `docs/eqfsa_conformance.md` lists the checks and the measured status on `main`. To re-measure after a change to `stage_1` (one file at a time, in the `mlip-mpnn` image):
+```bash
+$CT exec $B --env PYTHONPATH=/repo/src $S/mlip-mpnn.sif python -m pytest /repo/src/baselines/tests/test_eqfsa_stub.py -q -p no:cacheprovider
+```
+```bash
+$CT exec $B --env PYTHONPATH=/repo/src $S/mlip-mpnn.sif python -m pytest /repo/src/baselines/tests/test_eqfsa_conformance.py -q -p no:cacheprovider -s -rxX
+```
+Expected on `new/longrange`: the stub file passes; the conformance file prints `38 passed, 7 xfailed, 1 skipped` (the seven expected failures are the open requirements; a strict xfail that starts to pass is reported as a failure of the test, which is the signal to move that requirement to done). `B` is the bind variable of section 4. Do not queue Eq-FSA runs; **REPORT** the two lines.
 
 ## 10. Aggregation and the results tarball
 E1 tables:
 ```bash
 python3 -m baselines.report.aggregate --runs-root $S/runs --out-dir $S/report --expected-seeds 5
 ```
-Expected: `[aggregate] N run(s), ... wrote $S/report`; `head -n 40 $S/report/report.md` shows a macro table per family and a `Missing seeds` list. E2 and E4 tables and figures have no command-line entry point (gap 5); the Python one-liners are:
+Expected: `[aggregate] N run(s), ... wrote $S/report`; `head -n 40 $S/report/report.md` shows a macro table per family and a `Missing seeds` list. The report covers E1 only: every E2 and E4 run under the same root is listed under `Unusable files` with `run name not recognized`; that is expected, not an error.
+
+E2 tables (one per E2a-E2g, from every `protocol_*.json` under the root; missing models and seeds are listed as `MISSING`):
 ```bash
-python3 -c "from baselines.report.schema_reader import read_records; from baselines.report.e2_tables import write_e2_reports; recs, problems = read_records('$S/runs'); print(len(recs), 'records;', len(problems), 'problems'); print(write_e2_reports(recs, '$S/report_e2'))"
+python3 -m baselines.report.cli e2-tables --results-root $S/runs --out $S/report_e2
 ```
-Expected: the record count (0 until E2 protocol files exist), then `{'markdown': '$S/report_e2/e2_tables.md', 'latex': '.../e2_tables.tex', 'gaps': N}`; every table lists missing models and seeds as `MISSING`. E4 heads write `metrics.json` (not protocol files), so the E4 records are built from them:
+Expected: `N records; 0 problems`, then the paths of `e2_tables.md` and `e2_tables.tex` and `'gaps': G` (N is 0 until protocol files exist; a problem line names an unreadable or invalid file, add `--strict` to fail on it).
+
+E4 tables (built from the solvation-head `metrics.json` files; the GAFF rows come from the `gaff_column_test` block of those files):
 ```bash
-python3 -c "import json,glob; from baselines.report.schema_reader import record_from_metrics_json as r; from baselines.report.e4_tables import write_e4_reports; recs=[r(p, 'E4', m['model'].removeprefix('solvation_'), m['seed'], m['dataset'], m['split_kind']) for p in glob.glob('$S/runs/phase4_e4_heads/*/metrics.json') for m in [json.load(open(p))]]; print(len(recs), 'records'); print(write_e4_reports(recs, '$S/report_e4'))"
+python3 -m baselines.report.cli e4-tables --results-root $S/runs --out $S/report_e4
 ```
-Expected: the record count, then the paths of `e4_tables.md` and `e4_tables.tex` and the number of gaps; rows are SchNet, PaiNN, NequIP, Allegro, MACE, EquiformerV2 and the GAFF rows, with `MISSING` for every model or seed without a run (on the test box one 2-epoch SchNet run on FreeSolv random gave `1.01 (n=1/5)` kcal/mol test MAE in its cell).
-Figures: `baselines.report.figures.binding_curve_figure`, `learning_curve_figure` and `cutoff_sweep_figure` take `(records, experiment_id, out_stem)` (not run: they need E2 protocol files).
-Provenance and the archive. Every `metrics.json` carries a provenance block (git SHA, data checksum, config; the image digest only if the sidecar was bound, open item 7):
+Expected: `N records; 0 problems` and the paths of `e4_tables.md` and `e4_tables.tex`; rows are SchNet, PaiNN, NequIP, Allegro, MACE, EquiformerV2 and the GAFF rows, with `MISSING` for every model or seed without a run (a 2-epoch SchNet run on FreeSolv random gave `1.01 (n=1/5)` kcal/mol test MAE in its cell on the test box).
+
+Figures (PNG and PDF per curve kind: binding curve E2a and E2b, learning curve E2c and E2f, cutoff sweep E2c, E2d and E2f, for each data set that has records):
+```bash
+python3 -m baselines.report.cli figures --results-root $S/runs --out $S/report_figures
+```
+Expected: `N records; 0 problems`, `K figure files` and one path per file named `<kind>_<id>_<dataset>.png` and `.pdf`.
+
+The learning curves and cutoff sweeps behind those figures are written by the group phases of section 9.1. To write one by hand (for example after a rerun), from the run directories of one model (learning curve) or of one data set (cutoff sweep; the folder names end in `_cutoff<value>_s<seed>`):
+```bash
+python3 -m baselines.experiments.protocols.cli learning_curve --runs-glob "$S/runs/phase5_e2f/E2f__mace_water_random_80_10_10_train_fraction*_s0" --dataset-id water_random_80_10_10 --out $S/runs/phase5_e2f_curve/E2f__group_mace_water_random_80_10_10/protocol_learning_curve.json
+```
+```bash
+python3 -m baselines.experiments.protocols.cli cutoff_sweep --runs-glob "$S/runs/phase5_e2k/E2k__*_random_charges_random_80_10_10_cutoff*_s*" --dataset-id random_charges_random_80_10_10 --out $S/runs/phase5_e2k_sweep/E2k__group_random_charges_random_80_10_10/protocol_cutoff_sweep.json
+```
+Expected: the written path and exit 0; a run without `metrics.json` exits 2 with `error: N run(s) have no metrics.json: ...`.
+
+Provenance and the archive. Every `metrics.json` carries a provenance block (git SHA, image digest, data checksum, config):
 ```bash
 python3 -c "import json,glob; ps=glob.glob('$S/runs/*/*/metrics.json'); bad=[p for p in ps if not all(k in json.load(open(p)).get('provenance', {}) for k in ('git_sha','image_digest','data_checksum','config'))]; print(len(ps), 'metrics files;', len(bad), 'without a full provenance block')"
 ```
-Expected: `N metrics files; 0 without a full provenance block`.
+Expected: `N metrics files; 0 without a full provenance block`. This checks only that the keys exist; the digest value is checked with the command of section 9.1.
 ```bash
 git -C $S/Eq-FSA log -1 --format='%H' > $S/git_sha.txt
 ```
 ```bash
-cd $S && tar -czf results_$(date +%Y%m%d).tar.gz report report_e2 report_e4 gates image_digests.txt git_sha.txt tune_times.txt tuning
+cd $S && tar -czf results_$(date +%Y%m%d).tar.gz report report_e2 report_e4 report_figures gates image_digests.txt git_sha.txt tune_times.txt tuning
 ```
-(Leave out any name in that list that does not exist yet; `tar` stops on a missing one.) The tarball holds the tables, gate reports, digests and the commit, not the checkpoints. The metrics files go in a second archive:
+(Leave out any name in that list that does not exist yet; `tar` stops on a missing one.) The tarball holds the tables, figures, gate reports, digests and the commit, not the checkpoints. The metrics files go in a second archive:
 ```bash
 cd $S && find runs -name metrics.json | tar -czf metrics_$(date +%Y%m%d).tar.gz -T -
 ```
@@ -904,20 +1069,21 @@ Save for any report: the last 60 lines of the log, the queue `status` line of se
 | 1 | Hyperparameters, epochs and loss weights are placeholders (`--epochs` defaults to 1; the E2 and E4 settings were never tuned) | Adithya | after section 8; send `EP` per family |
 | 2 | No image has been built on this cluster; times and sizes of the six images are unknown; `mlip-lorem` needs a CUDA 13 driver | collaborator | section 2; **REPORT** the driver line and each build result |
 | 3 | G1 "published recipe" (epochs, schedule, batch size for SchNet and PaiNN on QM9) is not coded; the wrappers run placeholder defaults | Adithya | give the recipe or accept the defaults for the gate |
-| 4 | Gate tolerances are not set; unverified references cannot gate (G2 NequIP, all of G5, G6 GNN band); G7 has no reference values; G3 compares with the shipped checkpoint | Adithya | read the numbers the gates print and set the tolerances |
-| 5 | The gate runner was written in parallel with this runbook: the document uses `python3 -m baselines.repro.gate <gate-id> --run-dir DIR [--reference-id ID] [--out report.json]` and `--selftest`; how G4 finds the short-range run is assumed (`sr` and `lr` folders under the run directory) | Adithya | recheck every gate command after the runner is merged |
-| 6 | G7 reference values (the one-epoch pilot numbers) are not in `references.yaml` | Adithya | decide what "no regression" means |
-| 7 | Queue-mode job scripts bind no `image_digest.txt` sidecar, so `provenance.image_digest` is the baked string `UNVERIFIED-BUILD`, not the digest | Adithya | the digests are in `$S/image_digests.txt` and the tarball (section 10); fix is gap 6 |
-| 8 | 4G-HDNNP as a queue job class: resources and walltime are placeholders (`slurm/wave3.py`); the trainer computes on CPU (`--device cpu` default; a CUDA path is being added on its own branch); it needs per-atom reference charges, so only E2e sets run it. On the test box one epoch on `ko_c10_random_90_10` (8,115 frames) ran for over 25 minutes on 20 busy CPU cores | Adithya | time one gate run (G5) before queueing E2e |
+| 4 | Gate tolerances are proposals (section 7), not decisions; unverified references cannot gate (G2 NequIP, all of G5, G6 GNN band: reported, not blocking); G7 has no reference values; G3 is blocked on gap 4 | Adithya | read the numbers the gates print, confirm or change the tolerances (`--tolerances`) |
+| 5 | Closed: the gate runner is merged and the document uses its real interface (`--run-dir`, `--reference-id`, `--out`, `--selftest`; G4 takes the folder with `sr/` and `lr/`) | | |
+| 6 | G7 reference values (the one-epoch pilot numbers) are not in `references.yaml`; the gate needs `--baseline-metrics` files | Adithya | decide what "no regression" means and supply the pilot `metrics.json` files |
+| 7 | Image digest: queue and sbatch jobs now bind `<image>.sif.sha256` to `/opt/image_digest.txt`, but this was never seen in a real container; until then `provenance.image_digest` may still be empty or `UNVERIFIED-BUILD` | collaborator | section 9.1: check the digest after the first real run |
+| 8 | 4G-HDNNP: the CUDA path is merged and the launcher passes `--device cuda`; job class is 1 GPU, 8 CPUs, 32 GB, two days (placeholders); no GPU walltime was measured (on CPU one epoch on `ko_c10_random_90_10`, 8,115 frames, ran for over 25 minutes on 20 busy cores); it needs per-atom reference charges, so only E2e sets run it | Adithya | time one gate run (G5) before queueing E2e |
 | 9 | CACE: the commit used by cace-lr-fit is not recorded; its dependencies (`numpy<2`, `ase<=3.22.1`) were not checked against the images | collaborator | **REPORT** import errors when trying G3 |
-| 10 | Tuning and the cost estimate cover the E1 families only; there is no estimate for E2 or E4 | Adithya | after the first E2 timings |
+| 10 | Tuning has no grids for E2 and E4 (the campaign says so and renders nothing); the estimate covers them only with `--timing` numbers | Adithya | after the first E2 timings |
 | 11 | E2h (phosphorene exfoliation) is dropped unless Adithya supplies the paper's source data; SN2 uses the whole data set including fragments and all halogens; G4 is qualitative | Adithya | nothing now |
 | 12 | Licenses unknown or unverified: MD22, rMD17, the SPICE data record, fairchem, Ewald-MP code (Hippocratic 3.0, nothing copied), RSA paper text; Solv@TUM carries a CC BY-SA 4.0 `LICENSE` file but `references.yaml` says unknown; ORCA 6 and openCOSMO-RS (deferred) | Adithya | section 3.0 stop lines |
-| 13 | SPICE and MD22 caps are provisional (`config/caps.yaml`); the cost of scoring 20,000 test frames per model is unmeasured; the SPICE file on the test box (37,485,904,252 bytes) is not the size of `SPICE-2.0.1.hdf5` (37,479,271,148) | Adithya | section 3.5 md5 check |
+| 13 | SPICE and MD22 caps are provisional (`config/caps.yaml`); the E2 exports have no cap flags; the cost of scoring 20,000 test frames per model is unmeasured; the SPICE file on the test box (37,485,904,252 bytes) is not the size of `SPICE-2.0.1.hdf5` (37,479,271,148) | Adithya | section 3.5 md5 check |
 | 14 | Liquid NaCl: the registry names an 80/20 split, but the export gives 730 / 203 / 81 (train / val / test; the test set is carved from the training part) | Adithya | decide whether to keep it |
 | 15 | Solv@TUM solvent holdout with seeds 3 and 4 picks the same test solvents (accepted; report it with E4) | Adithya | nothing now |
 | 16 | The walltime signal and the Slurm requeue have never run (section 6b); resume of the add-ons and standalone models through the queue has not run (6c) | collaborator | section 6; **REPORT PASS/FAIL** |
-| 17 | Same open items as `RUNBOOK_FULL.md` section 10 that still apply: per-partition limits, MACE energy weight, NequIP energy-only QM9 rescale, classical force fields on SPICE (not scheduled), Eq-FSA not in the benchmark yet | Adithya | nothing now |
+| 17 | Same open items as `RUNBOOK_FULL.md` section 10 that still apply: per-partition limits, MACE energy weight, NequIP energy-only QM9 rescale, classical force fields on SPICE (not scheduled) | Adithya | nothing now |
+| 18 | Eq-FSA is not in the benchmark: it is not queued until the requirements of `docs/eqfsa_requirements.md` are met (section 9.5) | Adithya | nothing now |
 
 ## 13. Known gotchas
 - figshare answers `wget`, `curl` and browser-like user agents with HTTP 403 or 202; Python's default `urllib` user agent works (section 3). GitHub raw files and Zenodo (`wget`, `urllib`) work.
@@ -934,57 +1100,88 @@ Save for any report: the last 60 lines of the log, the queue `status` line of se
 - float32 cannot hold a total energy of about 1e4 eV better than about 1 meV; the exporters round once in float64.
 - A killed run resumes only from its last epoch-end checkpoint (MACE up to about 36 minutes on QM9 is lost).
 - Never `pkill` by pattern on a shared machine; kill your own job ids with `scancel`.
+- The repo checkout must stay clean: provenance records `git_dirty` from git's porcelain status listing, and every gate refuses a dirty run. Section 3.7 therefore hides `src/stage_1/FreeSolv/` with `.git/info/exclude`; do not add other files inside `$S/Eq-FSA`.
+- A queue or sbatch job binds `<image>.sif.sha256` as the image digest only if the file exists when the job starts; build the images (section 2) before the first run, never after.
+- E2 run directories are `$S/runs/phase5_e2<x>/<task id>`; the group phases write to `$S/runs/phase5_e2f_curve` and `$S/runs/phase5_e2k_sweep`. `report.aggregate` lists E2 and E4 runs as unusable files by design.
 - Each shell on the test box was fresh: if you use `tmux` on the cluster, paste the variable block of the top of this file into every new pane.
 
 ## 14. What was tried on the test box
-`yes` = run as written on the box with real code and the real files; `partially` = run with a substitute named in the note; `no` = could not run, reason given. The box has one A100, a fake Slurm (`sbatch`, `squeue`, `scancel`; no `srun`, `scontrol`, `sacctmgr`, `sinfo`, `quota`) and a stand-in for `apptainer` that runs the command in a per-image Python environment. The repo under test was this branch at commit `7eea819` plus this document.
+`yes` = run as written on the box with real code and the real files; `partially` = run with a substitute named in the note; `no` = could not run, reason given. The box has one A100, a fake Slurm (`sbatch`, `squeue`, `scancel`; no `srun`, `scontrol`, `sacctmgr`, `sinfo`, `quota`) and a stand-in for `apptainer` that runs the command in a per-image Python environment and does not bind the digest sidecar. The repo under test was `new/longrange` at commit `58453c3` plus this document. Where a command needs a trained model, a real image or a real Slurm it could not be run; the substitute is named.
 
 | Section | Command | Tried on box | Note |
 |---|---|---|---|
 | 0 | `python3 --version`, `git --version`, `wget`, `unzip`, `tmux` present | yes | Python 3.10.12, git 2.34.1 |
 | 0 | `sacctmgr`, `sinfo`, `squeue`, `scontrol`, `quota`, `nvidia-smi` on a real cluster | no | the box has no Slurm daemon (fake `squeue` only); `nvidia-smi` header and `torch.cuda` checked (CUDA 13.0 driver) |
-| 1 | `git bundle list-heads`, `git clone` from the bundle, `git checkout`, `git log -1` | yes | bundle of this branch; the branch name in the document is `new/longrange` |
+| 1 | `git bundle list-heads`, `git clone` from the bundle, `git checkout`, `git log -1` | yes | earlier session; the branch name in the document is `new/longrange` |
 | 1 | `git clone` from GitHub | no | not tried; the box used a bundle |
 | 2 | `build_and_verify.sh` (six `apptainer build` runs) | no | the box has no apptainer; riskiest steps (torch-scatter source build, conda solve) are untried |
 | 2 | image digest loop over `*.sif.sha256` | yes | on dummy sidecar files |
 | 2 | lorem driver check | partially | `nvidia-smi` and `torch.cuda.is_available()` in the lorem environment (13.0); not inside an image |
-| 3 | fetch blocks of QM9, uncharacterized.txt, ANI-1x, MD22, SPICE | partially | sizes confirmed by HEAD requests; QM9 and the file list parse (3054) done earlier on the box; the full ANI-1x, MD22 and SPICE downloads were not repeated |
-| 3 | fetch blocks of every E2 data set (dimers, SN2, random charges, NaCl, Ko sets, water, dipeptides) | yes | all checksums `OK` in a scratch folder (SN2 through urllib, Ko sets unzipped) |
-| 3 | FreeSolv and Solv@TUM (clone at the pinned commit, both checksums) | yes | |
-| 3 | manifest check one-liner | partially | prints `bad:` for `e2c_random_charge` because that file is in another place on the box; the command itself ran |
-| 4 | per-image unit test loops | partially | every test file that was run passed (counts in the report); `mlip-classical` has no environment on the box, so `test_classical` was not run; with the box's stand-in for apptainer the lode loop printed `no tests ran` (a stand-in limitation: it needs the lode environment first on PATH); the real image is untried |
-| 5 | `campaign --phase phase1_export` and worker run (rMD17) | yes | 10 tasks done, `check_outputs` 10/10 |
-| 5 | exports of qm9, md22, ani1x, spice | no | rMD17 only; the export code is covered by unit tests |
-| 5.2 | E2 exporters (all 16 names) | yes | counts match the list in the section |
+| 2 | `campaign --phase phase0_smoke` (six scripts; four with `--base-images-only`), also in queue mode | partially | rendered and read: six `smoke_mlip-*.sbatch`, five of them print `cuda_available=`; not submitted or run (no real images) |
+| 3 | fetch blocks of QM9, uncharacterized.txt, ANI-1x, MD22, SPICE | partially | sizes confirmed by HEAD requests; QM9 and the file list parse (3054) done earlier; the full ANI-1x, MD22 and SPICE downloads were not repeated |
+| 3 | fetch blocks of every E2 data set (dimers, SN2, random charges, NaCl, Ko sets, water, dipeptides) | partially | all checksums `OK` in an earlier session; this session only the manifest check below was repeated |
+| 3 | manifest check one-liner | yes | `bad: []` on the box files |
+| 3 | FreeSolv and Solv@TUM (download or clone at the pinned commit, both checksums) | yes | FreeSolv fetched to `src/stage_1/FreeSolv/`; the runbook's old path `src/FreeSolv/` was wrong (the loader reads `stage_1/FreeSolv`) and is fixed; `.git/info/exclude` step tried in a scratch git repo (status 1 line before, 0 after) |
+| 4 | per-image unit test loops | partially | files added in this revision ran on the box in the `mlip-mpnn` environment (`test_eqfsa_stub` 10 passed; `test_eqfsa_conformance` 38 passed, 1 skipped, 7 xfailed; `test_gate` 17; `test_gate_deviates` 13; `test_gate_selftest` 3; `test_longrange_cli` 14; `test_protocols_cli` 12; `test_report_cli` 4; `test_repro_specs` 6; `test_run_eval_train_fraction` 3; `test_wave5b_campaign` 30; `test_hdnnp4g_cuda` 13 passed on the second run; the first run failed its SIGKILL-resume test under load average 26); `mlip-classical` has no environment on the box; the stand-in for `apptainer` does not map `/repo` paths on the command line (the loops printed `no tests ran`), so the files were run with direct paths in the `mlip-mpnn` environment; the real images are untried |
+| 5.1 | `campaign --phase phase1_export` and worker run (rMD17) | partially | earlier session: 10 tasks done, `check_outputs` 10/10; not repeated |
+| 5.1 | exports of qm9, md22, ani1x, spice | no | rMD17 only; the export code is covered by unit tests |
+| 5.2 | `longrange_cli --list` and all 17 export names on the real data | yes | counts equal the table in section 5.2 |
+| 5.2 | the count listing loop | yes | 17 lines |
 | 6 | queue render of the safety test; worker run | yes | earlier session, hard kill and resume of MACE, NequIP, Allegro, EquiformerV2, SchNet, PaiNN (results in `RUNBOOK_FULL.md` 5a) |
 | 6 | walltime signal test and `scontrol requeue` | no | the box has no `scontrol`; the log line `requeue failed ... use slurm.refill` was seen |
 | 6 | safety test for add-ons and standalone models | no | |
-| 7 | gate selftest and all gates | no | the gate runner is not merged, so no gate was evaluated |
-| 7 | G5 training and evaluation commands (4G-HDNNP, Ko C10, 2% of the training set, 1 epoch, CPU) | yes | train 431 s and evaluation 37 s, both exit 0; a full epoch on the 8,115 frames was not finished (see open item 8) |
-| 7 | G4 training and evaluation commands (MACE and MACE-RSA, random charges) | yes | 1 epoch on 20% of the training set, batch size 4, 2 layers: SR run 65 s and LR run 74 s plus evaluations; the first try failed twice (1 layer cannot be saved; batch 32 of 128-atom frames ran out of 40 GB) and the runbook now says 2 layers and batch size 4 |
-| 7 | G3 | no | blocked, gap 4; `import cace` and the cace-lr-fit clone worked |
-| 8 | `campaign --phase phase1b_tune` render, `estimate`, `tuning` | yes | render and `estimate` and `tuning` with no runs; no tuning runs |
-| 9 | `experiments.run --list`, dry-run of every id | yes | |
-| 9 | campaign renders for E4, E1 (rMD17, QM9, MD22, ANI-1x, SPICE) | yes | task counts match the section; none of these were run to completion except a 1-epoch SchNet and PaiNN on rMD17 and one E4 head |
-| 9.1 | E2 and E2k production | no | blocked, gap 2 |
-| 9.2 | E4 head run (SchNet, FreeSolv, 2 epochs) | yes | 75 s per split |
-| 10 | `aggregate`, provenance check, tarball and metrics archive, E4 table one-liner, E2 table one-liner | yes | the E2 table had 0 records (105 gaps) |
-| 11 | `reclaim`, `retry-failed`, `refill --once` | yes | |
+| 7 | `gate --selftest`, `--show-tolerances` | yes | `selftest: PASS (0 unexpected verdicts)` |
+| 7 | G4 with `--run-dir` holding `sr/` and `lr/` | partially | fixture runs written with the selftest helper: LR below SR exit 0 (PASS); LR above SR exit 4 (DEVIATES); no real G4 training this session (earlier session trained and evaluated both on 20% of random charges) |
+| 7 | G5 gate on a fixture `ko_c10` run | partially | exit 3 `reference unverified`, `blocks_production` false; four reference entries listed; `--tolerances` file marks the source `user`; `ko_ag3` fixture answers `match no G5 reference`; `hdnnp4g_wrapper --device cuda --dry-run` printed the configuration; no timed GPU run |
+| 7 | G6 GAFF with the real `database.txt` and `--freesolv-file` | yes | PASS, exit 0; with a fixture run lacking `gaff_column_test` the answer is a refusal |
+| 7 | G6 GNN on a fixture `solvation_schnet` run | partially | exit 3 (band unverified) |
+| 7 | G1, G2, G3 and G7 gate commands | partially | each gate id is covered by the selftest; no real run was gated; G3 cannot run (gap 4) |
+| 7 | G5 training and evaluation (4G-HDNNP, Ko C10, 2% of the training set, 1 epoch, CPU) | yes | earlier session: train 431 s and evaluation 37 s, exit 0; a full epoch on the 8,115 frames was not finished; the GPU path was not timed |
+| 7 | G4 training and evaluation commands (MACE and MACE-RSA, random charges) | yes | earlier session: 1 epoch on 20% of the training set, batch size 4, 2 layers: SR run 65 s and LR run 74 s plus evaluations |
+| 7 | G3 | no | blocked, gap 4; `import cace` and the cace-lr-fit clone worked earlier |
+| 8 | `campaign --phase phase1b_tune` render, `estimate`, `tuning` | yes | render (90 tasks; 80 for `mace_les lode`), `estimate` with E2 and E4 families and `--timing`, `tuning` with no runs; the skip message for E2 and E4 data sets; no tuning runs |
+| 9 | `experiments.run --list`, dry-run of every id, E3 and E5 lines | yes | |
+| 9.1 | campaign render of `phase5_e2_export`, `phase5_e2g`, `e2c`, `e2d`, `e2a`, `e2b`, `e2e`, `e2f`, `e2k`, `e2f_curve`, `e2k_sweep`, with `--queue-dir` | yes | every task count equals the table (16, 70, 70, 70, 420, 80, 320, 1120, 480, 28, 4); `--only mace_rsa` gives 1 task |
+| 9.1 | one export task script executed through the stand-in | yes | exit 0, `export already complete` |
+| 9.1 | the digest bind in the rendered scripts (sidecar present and absent) | partially | the script text was read; with the sidecar absent the warning is printed on execution; the bind itself needs a real container |
+| 9.1 | `check_outputs` per E2 phase | yes | export 16/16 complete (exit 0); train and group phases with no runs listed every run as FAIL (exit 1) |
+| 9.1 | E2 train tasks, E2f learning-curve groups and E2e queue runs through workers | no | no real image and the fake Slurm limit of four jobs is shared; a train script was read, not run |
+| 9.4 | `campaign --phase phase5_e3 --allow-deferred`, and the refusal without the flag | yes | 480 tasks; `phase5_e5` renders nothing |
+| 9.2 | E4 head run (SchNet, FreeSolv, 2 epochs) | yes | earlier session: 75 s per split |
+| 9.3 | campaign renders for E1 (rMD17, QM9, MD22, ANI-1x, SPICE) | partially | earlier session; none of these were run to completion except a 1-epoch SchNet and PaiNN on rMD17 |
+| 9.5 | Eq-FSA stub and conformance test files | partially | run with direct paths (see the section 4 row), not through `$CT exec $B ...` |
+| 10 | `aggregate` | partially | ran on fixture runs: 0 usable runs and the E2 and E4 files listed as `run name not recognized` |
+| 10 | `report.cli e2-tables`, `e4-tables`, `figures` | yes | on a tree of fixture `metrics.json` and protocol files; 4 figure files |
+| 10 | `protocols.cli learning_curve` and `cutoff_sweep` | yes | on fixture runs: protocol files written, exit 0 |
+| 10 | `protocols.cli binding_curve`, `sn2_generalization`, `dipeptide` | no | they load a trained model; covered by `test_protocols_cli` only |
+| 10 | provenance check, tarball and metrics archive | yes | earlier session |
+| 11 | `reclaim`, `retry-failed`, `refill --once` | yes | earlier session |
 | 11 | CUDA out-of-memory advice (`--extra-adapter-args`) | no | not provoked |
 
 Section 15 follows with the gaps.
 
-
 ## 15. Gaps: steps this runbook needs that the code has no command for
-Nothing here was written or worked around; each line names the module and function that would need an entry point.
-| # | Step | Where the entry point is missing | What is missing |
+Closed gaps stay in the table with what closed them; open ones name the module and function.
+| # | Step | Status | Where it stands |
 |---|---|---|---|
-| 1 | Export of the E2 data sets from the command line (section 5.2 uses Python one-liners) | `baselines/export/longrange_export.py`: `export_dimers`, `export_sn2`, `export_random_charges`, `export_nacl`, `export_ko_c10`, `export_ko_ag3`, `export_ko_nacl`, `export_ko_aumgo`, `export_water`, `export_water_rpbe`, `export_dipeptides_spice` | a `main` that takes the registry dataset name (`DatasetSpec.name`) and writes `$S/exports/<name>`, ideally as a `campaign` export phase so the queue builds them |
-| 2 | Queueing E2, E2k (and E3, E5) tasks: section 9.1 is blocked | `baselines/slurm/campaign.py` (a phase for the registry ids) calling `baselines/experiments/registry.py`: `expand`, `ExperimentTask.to_queue_task`; script text from `baselines/slurm/launch.py`: `train_commands` | `campaign --datasets` knows only qm9, rmd17, md22, spice, ani1x, freesolv, solvtum, combined; no code turns an `ExperimentTask` (with `extra_args` such as `--train-fraction` and `--r-max`) into a job script, and `experiments.run` accepts `--dry-run` only |
-| 3 | Running the E2 evaluation protocols after training (binding curve, SN2 generalization, dipeptide, learning curve, cutoff sweep) | `baselines/experiments/protocols/` (`binding_curve`, `sn2_generalization`, `dipeptide_test`, `learning_curve`, `cutoff_sweep`, `write_result`) | a command that reads a run's predictions and writes `protocol_<name>.json` next to `metrics.json` |
-| 4 | G3: evaluate the shipped cace-lr-fit checkpoint and retrain-versus-shipped comparison | `baselines/repro` (gate runner and checks) and CACE's `cace.tasks.EvaluateTask` | a script that loads `best_model.pth` or `model.pth`, scores the cace-lr-fit test split and writes a `metrics.json` the gate can read; the shipped fit scripts also expect a different folder layout (`../cace`, `../NaCl.xyz`), see G3 |
-| 5 | E2 and E4 tables and figures from the command line (section 10 uses Python one-liners) | `baselines/report/e2_tables.py: write_e2_reports`, `baselines/report/e4_tables.py: write_e4_reports`, `baselines/report/schema_reader.py: read_records` and `record_from_metrics_json`, `baselines/report/figures.py: binding_curve_figure`, `learning_curve_figure`, `cutoff_sweep_figure` | a `main` with `--runs-root` and `--out-dir`; E4 records must be built from `metrics.json` file by file (one call each) |
-| 6 | Image digests in queue-mode jobs | `baselines/slurm/launch.py` and the queue-mode script writer in `baselines/slurm/campaign.py` (`render_sbatch` has `digest_sidecar`; the queue-mode `sing()` binds none) | bind `<image>.sif.sha256` to `/opt/image_digest.txt` so `provenance.image_digest` is the real digest |
-| 7 | Smoke test of `mlip-lode` and `mlip-lorem` | `baselines/slurm/launch.py: SMOKE_IMAGES` | the two images are missing from `phase0_smoke` (their import checks exist in `_SMOKE_IMPORTS`) |
-| 8 | Run one instance of a data set (as in `check_outputs --only`) | `baselines/slurm/campaign.py` | `campaign` has `--pilot` and `--exclude` but no `--only` |
-| 9 | Estimate and tuning for E2 and E4 | `baselines/slurm/estimate.py`, `baselines/slurm/tuning.py`, `baselines/slurm/campaign.py: phase1b_tune` | cover only the five E1 families |
+| 1 | Export of the E2 data sets from the command line | closed | `baselines.export.longrange_cli` (commit c941395, `docs/export_longrange_cli.md`); also a queue phase (2b6809b) |
+| 2 | Queueing E2, E2k (and E3, E5) tasks | closed | campaign phases `phase5_e2*`, `slurm/e2_phases.py` (commit 2b6809b, `docs/slurm_wave5b.md`) |
+| 3 | Running the E2 evaluation protocols after training | closed | `baselines.experiments.protocols.cli` (c941395) and the post-steps of the train tasks and group phases (2b6809b) |
+| 4 | G3: evaluate the shipped cace-lr-fit checkpoint and retrain-versus-shipped comparison | OPEN | `baselines/repro` has the gate (`--reference-metrics`, `--mode`) but nothing writes the stored evaluation: a script that loads `best_model.pth` or `model.pth` with CACE's `cace.tasks.EvaluateTask`, scores the cace-lr-fit test split and writes a `metrics.json` the gate can read; the shipped fit scripts also expect a different folder layout (`../cace`, `../NaCl.xyz`), see G3 |
+| 5 | E2 and E4 tables and figures from the command line | closed | `baselines.report.cli` (c941395, `docs/report.md`) |
+| 6 | Image digests in queue-mode jobs | closed in code, unverified | `slurm/launch.py` and `slurm/run_local.py` bind the sidecar (2b6809b); see gap 10 |
+| 7 | Smoke test of `mlip-lode` and `mlip-lorem` | closed | `slurm/launch.py: SMOKE_IMAGES` now has six images (58453c3) |
+| 8 | Run one instance or one slice | closed | `campaign --only` and `check_outputs --only` (2b6809b) |
+| 9 | Estimate and tuning for E2 and E4 | closed as a skip | `slurm/estimate.py: experiment_families` takes E2 and E4 families with `--timing`; `slurm/tuning.py: skip_messages` says no grid exists (2b6809b); there are still no tuning grids for E2 or E4 |
+| 10 | Image digest never confirmed in a real container | OPEN | the first real run's `provenance.image_digest` must be a real digest (section 9.1); `repro/checks/runs.py: provenance_problems` accepts `UNVERIFIED-BUILD` as a digest even with `--require-image-digest` |
+| 11 | E2f learning-curve groups and E2e queue runs not run end to end | OPEN | only rendered and read here; first run needs the images |
+| 12 | E2 exports uncapped | OPEN | `export/longrange_cli.py: build_parser` has no cap flags (SN2 train 15,325 frames; other sets are small); decide whether a cap is wanted |
+| 13 | No image has been built | OPEN | section 2 |
+| 14 | Walltime signal and `scontrol requeue` untested | OPEN | section 6b |
+| 15 | SPICE file on the box is 37,485,904,252 bytes, not the 37,479,271,148 of SPICE-2.0.1 | OPEN | section 3.5 md5 check |
+| 16 | NaCl export 730 / 203 / 81 instead of an 80/20 split | OPEN | `export/longrange_export.py: export_nacl` carves the test set from the training part; open item 14 |
+| 17 | Solv@TUM license: CC BY-SA 4.0 `LICENSE` file in the repo, `unknown` in `repro/references.yaml` | OPEN | needs a human decision |
+| 18 | The commit of cace-lr-fit's CACE dependency is not recorded | OPEN | open item 9 |
+| 19 | `experiments/protocols/cli.py: build_parser` defaults `--device` to `cuda`, so a protocol step on a CPU-only machine needs `--device cpu` | OPEN | minor; the queue runs the steps on GPU nodes |
+| 20 | `report/aggregate.py: collect` reports every E2 and E4 run as `run name not recognized` | OPEN | cosmetic; the E2 and E4 tables come from `report.cli` |
+| 21 | `test_hdnnp4g_cuda.py::test_wrapper_sigkill_then_restart_on_cuda_resumes` failed once on the box under load (a kill-timing assertion) and passed on rerun | OPEN | timing-sensitive test; not a runbook command |
