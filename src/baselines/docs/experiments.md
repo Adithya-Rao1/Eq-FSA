@@ -77,12 +77,12 @@ A run is a directory with `metrics.json` (written by `run_eval`: model, seed, `e
 | `read_metrics` | cli.py:30 | `metrics.json` of a run, error naming the run when absent |
 | `load_export` | cli.py:44 | test frames and `split.json` of an export directory |
 | `predict_run` | cli.py:55 | energies and forces of the test frames from the run's model (or `--calculator`) |
-| `resolve_run` | cli.py:73 | model, seed and export directory from flags or `metrics.json`, plus the test frames |
-| `run_binding_curve` | cli.py:91 | `binding_curve` on a dimer or SN2 export |
-| `run_sn2_generalization` | cli.py:112 | `sn2_generalization` with the export's `dissimilar_counts` |
-| `run_dipeptide` | cli.py:118 | `dipeptide_test` from the `pair` frame tag |
-| `run_learning_curve` | cli.py:156 | `learning_curve` over run directories |
-| `run_cutoff_sweep` | cli.py:166 | `cutoff_sweep` over run directories named by cutoff and seed |
-| `build_parser` | cli.py:203 | one subparser per protocol |
-| `output_target` | cli.py:227 | directory and tag from `--out` (directory or protocol file name) |
-| `main` | cli.py:243 | exit 0 and the written path, or 2 with `error: ...` |
+| `resolve_run` | cli.py:74 | model, seed and export directory from flags or `metrics.json`, plus the test frames |
+| `run_binding_curve` | cli.py:92 | `binding_curve` on a dimer or SN2 export |
+| `run_sn2_generalization` | cli.py:113 | `sn2_generalization` with the export's `dissimilar_counts` |
+| `run_dipeptide` | cli.py:119 | `dipeptide_test` from the `pair` frame tag |
+| `run_learning_curve` | cli.py:157 | `learning_curve` over run directories |
+| `run_cutoff_sweep` | cli.py:167 | `cutoff_sweep` over run directories named by cutoff and seed |
+| `build_parser` | cli.py:204 | one subparser per protocol |
+| `output_target` | cli.py:228 | directory and tag from `--out` (directory or protocol file name) |
+| `main` | cli.py:244 | exit 0 and the written path, or 2 with `error: ...` |

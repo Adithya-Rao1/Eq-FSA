@@ -76,7 +76,7 @@ def test_exclude_drops_a_dataset_from_every_phase_but_keeps_smoke_tests():
     for phase in ("phase1_export", "phase2_train_calibration", "phase3_classical"):
         jobs = campaign.expand_phase(phase, datasets=("md22",), exclude=("md22:buckyball-catcher",))
         assert jobs and not any(j.dataset == "md22:buckyball-catcher" for j in jobs)
-    assert len(campaign.expand_phase("phase0_smoke", exclude=("smoke",))) == 4
+    assert len(campaign.expand_phase("phase0_smoke", exclude=("smoke",))) == 6
 
 
 def test_exclude_can_target_one_model_only():

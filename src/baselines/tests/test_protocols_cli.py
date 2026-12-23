@@ -162,3 +162,18 @@ def test_every_protocol_has_a_subcommand_with_help():
         with pytest.raises(SystemExit) as e:
             cli.build_parser().parse_args([name, "--help"])
         assert e.value.code == 0
+
+
+def test_nocharge_rows_load_their_backbone_but_keep_their_own_name(tmp_path, monkeypatch):
+    from baselines.evaluation import run_eval
+
+    seen = []
+
+    def fake_build(model, record, run_dir, device):
+        seen.append(model)
+        raise RuntimeError("stop after the name check")
+
+    monkeypatch.setattr(run_eval, "build_calculator", fake_build)
+    run = _run(tmp_path, _export(tmp_path, _dimer_frames()), model="schnet_nocharge")
+    assert cli.main(["binding_curve", "--run-dir", str(run)]) == 2
+    assert seen == ["schnet"]

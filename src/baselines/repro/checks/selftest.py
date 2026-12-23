@@ -64,7 +64,7 @@ def _cases(root: str) -> list[tuple]:
     mace = lambda e, f, p=PROVENANCE: mk("mace", "rmd17:aspirin", "rmd17_split_0_val50", {"energy_mae_meV": e, "force_mae_meV_per_A": f}, p)  # noqa: E731
     les = lambda m, f: mk(m, "random_charges", "random_80_10_10", {"force_mae_meV_per_A": f, "energy_mae_meV_per_atom": 3.0})  # noqa: E731
     cace = lambda e: mk("mace_les", "dimer_CC", "fixed_train_test", {"energy_mae_meV_per_atom": e, "force_mae_meV_per_A": 20.0})  # noqa: E731
-    ko = lambda e, f: mk("hdnnp4g", "ko_c10", "random_90_10", {"energy_mae_meV_by_charge": {"+0": e, "+1": 2.0}, "force_mae_meV_per_A": f})  # noqa: E731
+    ko = lambda e, f: mk("hdnnp4g", "ko_c10", "random_90_10", {"energy_mae_meV_by_charge": {"+0": e, "+1": 2.0}, "force_mae_meV_per_A": f, "force_mae_meV_per_A_by_charge": {"+0": f, "+1": f}})  # noqa: E731
     gnn = lambda r, tamper=False: mk("mace", "freesolv", None, {"rmse_kcal_per_mol": r}, split_kind="random", gaff_column_test=_stored(root, tamper))  # noqa: E731
     db = write_database(os.path.join(root, "database.txt"))
     short = write_database(os.path.join(root, "short.txt"), 10)

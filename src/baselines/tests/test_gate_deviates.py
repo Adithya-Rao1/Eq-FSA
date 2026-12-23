@@ -20,7 +20,7 @@ def _g1(tmp_path, mae, name="r"):
 
 
 def _ko(tmp_path, energy_total, force, name="ko"):
-    return write_run(str(tmp_path), name, "hdnnp4g", "ko_c10", "random_90_10", {"energy_mae_meV_by_charge": {"+0": energy_total, "+1": 2.0}, "force_mae_meV_per_A": force})
+    return write_run(str(tmp_path), name, "hdnnp4g", "ko_c10", "random_90_10", {"energy_mae_meV_by_charge": {"+0": energy_total, "+1": 2.0}, "force_mae_meV_per_A": force, "force_mae_meV_per_A_by_charge": {"+0": force, "+1": force}})
 
 
 def _rc(root, name, model, force, dataset="random_charges"):

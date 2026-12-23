@@ -86,7 +86,7 @@ def test_standalone_runs_in_every_train_phase_family_when_named(model):
 
 
 def test_smoke_phase_adds_the_images_of_named_standalone_models_only():
-    assert [j.image for j in campaign.expand_phase("phase0_smoke")] == list(launch.SMOKE_IMAGES)
+    assert [j.image for j in campaign.expand_phase("phase0_smoke", all_images=False)] == list(launch.SMOKE_IMAGES)
     named = [j.image for j in campaign.expand_phase("phase0_smoke", models=("lode", "lorem", "hdnnp4g"))]
     assert named == [*launch.SMOKE_IMAGES, "mlip-lode", "mlip-lorem"]
     for image in wave3.NEW_IMAGES:

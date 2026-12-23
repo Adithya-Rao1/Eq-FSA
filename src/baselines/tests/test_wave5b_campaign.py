@@ -150,7 +150,7 @@ def test_only_filters_by_model_dataset_and_experiment():
     assert campaign.expand_phase("phase5_e2e", only=("E2a",)) == []
     e1 = campaign.expand_phase("phase2_train_calibration", models=("mace", "schnet"), datasets=("rmd17",), only=("mace", "rmd17:aspirin"))
     assert {(j.model, j.dataset) for j in e1} == {("mace", "rmd17:aspirin")}
-    assert len(campaign.expand_phase("phase0_smoke", only=("mace",))) == 4  # smoke tests are kept
+    assert len(campaign.expand_phase("phase0_smoke", only=("mace",))) == 6  # smoke tests are kept
     assert {j.model for j in campaign.expand_phase("phase4_e4_heads", only=("E4", "solvation_mace"))} == {"solvation_mace"}
     assert campaign.expand_phase("phase4_e4_heads", only=("E1",)) == []
 
@@ -202,10 +202,10 @@ def test_sbatch_template_has_the_same_digest_behavior(tmp_path):
     assert '--bind "$DIGEST_SIDECAR:/opt/image_digest.txt:ro"' in text and "no digest sidecar" in text and ".no_image_digest" in text
 
 
-def test_smoke_defaults_stay_four_and_all_images_adds_lode_and_lorem(tmp_path):
-    assert [j.image for j in campaign.expand_phase("phase0_smoke")] == list(campaign.SMOKE_IMAGES)
-    assert [j.image for j in campaign.expand_phase("phase0_smoke", all_images=True)][-2:] == ["mlip-lode", "mlip-lorem"]
-    out, q = _queue(tmp_path, "phase0_smoke", "--all-images")
+def test_smoke_defaults_include_lode_and_lorem_and_base_images_only_drops_them(tmp_path):
+    assert [j.image for j in campaign.expand_phase("phase0_smoke", all_images=False)] == list(campaign.SMOKE_IMAGES)
+    assert [j.image for j in campaign.expand_phase("phase0_smoke")][-2:] == ["mlip-lode", "mlip-lorem"]
+    out, q = _queue(tmp_path, "phase0_smoke")
     scripts = sorted(p.name for p in (out / "phase0_smoke").glob("*.sbatch"))
     assert "smoke_mlip-lode.sbatch" in scripts and "smoke_mlip-lorem.sbatch" in scripts and len(scripts) == 6
     assert (out / "submit_phase0_smoke.sh").is_file() and not _all(q)

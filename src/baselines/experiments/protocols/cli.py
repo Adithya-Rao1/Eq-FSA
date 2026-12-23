@@ -55,6 +55,7 @@ def load_export(data_dir: str) -> tuple[list, dict]:
 def predict_run(args, run_dir: str, record: dict, frames: list) -> tuple[np.ndarray, list]:
     from baselines.evaluation.evaluate import predict
     from baselines.evaluation.run_eval import build_calculator
+    from baselines.slurm.wave4 import backbone
 
     if args.calculator:
         import importlib
@@ -63,7 +64,7 @@ def predict_run(args, run_dir: str, record: dict, frames: list) -> tuple[np.ndar
         calculator = getattr(importlib.import_module(module), func)()
     else:
         try:
-            calculator = build_calculator(args.model, record, run_dir, args.device)
+            calculator = build_calculator(backbone(args.model), record, run_dir, args.device)
         except Exception as e:  # noqa: BLE001 - any load failure means the run has no usable model
             raise CliError(f"cannot load a {args.model} model from {run_dir}: {type(e).__name__}: {e}") from e
     pred = predict(calculator, frames)

@@ -31,7 +31,7 @@ def _render(job, epochs=1, extra="", time=None, repo=REPO):
 
 def test_job_counts_match_the_hand_derived_matrix():
     n = lambda phase, **kw: len(campaign.expand_phase(phase, **kw))  # noqa: E731
-    assert n("phase0_smoke") == 4
+    assert n("phase0_smoke") == 6
     assert n("phase1_export") == 1 + RMD17_COUNT + MD22_COUNT + 1 + 1  # qm9, rmd17, md22, spice, ani1x
     assert n("phase2_train_calibration") == N_MODELS * (1 + RMD17_COUNT + MD22_COUNT) * SEEDS == 540
     assert n("phase2_train_spice") == N_MODELS * SEEDS
@@ -155,7 +155,7 @@ def test_gpu_directives_only_on_gpu_jobs():
 
 def test_smoke_script_checks_the_right_imports_per_image():
     scripts = {j.image: _render(j) for j in campaign.expand_phase("phase0_smoke")}
-    assert set(scripts) == {"mlip-legacy", "mlip-mpnn", "mlip-transformer", "mlip-classical"}
+    assert set(scripts) == {"mlip-legacy", "mlip-mpnn", "mlip-transformer", "mlip-classical", "mlip-lode", "mlip-lorem"}
     assert "baselines.trainers.schnetpack_wrapper" in scripts["mlip-legacy"]
     assert "baselines.trainers.fairchem_wrapper" in scripts["mlip-transformer"]
     assert "openmmforcefields" in scripts["mlip-classical"] and "torch" not in scripts["mlip-classical"]  # that image has no torch

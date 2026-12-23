@@ -156,9 +156,9 @@ def expand_phase(
     phase: str, seeds: tuple[int, ...] = DEFAULT_SEEDS, spice_file: str = SPICE_FILENAME, ani1x_file: str = ANI1X_FILENAME,
     models: tuple[str, ...] | None = None, datasets: tuple[str, ...] | None = None, pilot: bool = False, cpu_partition: str = PARTITION["cpu"],
     gpu_partition: str | None = None, caps: dict[str, Caps] | None = None, exclude: tuple[str, ...] = (),
-    tune_scope: str = "short", tune_epochs: int | None = None, only: tuple[str, ...] = (), allow_deferred: bool = False, all_images: bool = False,
+    tune_scope: str = "short", tune_epochs: int | None = None, only: tuple[str, ...] = (), allow_deferred: bool = False, all_images: bool = True,
 ) -> list[Job]:
-    """only: model, dataset id and experiment id filters (see slurm.only_filter); allow_deferred renders E3/E5; all_images smoke-tests mlip-lode and mlip-lorem too."""
+    """only: model, dataset id and experiment id filters (see slurm.only_filter); allow_deferred renders E3/E5; all_images (default) smoke-tests mlip-lode and mlip-lorem too."""
     if phase not in ALL_PHASES:
         raise ValueError(f"unknown phase {phase!r}; expected one of {sorted(ALL_PHASES)}")
     if e2_phases.is_e2_phase(phase):
@@ -388,7 +388,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--only", nargs="+", default=[], metavar="MODEL|DATASET|ID",
                    help="keep only these models (mace), dataset ids (rmd17:aspirin, sn2) and experiment ids (E2c); alternatives within a kind, AND across kinds; smoke tests are kept")
     p.add_argument("--allow-deferred", action="store_true", help="render the deferred ids E3 and E5 (phase5_e3, phase5_e5); never part of a default run")
-    p.add_argument("--all-images", action="store_true", help="phase0_smoke: also smoke-test mlip-lode and mlip-lorem")
+    p.add_argument("--base-images-only", dest="all_images", action="store_false", help="phase0_smoke: skip mlip-lode and mlip-lorem")
     p.add_argument("--chain", type=int, default=1, help="submit this many dependent copies of each job (5-day walltime cap)")
     p.add_argument("--time", default=None, help="override the partition's default walltime")
     p.add_argument("--repo-dir", default=None, help="Burgundy path of this repo checkout (default: <scratch-root>/Eq-FSA)")

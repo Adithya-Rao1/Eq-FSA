@@ -6,6 +6,7 @@ import pytest
 pytest.importorskip("ase")
 torch = pytest.importorskip("torch")
 
+from ase import Atoms  # noqa: E402
 from ase.calculators.calculator import all_changes  # noqa: E402
 
 from baselines.evaluation import evaluate as ev  # noqa: E402
@@ -79,3 +80,18 @@ def test_evaluation_without_charge_has_no_charge_breakdown(tmp_path):
     truth = {0.0: (0.0, np.zeros((3, 3))), 1.0: (1.0, np.zeros((3, 3)))}
     assert "energy_mae_meV_by_charge" not in ev.evaluate_file(OffsetCalc(truth), str(path))
     assert ENERGY_KEY in read_extxyz(str(path))[0].info
+
+
+def test_force_error_is_broken_down_by_charge_with_atom_weighting():
+    def frame(n, charge):
+        atoms = Atoms("H" * n, positions=np.zeros((n, 3)))
+        atoms.info[ENERGY_KEY], atoms.info[CHARGE_KEY] = 0.0, charge
+        atoms.arrays["REF_forces"] = np.zeros((n, 3))
+        return atoms
+
+    frames = [frame(3, -1.0), frame(2, 1.0), frame(2, 1.0)]
+    forces = [np.full((3, 3), 0.01), np.full((2, 3), 0.03), np.full((2, 3), 0.05)]
+    out = ev.score(frames, np.zeros(3), forces)
+    assert out["force_mae_meV_per_A_by_charge"] == pytest.approx({"-1": 10.0, "+1": 40.0}, abs=1e-9)
+    assert out["force_mae_meV_per_A"] == pytest.approx((9 * 10.0 + 12 * 40.0) / 21, abs=1e-9)
+    assert "force_mae_meV_per_A_by_charge" not in ev.score([frame(2, 0.0)], np.zeros(1), [np.zeros((2, 3))])

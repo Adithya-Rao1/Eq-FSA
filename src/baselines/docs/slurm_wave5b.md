@@ -29,7 +29,7 @@ Interface assumed with `wave5b-b` (read from its branch, commit c941395):
 
 Image digest: a queue task binds `<image>.sif.sha256` to `/opt/image_digest.txt` when the file exists at run time. Without it the script prints a warning and binds an empty file, so `provenance.image_digest` is empty instead of the image's baked placeholder. The sbatch template does the same.
 
-`--only` takes model names, dataset ids and experiment ids (`E1`, `E2c`, `E4`); alternatives within a kind, AND across kinds; smoke tests are kept. `check_outputs` and `run_local` use the same filter. `--all-images` adds `mlip-lode` and `mlip-lorem` to `phase0_smoke`; in queue mode the smoke tests are rendered as sbatch scripts with `submit_phase0_smoke.sh`. `estimate` accepts the families `e2a` ... `e2k` and `e4` (runs = data sets x sweep points x seeds, only the models of that experiment) and lists every missing timing; `tuning` prints what it skips.
+`--only` takes model names, dataset ids and experiment ids (`E1`, `E2c`, `E4`); alternatives within a kind, AND across kinds; smoke tests are kept. `check_outputs` and `run_local` use the same filter. `phase0_smoke` covers six images including `mlip-lode` and `mlip-lorem` (`--base-images-only` drops them); in queue mode the smoke tests are rendered as sbatch scripts with `submit_phase0_smoke.sh`. `estimate` accepts the families `e2a` ... `e2k` and `e4` (runs = data sets x sweep points x seeds, only the models of that experiment) and lists every missing timing; `tuning` prints what it skips.
 
 | Function | Location | Implements |
 |---|---|---|
@@ -49,4 +49,4 @@ Image digest: a queue task binds `<image>.sif.sha256` to `/opt/image_digest.txt`
 | `apply_only` | `slurm/only_filter.py:36` | filtered job list, smoke tests kept |
 | `experiment_families` | `slurm/estimate.py:26` | estimate families of E2 and E4: runs per model and seed, models |
 | `skip_messages` | `slurm/tuning.py:53` | what a tuning request skips and why |
-| `expand_phase` | `slurm/campaign.py:155` | all phases, with `only`, `allow_deferred`, `all_images` |
+| `expand_phase` | `slurm/campaign.py:155` | all phases, with `only`, `allow_deferred`, `all_images` (default on) |

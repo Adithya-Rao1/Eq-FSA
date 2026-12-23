@@ -142,13 +142,13 @@ Tolerance precedence is the `--tolerances` file (source user), a `tolerance` fie
 | `identity_refusals` | `repro/checks/rules.py:22` | model, dataset or split of the run does not match the spec |
 | `reference_refusals` | `repro/checks/rules.py:33` | reference not verified or without a numeric value |
 | `measure` | `repro/checks/rules.py:42` | run metric converted to the reference unit |
-| `base_check` | `repro/checks/rules.py:60` | check record shell with its refusals |
-| `within` | `repro/checks/rules.py:78` | absolute or relative band around a reference value (G1, G2, G5) |
-| `band` | `repro/checks/rules.py:96` | measured value inside a lower and upper bound (G6 GNN) |
-| `compare_keys` | `repro/checks/rules.py:112` | common MAE and RMSE keys of two runs |
-| `exact` | `repro/checks/rules.py:127` | all common keys equal within a relative tolerance (G3 evaluation and retrain) |
-| `regression` | `repro/checks/rules.py:152` | no key above the baseline by more than the relative threshold (G7) |
-| `paired` | `repro/checks/rules.py:169` | LR force MAE below SR force MAE, optional ratio factor, reference ratio as context (G4) |
+| `base_check` | `repro/checks/rules.py:61` | check record shell with its refusals |
+| `within` | `repro/checks/rules.py:79` | absolute or relative band around a reference value (G1, G2, G5) |
+| `band` | `repro/checks/rules.py:97` | measured value inside a lower and upper bound (G6 GNN) |
+| `compare_keys` | `repro/checks/rules.py:113` | common MAE and RMSE keys of two runs |
+| `exact` | `repro/checks/rules.py:128` | all common keys equal within a relative tolerance (G3 evaluation and retrain) |
+| `regression` | `repro/checks/rules.py:153` | no key above the baseline by more than the relative threshold (G7) |
+| `paired` | `repro/checks/rules.py:170` | LR force MAE below SR force MAE, optional ratio factor, reference ratio as context (G4) |
 | `Run.model` | `repro/checks/runs.py:24` | model name of the metrics file |
 | `Run.dataset` | `repro/checks/runs.py:28` | dataset id of the metrics file |
 | `Run.split` | `repro/checks/runs.py:32` | split name, or `split_kind` for solvation runs |
@@ -185,5 +185,5 @@ Tolerance precedence is the `--tolerances` file (source user), a `tolerance` fie
 | `attach` | `repro/checks/reasons.py:32` | copies comparability, note and caveats into each reference entry (`unclassified` when missing) |
 | `describe` | `repro/checks/reasons.py:47` | ratio, direction, `suspiciously_better`, comparability and `possible_reasons` of one miss |
 | `blocks_production` | `repro/checks/report.py:14` | true for FAIL and integrity refusals, false for DEVIATES, PASS and refusals about the reference or tolerance |
-| `deviates` | `repro/checks/rules.py:67` | check record with status DEVIATES and the `describe` fields |
+| `deviates` | `repro/checks/rules.py:68` | check record with status DEVIATES and the `describe` fields |
 | `resolve_g4_dirs` | `repro/gate.py:29` | (LR dir, SR dir) from `--sr-run-dir` or from a `--run-dir` holding `lr/` and `sr/` |

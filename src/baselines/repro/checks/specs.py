@@ -49,7 +49,7 @@ def _build() -> dict[str, Spec]:
             s[f"G4-{group}-{kind}-energy"] = Spec("G4", "paired", models, dataset, ENERGY_PER_ATOM)
     for tag, charge, n_atoms in (("c10h2", "+0", 12), ("c10h3p", "+1", 13)):
         s[f"G5-{tag}-4g-energy"] = Spec("G5", "within", ("hdnnp4g",), "ko_c10", ENERGY_PER_ATOM, n_atoms=n_atoms, charge=charge)
-        s[f"G5-{tag}-4g-force"] = Spec("G5", "within", ("hdnnp4g",), "ko_c10", FORCE)
+        s[f"G5-{tag}-4g-force"] = Spec("G5", "within", ("hdnnp4g",), "ko_c10", FORCE, n_atoms=n_atoms, charge=charge)
     return s
 
 

@@ -77,6 +77,10 @@ def score(
         diff = np.concatenate([(np.asarray(p) - a.arrays[FORCES_KEY]).ravel() for p, a in zip(pred_forces, frames)]) * EV_TO_MEV
         out["force_mae_meV_per_A"] = float(np.mean(np.abs(diff)))
         out["force_rmse_meV_per_A"] = _rms(diff)
+        if np.any(charges != 0):
+            sizes = np.array([len(a) * 3 for a in frames])
+            owner = np.repeat(charges, sizes)
+            out["force_mae_meV_per_A_by_charge"] = {f"{q:+g}": float(np.mean(np.abs(diff[owner == q]))) for q in np.unique(charges)}
         out["n_force_components"] = int(diff.size)
     return out
 

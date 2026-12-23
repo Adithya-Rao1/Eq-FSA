@@ -43,7 +43,8 @@ def measure(run: Run, spec: Spec, unit: str) -> dict:
     """The run's metric converted to `unit`; KeyError when the metric is absent, UnitError when no conversion exists."""
     section = run.metrics.get(spec.section) or {}
     if spec.charge is not None:
-        key, raw_unit = "energy_mae_meV_by_charge", "meV"
+        key = "force_mae_meV_per_A_by_charge" if spec.key == FORCE else "energy_mae_meV_by_charge"
+        raw_unit = unit_of_key(key.removesuffix("_by_charge"))
         raw = (section.get(key) or {}).get(spec.charge)
         label = f"{spec.section}.{key}[{spec.charge}]"
     else:
