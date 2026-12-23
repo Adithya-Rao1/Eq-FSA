@@ -83,7 +83,7 @@ def build_database(data_dir: str, out_dir: str, charge: str = "none") -> dict:
     for name in ("train", "val", "test"):
         atoms_list, props = [], []
         for a in frames[name]:
-            atoms_list.append(Atoms(numbers=a.get_atomic_numbers(), positions=a.get_positions(), pbc=False))
+            atoms_list.append(Atoms(numbers=a.get_atomic_numbers(), positions=a.get_positions(), cell=a.cell.array, pbc=a.pbc))
             p = {ENERGY: np.array([a.info[ENERGY_KEY]], dtype=np.float64)}
             if has_forces:
                 p[FORCES] = np.asarray(a.arrays[FORCES_KEY], dtype=np.float64)

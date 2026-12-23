@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 
@@ -9,6 +8,7 @@ import numpy as np
 
 from baselines.adapters.dataset_loading import load_splits
 from baselines.export.extxyz import ENERGY_KEY, FORCES_KEY, write_extxyz
+from baselines.export.record import finish_record, new_seen, sha256_file, track
 
 SPLIT_NAMES = ("train", "val", "test")
 
@@ -21,19 +21,14 @@ def _subsample(n: int, max_n: int | None, seed: int) -> list[int]:
 
 
 def _frames(dataset, indices: list[int], seen: dict | None = None):
-    # seen (optional) accumulates the element set and the distinct compositions of what is actually written.
+    # seen (optional) accumulates the element set, compositions, charges and periodicity of what is actually written.
     for i in indices:
         item = dataset[i]
         forces = item.get("forces")
-        if seen is not None:
-            numbers = sorted(item["atomic_numbers"].tolist())
-            seen["elements"].update(numbers)
-            seen["compositions"].add(tuple(numbers))
         smiles = item.get("smiles")
         charge = item.get("charge")
-        if charge is not None and seen is not None:
-            seen["charges"].add(float(charge))
-        yield {
+        cell, pbc = item.get("cell"), item.get("pbc")
+        frame = {
             # Datasets with a molecular graph (SPICE) carry an atom-mapped SMILES; the classical force-field baseline needs it per frame.
             "tags": {"smiles": smiles} if isinstance(smiles, str) else None,
             "atomic_numbers": item["atomic_numbers"].tolist(),
@@ -41,15 +36,13 @@ def _frames(dataset, indices: list[int], seen: dict | None = None):
             "energy": float(item["energy"]),
             "forces": forces.double().numpy() if forces is not None else None,
             "charge": float(charge) if charge is not None else None,
+            # dataset cells hold lattice vectors as columns (contract Batch); extxyz wants rows
+            "cell": np.asarray(cell, dtype=np.float64).T if cell is not None else None,
+            "pbc": np.asarray(pbc, dtype=bool) if cell is not None and pbc is not None else None,
         }
-
-
-def _sha256(path: str) -> str:
-    digest = hashlib.sha256()
-    with open(path, "rb") as f:
-        for block in iter(lambda: f.read(1 << 20), b""):
-            digest.update(block)
-    return digest.hexdigest()
+        if seen is not None:
+            track(seen, frame)
+        yield frame
 
 
 def export_splits(
@@ -62,7 +55,7 @@ def export_splits(
         "dataset": dataset, "split": split, "data_root": data_root, "units": {"energy": "eV", "length": "Angstrom", "forces": "eV/Angstrom"},
         "keys": {"energy": ENERGY_KEY, "forces": FORCES_KEY}, "subset_seed": subset_seed, "splits": {},
     }
-    seen: dict = {"elements": set(), "compositions": set(), "charges": set()}
+    seen = new_seen()
     for name, ds in zip(SPLIT_NAMES, splits):
         kept = _subsample(len(ds), limits[name], subset_seed)
         path = os.path.join(out_dir, f"{name}.xyz")
@@ -70,16 +63,9 @@ def export_splits(
         has_forces = bool(written) and "forces" in ds[kept[0]]
         record["splits"][name] = {
             "file": f"{name}.xyz", "n_source": len(ds), "n": written, "max_n": limits[name], "has_forces": has_forces,
-            "indices": kept if written != len(ds) else "all", "sha256": _sha256(path),
+            "indices": kept if written != len(ds) else "all", "sha256": sha256_file(path),
         }
-    # Wrappers need the element list up front 
-    from ase.data import chemical_symbols
-
-    record["atomic_numbers"] = sorted(seen["elements"])
-    record["species"] = [chemical_symbols[z] for z in record["atomic_numbers"]]
-    record["fixed_composition"] = len(seen["compositions"]) <= 1
-    if seen["charges"]:
-        record["charge_states"] = sorted(seen["charges"])
+    finish_record(record, seen)
     with open(os.path.join(out_dir, "split.json"), "w") as f:
         json.dump(record, f, indent=1)
     return record
