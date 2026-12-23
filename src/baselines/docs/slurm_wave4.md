@@ -26,6 +26,6 @@ The standalone baselines 4G-HDNNP, LODE and LOREM (`slurm/wave3.py`; images `mli
 | `extra_problems` | `slurm/output_rules.py:39` | add-on and head rules applied by `check_outputs.check_job` |
 | `placeholder_timings` | `slurm/estimate.py:25` | add-on minutes per epoch = measured base minutes x guessed cost factor |
 | `is_standalone` | `slurm/wave3.py:24` | name is one of hdnnp4g, lode, lorem |
-| `resources_for` | `slurm/wave3.py:27` | placeholder resource class of a standalone model, the given default otherwise |
-| `walltime` | `slurm/wave3.py:32` | placeholder walltime of a standalone model (None elsewhere) |
+| `resources_for` | `slurm/wave3.py:28` | placeholder resource class of a standalone model, the given default otherwise |
+| `walltime` | `slurm/wave3.py:33` | placeholder walltime of a standalone model (None elsewhere) |
 | `points` | `slurm/standalone_grids.py:16` | one-at-a-time grid points of the standalone wrappers (4G-HDNNP r-cut and hidden; LODE smearing, n-radial-lr, r-cut; LOREM cutoff and num-features; batch size in the full scope) |
