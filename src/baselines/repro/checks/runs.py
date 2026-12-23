@@ -97,8 +97,8 @@ def provenance_problems(metrics: dict, allow_dirty: bool, require_image_digest: 
         warnings.append("git_dirty is true; allowed by --allow-dirty (local test only)")
     if not p.get("data_checksum"):
         refusals.append("provenance has no data_checksum")
-    if not p.get("image_digest"):
-        (refusals if require_image_digest else warnings).append("provenance has no image_digest")
+    if not p.get("image_digest") or p.get("image_digest") == "UNVERIFIED-BUILD":
+        (refusals if require_image_digest else warnings).append("provenance has no real image_digest")
     if train_fraction(p.get("config") or {}) < 1.0:
         refusals.append("run used --train-fraction < 1: not a reproduction of the published training set")
     return refusals, warnings

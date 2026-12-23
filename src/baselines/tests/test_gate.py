@@ -164,6 +164,7 @@ def test_refusal_unverified_dirty_missing_provenance_nonfinite_and_mismatch(tmp_
     cut = _g1(tmp_path, 14.0, "tf", provenance={**PROVENANCE, "config": {"train_fraction": fraction}})
     assert "train-fraction" in gate.run_gate("G1", cut)["reasons"][0]
     assert _verdict("G1", _g1(tmp_path, 14.0, "dg", provenance={**PROVENANCE, "image_digest": None}), require_image_digest=True) == REFUSED
+    assert _verdict("G1", _g1(tmp_path, 14.0, "dgu", provenance={**PROVENANCE, "image_digest": "UNVERIFIED-BUILD"}), require_image_digest=True) == REFUSED
 
 
 def test_unit_conversion_and_loud_failure_on_a_mismatch(tmp_path):
