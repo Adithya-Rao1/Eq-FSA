@@ -11,7 +11,9 @@ Rules fixed so far:
 Status words: **DONE** runs today, **LOADER** needs a dataset loader and export, **CODE** needs new code, **LOCATE** the data file is not yet confirmed, **ASK** needs your decision (last section). Items marked (unverified) were not confirmed against a primary source and must be checked before use.
 
 Latest decisions (override anything below that disagrees):
-- The 8 long-range sets stay as listed; OE62 is dropped; 4G-HDNNP stays as a baseline.
+- The long-range sets are E2a-E2g (E2h phosphorene exfoliation is dropped: its reference curve is not in the public data); OE62 is dropped; 4G-HDNNP stays as a baseline.
+- SN2 uses the full dataset (all 452,709 frames, all halogens, fragments kept). We do not reproduce RSA's F/I subset or compare against RSA's published numbers: every comparison is our own benchmark of our models on our data.
+- Gate G4 (RSA random charges and liquid NaCl, short range vs long range at equal receptive field) passes on our own runs when the long-range model beats the short-range one on force MAE; RSA's published values are context only and do not set the pass magnitude.
 - SN2: 90/10 split with train and test kept dissimilar (design in `PLAN_WAVES.md` section 4).
 - Solvation: FreeSolv's bundled GAFF column only, no alchemical runs; COSMO-RS and xtb are deferred until an ORCA 6 license is confirmed.
 - Charge: SpookyNet-style charge embedding for SchNet and PaiNN, plus a "no charge input" row.
