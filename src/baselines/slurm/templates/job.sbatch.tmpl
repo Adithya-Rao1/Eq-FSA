@@ -44,6 +44,10 @@ REPO_REAL="$(readlink -f "$TPL_REPO_DIR")"
 BINDS=(--no-home --bind "$SCRATCH_REAL:$TPL_SCRATCH_ROOT" --bind "$REPO_REAL:/repo:ro")
 if [[ -r "$DIGEST_SIDECAR" ]]; then
     BINDS+=(--bind "$DIGEST_SIDECAR:/opt/image_digest.txt:ro")
+else
+    echo "WARNING: no digest sidecar $DIGEST_SIDECAR; provenance.image_digest will be empty" >&2
+    : > "$WORKDIR/.no_image_digest"
+    BINDS+=(--bind "$WORKDIR/.no_image_digest:/opt/image_digest.txt:ro")
 fi
 sing() {
     srun "$CONTAINER_BIN" exec $TPL_NV_FLAG "${BINDS[@]}" --pwd "$WORKDIR" "$IMAGE" "$@"

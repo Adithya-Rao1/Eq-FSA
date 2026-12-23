@@ -8,7 +8,7 @@ Registry of the paper experiment ids (E1-E5) and the `run` CLI that prints each 
 | `DatasetSpec.name` | `registry.py:107` | export-style dataset name, `<key>_<split>` (E1 adds the campaign cap suffix) |
 | `ExperimentTask.task_id` | `registry.py:203` | `<id>__<model>_<dataset><sweep>_s<seed>` |
 | `ExperimentTask.line` | `registry.py:207` | one dry-run line: model, dataset, split, seed, resource, sweep, charge handling, protocol |
-| `ExperimentTask.to_queue_task` | `registry.py:212` | `taskqueue.Task` with the caller-supplied script, log, requires and marker |
+| `ExperimentTask.to_queue_task` | `registry.py:212` | `taskqueue.Task` with the caller-supplied script, log, requires and marker; the caller is `slurm/e2_phases.py:queue_task` (phases `phase5_e2a` ... `phase5_e2k`) |
 | `load_manifest` | `registry.py:219` | reads `data/manifests/e2_longrange.json` |
 | `check_manifest` | `registry.py:224` | every manifest path of a dataset exists with the dataset's manifest id, else `RegistryError` |
 | `check_pair` | `registry.py:234` | rejects scalar/energy-force, periodic and missing-label (`ModelInfo.requires` against `DatasetSpec.provides`) mismatches; returns the charge handling of the pair |
