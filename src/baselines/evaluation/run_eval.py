@@ -108,6 +108,14 @@ def provenance_block(data_dir: str, record: dict, config: dict) -> dict:
     return provenance(data_checksum(data_dir, record), config)
 
 
+def read_train_fraction(run_dir: str) -> dict | None:
+    path = os.path.join(run_dir, "train_fraction.json")
+    if not os.path.isfile(path):
+        return None
+    with open(path) as f:
+        return json.load(f)
+
+
 def evaluate_run(model: str, data_dir: str, run_dir: str, device: str = "cuda", seed: int | None = None, out_path: str | None = None) -> dict:
     with open(os.path.join(data_dir, "split.json")) as f:
         record = json.load(f)
@@ -123,7 +131,10 @@ def evaluate_run(model: str, data_dir: str, run_dir: str, device: str = "cuda", 
     result["eval_time_s"] = round(time.time() - t0, 1)
     result["environment"] = run_environment(device)
     result.update(read_train_time(run_dir) or {})
-    result["provenance"] = provenance_block(data_dir, record, {"model": model, "seed": seed, "device": device, "data_dir": data_dir, "run_dir": run_dir})
+    config = {"model": model, "seed": seed, "device": device, "data_dir": data_dir, "run_dir": run_dir}
+    if (fraction := read_train_fraction(run_dir)) is not None:
+        config["train_fraction"] = fraction
+    result["provenance"] = provenance_block(data_dir, record, config)
     if out_path:
         os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
         tmp = f"{out_path}.tmp"
