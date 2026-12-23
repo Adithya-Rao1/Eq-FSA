@@ -466,7 +466,7 @@
    "path": "longrange/e2b/sn2_reactions.npz",
    "size": 119254567,
    "md5": "bc0f4c8a9736f6df30ae3d9214f05225",
-   "sha256": null,
+   "sha256": "4f29288ae728c4362b7820d36059ae8505baf2efd44146009c7d96bfdddae25e",
    "source_url": "https://zenodo.org/api/records/2605341/files/sn2_reactions.npz/content",
    "license": "CC BY 4.0 (Zenodo record)",
    "note": "452709 structures, elements H C F Cl Br I (README); not downloaded, sha256 to be recorded on first fetch",
