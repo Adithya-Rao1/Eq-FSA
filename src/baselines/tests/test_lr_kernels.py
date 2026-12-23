@@ -104,3 +104,26 @@ def test_autograd_forces_match_finite_differences():
     err = (force - fd).abs().max().item()
     print(f"force vs finite difference max error {err:.3e}, max |F| {force.abs().max().item():.3f}")
     assert torch.isfinite(force).all() and err < 1e-7
+
+
+def test_autograd_strain_derivative_matches_finite_differences():
+    pos, q, gi, cell = _nacl()
+    g = torch.Generator().manual_seed(2)
+    pos = pos + 0.1 * torch.randn(pos.shape, generator=g, dtype=DT)
+    cfg = EwaldConfig(alpha=1.6)
+
+    def energy(eps):
+        f = torch.eye(3, dtype=DT) + 0.5 * (eps + eps.T)
+        return ewald_energy(pos @ f, q, gi, cell @ f, cfg)[0]
+
+    eps0 = 0.02 * torch.randn(3, 3, generator=g, dtype=DT).requires_grad_(True)
+    (grad,) = torch.autograd.grad(energy(eps0), eps0)
+    h, fd = 1e-6, torch.zeros(3, 3, dtype=DT)
+    for i in range(3):
+        for j in range(3):
+            d = torch.zeros(3, 3, dtype=DT)
+            d[i, j] = h
+            fd[i, j] = (energy(eps0.detach() + d) - energy(eps0.detach() - d)) / (2 * h)
+    err = (grad - fd).abs().max().item()
+    print(f"strain derivative max |autograd - fd| {err:.3e}, max |fd| {fd.abs().max().item():.3e}")
+    assert err < 1e-6 * fd.abs().max().item()

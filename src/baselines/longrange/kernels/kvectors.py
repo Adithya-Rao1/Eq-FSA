@@ -18,8 +18,7 @@ def reciprocal_lattice(cell: torch.Tensor) -> torch.Tensor:
 
 
 @torch.no_grad()
-def kvector_grid(cell: torch.Tensor, k_cutoff: float, half_space: bool = True) -> KGrid:
-    """All k = G n with 0 < |k| <= k_cutoff; half_space keeps one of each +-k pair (weight 2 in sums)."""
+def _select_modes(cell: torch.Tensor, k_cutoff: float, half_space: bool) -> tuple[torch.Tensor, torch.Tensor]:
     recip = reciprocal_lattice(cell)
     n_max = torch.floor(k_cutoff * cell.norm(dim=-2) / (2.0 * math.pi)).amax(dim=0).long().tolist()
     axes = [torch.arange(-n, n + 1, device=cell.device) for n in n_max]
@@ -31,6 +30,11 @@ def kvector_grid(cell: torch.Tensor, k_cutoff: float, half_space: bool = True) -
         n0, n1, n2 = n_vec.unbind(-1)
         mask = mask & ((n0 > 0) | ((n0 == 0) & (n1 > 0)) | ((n0 == 0) & (n1 == 0) & (n2 > 0)))[None]
     order = torch.argsort((~mask).to(torch.uint8), dim=1, stable=True)
-    m_max = int(mask.sum(1).amax())
-    idx = order[:, :m_max]
-    return KGrid(torch.gather(kvecs, 1, idx[..., None].expand(-1, -1, 3)), torch.gather(mask, 1, idx))
+    idx = order[:, : int(mask.sum(1).amax())]
+    return n_vec[idx].to(cell.dtype), torch.gather(mask, 1, idx)
+
+
+def kvector_grid(cell: torch.Tensor, k_cutoff: float, half_space: bool = True) -> KGrid:
+    """All k = G n with 0 < |k| <= k_cutoff; half_space keeps one of each +-k pair (weight 2 in sums). Differentiable in cell."""
+    n_sel, mask = _select_modes(cell, k_cutoff, half_space)
+    return KGrid(torch.einsum("bij,bmj->bmi", reciprocal_lattice(cell), n_sel), mask)
