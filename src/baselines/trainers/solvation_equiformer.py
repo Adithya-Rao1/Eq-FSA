@@ -26,7 +26,7 @@ class EqV2Cfg:
     ffn_hidden_channels: int = 64
     lmax: int = 3
     mmax: int = 2
-    grid_resolution: int = 12
+    grid_resolution: int = 24
     edge_channels: int = 64
     num_distance_basis: int = 64
     avg_num_nodes: float = 15.0

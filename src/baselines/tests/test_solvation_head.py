@@ -64,7 +64,8 @@ def make_head() -> SolvationHead:
 
 def rotation(gen: torch.Generator) -> torch.Tensor:
     q, r = torch.linalg.qr(torch.randn(3, 3, generator=gen))
-    return q * torch.sign(torch.diagonal(r))
+    q = q * torch.sign(torch.diagonal(r))
+    return q if torch.linalg.det(q) > 0 else q * torch.tensor([-1.0, 1.0, 1.0])
 
 
 def test_output_invariant_to_rotation_translation_permutation():

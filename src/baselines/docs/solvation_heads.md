@@ -61,3 +61,5 @@ Scalar-target heads that fine-tune each baseline on solvation free energy dG (kc
 | `add_args` | `trainers/solvation_equiformer.py:65` | `--num-layers`, `--sphere-channels`, `--max-radius` |
 | `build_extractor` | `trainers/solvation_equiformer.py:72` | extractor from CLI arguments |
 | `main` | `trainers/solvation_equiformer.py:76` | EquiformerV2 solvation CLI |
+
+EquiformerV2 invariance, measured: the backbone is exactly invariant to proper rotations (1e-14 in float64 at grid_resolution 32) but only to SO(3), not O(3): mirror images give different outputs (3.4e-5 head output, 2e-3 in a node feature on one fixture molecule), so tests must draw rotations with det +1. The remaining error is aliasing of the pointwise grid MLP on the S2 grid, which falls with `grid_resolution` (float64, lmax 2: 9e-7 at 8, 1.4e-8 at 12, 2e-10 at 18, 1e-15 at 32; lmax 3 default config at 24: 5e-10); in float32 the floor is 1.2e-7, so the test tolerance is 1e-6.
