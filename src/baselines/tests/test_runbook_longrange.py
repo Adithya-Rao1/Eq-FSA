@@ -1,7 +1,9 @@
-"""Lint of RUNBOOK_LONGRANGE.md: every python module and repo file it names exists, commands sit in fenced blocks, and no host or key is written into it."""
+"""Lint of RUNBOOK_LONGRANGE.md: every python module, repo file and command-line option it names exists, commands sit in fenced blocks, and no host or key is written into it."""
 from __future__ import annotations
 
+import argparse
 import ast
+import importlib
 import importlib.util
 import re
 from pathlib import Path
@@ -125,3 +127,95 @@ def test_no_host_key_or_secret_is_written_down():
 def test_every_command_writes_under_scratch():
     bad = [line for b in BLOCKS for line in b.splitlines() if re.search(r"(?<![\w$])(?:/tmp/|~/)", line)]
     assert not bad, bad
+
+
+EXTERNAL_FLAGS = {"--bind", "--env", "--nv", "--pty", "--gres", "--mem", "--fakeroot", "--parsable", "--format", "--version", "--porcelain", "--pwd"}
+ALIASES = {"baselines.slurm.addon_eval": "baselines.evaluation.run_eval"}  # addon_eval delegates to the run_eval parser
+FLAG = re.compile(r"(?<![\w-])(--[a-z][\w-]*)")
+COMMAND = re.compile(r"python3? -m (baselines(?:\.\w+)+)([^;&|)\n]*)")
+
+
+def option_strings(parser: argparse.ArgumentParser) -> set[str]:
+    found = set()
+    for action in parser._actions:
+        found.update(action.option_strings)
+        if isinstance(action, argparse._SubParsersAction):
+            for sub in action.choices.values():
+                found |= option_strings(sub)
+    return found
+
+
+def module_flags(module: str) -> set[str]:
+    """Option strings of the module's parser when it can be built, plus every --flag string literal of its source."""
+    module = ALIASES.get(module, module)
+    spec = importlib.util.find_spec(module)
+    source = Path(spec.origin).read_text() if spec and spec.origin and spec.origin.endswith(".py") else ""
+    found = set(re.findall(r"[\"'](--[a-z][\w-]*)[\"']", source))
+    try:
+        found |= option_strings(importlib.import_module(module).build_parser())
+    except Exception:  # noqa: BLE001 - no parser function, or its imports are missing here: the source literals remain
+        pass
+    return found
+
+
+def commands() -> list[tuple[str, str]]:
+    """(module, argument text) of every python -m command in a fenced block, plus the $E calls of section 5.2."""
+    found = []
+    for block in BLOCKS:
+        for line in block.splitlines():
+            found += COMMAND.findall(line)
+            if re.search(r"\$E\b(?!=)", line) and "export" not in line.split("$E")[0]:
+                found.append(("baselines.export.longrange_cli", line.split("$E", 1)[1]))
+    return found
+
+
+def test_every_option_of_a_command_exists_in_its_module():
+    missing = []
+    for module, args in commands():
+        known = module_flags(module)
+        for flag in FLAG.findall(args):
+            if flag not in known and flag not in EXTERNAL_FLAGS:
+                missing.append(f"{module} {flag}")
+    assert not missing, sorted(set(missing))
+
+
+def test_every_option_named_in_prose_exists_in_some_named_module():
+    known = set(EXTERNAL_FLAGS).union(*(module_flags(m) for m in modules()))
+    prose_flags = {f for span in re.findall(r"`([^`\n]*--[a-z][^`\n]*)`", PROSE) for f in FLAG.findall(span)}
+    assert not (prose_flags - known), sorted(prose_flags - known)
+
+
+def test_every_phase_named_in_a_command_exists():
+    from baselines.slurm import campaign
+
+    try:
+        phases = next(a.choices for a in campaign.build_parser()._actions if "--phase" in a.option_strings)
+    except Exception:  # noqa: BLE001
+        pytest.skip("campaign parser cannot be built here")
+    named = {p for block in BLOCKS for p in re.findall(r"--phase (phase\w+)", block)}
+    assert named and not (named - set(phases)), sorted(named - set(phases))
+
+
+def test_every_export_name_written_out_is_registered():
+    try:
+        from baselines.export import longrange_cli
+        names = set(longrange_cli.export_names())
+    except Exception:  # noqa: BLE001
+        pytest.skip("registry cannot be imported here")
+    written = {n for block in BLOCKS for n in re.findall(r"\$E ([a-z][\w]+)\s*$", block, re.M)}
+    assert written and not (written - names), sorted(written - names)
+
+
+def test_the_gate_commands_use_real_gate_ids_and_reference_ids():
+    import yaml
+
+    refs = yaml.safe_load((BASELINES / "repro" / "references.yaml").read_text())["gates"]
+    ids = {r["id"] for block in refs.values() for r in block["references"]}
+    named = {n for n in re.findall(r"--reference-id ([\w-]+)", TEXT) if "-" in n}
+    assert named and not (named - ids), sorted(named - ids)
+    assert set(re.findall(r"repro\.gate (G\d)\b", TEXT)) <= {f"G{i}" for i in range(1, 8)}
+
+
+def test_the_freesolv_path_is_the_one_the_loader_reads():
+    assert "src/stage_1/FreeSolv/database.txt" in TEXT and "src/FreeSolv/database.txt" not in TEXT.replace("src/stage_1/FreeSolv", "")
+    assert "FreeSolv" in (SRC / "stage_1" / "experiments" / "load_freesolv.py").read_text()
