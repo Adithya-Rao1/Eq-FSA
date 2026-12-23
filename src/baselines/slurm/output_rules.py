@@ -1,10 +1,10 @@
-"""Completeness rules of the add-on and E4 run directories: final model files and the provenance block of metrics.json."""
+"""Completeness rules of the add-on, standalone and E4 run directories: final model files and the provenance block of metrics.json."""
 from __future__ import annotations
 
 import json
 import os
 
-from baselines.slurm import wave4
+from baselines.slurm import wave3, wave4
 
 PROVENANCE_KEYS = ("git_sha", "image_digest", "data_checksum", "config")
 TRAIN_DONE = "TRAIN_DONE"
@@ -20,6 +20,8 @@ def final_files(model: str) -> list[str]:
         return [TRAIN_DONE, SPK_BEST_MODEL]
     if wave4.is_solvation(model):
         return [SOLVATION_CKPT]
+    if wave3.is_standalone(model):
+        return list(wave3.FINAL_FILES[model])
     return []
 
 
@@ -35,7 +37,7 @@ def provenance_problems(metrics_path: str) -> list[str]:
 
 
 def extra_problems(model: str, run_dir: str) -> list[str]:
-    if not (wave4.is_addon(model) or wave4.is_solvation(model)):
+    if not (wave4.is_addon(model) or wave4.is_solvation(model) or wave3.is_standalone(model)):
         return []
     problems = [f"missing {name}" for name in final_files(model) if not os.path.exists(os.path.join(run_dir, name))]
     metrics = os.path.join(run_dir, "metrics.json")

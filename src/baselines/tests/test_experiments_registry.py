@@ -19,6 +19,7 @@ from baselines.slurm.taskqueue import Task
 
 SEEDS = 5
 N_BASE, N_ADDON, N_NOCHARGE, N_SOLV = 6, 6, 2, 6
+N_LR, N_HD = 2, 1  # LODE and LOREM on every E2 set; 4G-HDNNP on E2e only
 
 
 def n(exp_id):
@@ -30,15 +31,15 @@ def test_seeds_are_the_campaign_seeds():
 
 
 def test_counts_by_hand():
-    assert n("E2c") == (N_BASE + N_ADDON) * 1 * SEEDS == 60
-    assert n("E2g") == (N_BASE + N_ADDON) * 1 * SEEDS == 60
+    assert n("E2c") == (N_BASE + N_ADDON + N_LR) * 1 * SEEDS == 70
+    assert n("E2g") == (N_BASE + N_ADDON + N_LR) * 1 * SEEDS == 70
     assert n("E4") == N_SOLV * (2 + 3 + 3) * SEEDS == 240
     assert n("E2k") == N_BASE * 4 * SEEDS * 4 == 480  # six baselines, E2c, E2d, water, water_rpbe x 4 cutoffs
-    assert n("E2b") == (N_BASE + N_ADDON + N_NOCHARGE) * 1 * SEEDS == 70
-    assert n("E2a") == (N_BASE + N_ADDON) * 6 * SEEDS == 360
+    assert n("E2b") == (N_BASE + N_ADDON + N_LR + N_NOCHARGE) * 1 * SEEDS == 80
+    assert n("E2a") == (N_BASE + N_ADDON + N_LR) * 6 * SEEDS == 420
     # charge-varying: ko_c10, ko_ag3 (with no-charge rows); not charge-varying: ko_nacl (+1 in every frame), ko_aumgo (neutral, periodic)
-    assert n("E2e") == (N_BASE + N_ADDON + N_NOCHARGE) * 2 * SEEDS + (N_BASE + N_ADDON) * 2 * SEEDS == 260
-    assert n("E2f") == (N_BASE + N_ADDON) * 2 * SEEDS * 8 == 960
+    assert n("E2e") == (N_BASE + N_ADDON + N_LR + N_HD + N_NOCHARGE) * 2 * SEEDS + (N_BASE + N_ADDON + N_LR + N_HD) * 2 * SEEDS == 320
+    assert n("E2f") == (N_BASE + N_ADDON + N_LR) * 2 * SEEDS * 8 == 1120
     assert n("E1") == (N_BASE + N_ADDON) * (10 + 7 + 1 + 1 + 1) * SEEDS == 1200
     assert n("E3") == (N_BASE + N_ADDON) * 2 * SEEDS * 4 == 480
 

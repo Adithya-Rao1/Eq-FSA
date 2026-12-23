@@ -1,0 +1,44 @@
+# Singularity definition of the LODE baseline image: torch 2.5.0 (cu124 wheel), featomic, torch-pme and the metatensor stack; pins mirror the Lambda box venv mlip-lode.
+
+Bootstrap: docker
+From: python:3.10-slim-bookworm
+
+%post
+    set -eu
+
+    pip install --no-cache-dir "torch==2.5.0+cu124" --index-url https://download.pytorch.org/whl/cu124 --extra-index-url https://pypi.org/simple
+
+    pip install --no-cache-dir \
+        numpy==2.2.6 \
+        scipy==1.15.3 \
+        ase==3.29.0 \
+        PyYAML==6.0.5 \
+        h5py==3.16.0 \
+        rdkit==2026.9.2 \
+        pytest==9.2.0 \
+        featomic==0.6.7 \
+        featomic-torch==0.7.6 \
+        torch-pme==0.6.0 \
+        metatensor-core==0.2.6 \
+        metatensor-operations==0.5.0 \
+        metatensor-torch==0.10.8 \
+        metatomic-torch==0.1.19 \
+        metatomic-ase==0.1.4 \
+        vesin==0.6.2
+
+    mkdir -p /opt
+    echo "UNVERIFIED-BUILD" > /opt/image_digest.txt
+
+%environment
+    export LC_ALL=C
+    export PYTHONPATH=/work/src:${PYTHONPATH:-}
+    export NVIDIA_VISIBLE_DEVICES=all
+    export CUDA_CACHE_DISABLE=0
+
+%labels
+    Project EqFSA
+    Family mlip-lode
+    Contains torch-2.5.0+cu124 featomic-0.6.7 featomic-torch-0.7.6 torch-pme-0.6.0 metatensor-torch-0.10.8 metatomic-torch-0.1.19
+
+%help
+    EqFSA LODE baseline container (python -m baselines.trainers.lode_wrapper); the repo is bind-mounted at run time like the other images.

@@ -9,7 +9,7 @@ from typing import Optional, Tuple
 from baselines.config.caps import load_caps
 from baselines.datasets.splits import RMD17_MOLECULES
 from baselines.slurm.hparams import DEFAULT_DIR as DEFAULT_HPARAMS_DIR, resolve as resolve_hparams
-from baselines.slurm import tuning, wave4
+from baselines.slurm import tuning, wave3, wave4
 from baselines.slurm.launch import (
     CLASSICAL_FORCEFIELDS, CLASSICAL_IMAGE, EXPORT_IMAGE, MODEL_SPECS, SMOKE_IMAGES, all_specs, classical_commands, export_commands, render_sbatch,
     render_worker_sbatch, smoke_commands, train_commands, write_script,
@@ -151,7 +151,7 @@ def expand_phase(
         raise ValueError(f"unknown phase {phase!r}; expected one of {sorted(ALL_PHASES)}")
     if phase == wave4.E4_PHASE:
         return _drop_excluded(wave4.expand_e4(seeds, models, datasets, pilot, gpu_partition), exclude)
-    addons = tuple(m for m in (models or ()) if wave4.is_addon(m))  # add-ons run only when named in --models
+    addons = tuple(m for m in (models or ()) if wave4.is_addon(m) or wave3.is_standalone(m))  # add-ons and standalone baselines run only when named in --models
     wanted = lambda family: datasets is None or family in datasets  # noqa: E731
     caps_for = lambda family: (caps if caps is not None else CAPS).get(family, NO_CAPS)  # noqa: E731
     jobs: list[Job] = []
@@ -160,8 +160,9 @@ def expand_phase(
     gpu = lambda kind: gpu_partition or PARTITION[kind]  # noqa: E731
 
     if phase == "phase0_smoke":
+        extra = tuple(dict.fromkeys(all_specs()[m].image for m in addons if all_specs()[m].image not in SMOKE_IMAGES))  # images of named standalone baselines
         return [Job(phase, "smoke_test", image, "-", "smoke", "smoke", gpu("smoke"), 0, None, "imports the wrappers and checks torch.cuda")
-                for image in SMOKE_IMAGES]
+                for image in (*SMOKE_IMAGES, *extra)]
 
     if phase == "phase1_export":
         for family in DATASET_FAMILIES:
@@ -252,14 +253,15 @@ def job_hparams(job: Job, hparams_dirs: list[str] | None, cli_epochs: int | None
 def render_job(job: Job, scratch_root: str, repo_dir: str, epochs: int, extra_adapter_args: str, time: str | None) -> str:
     _, run_dir, image = job_layout(job, scratch_root)
     commands = job_commands(job, scratch_root, epochs, extra_adapter_args)
-    common = dict(partition=job.partition, image=image, run_dir=run_dir, scratch_root=scratch_root, repo_dir=repo_dir, time=time)
+    common = dict(partition=job.partition, image=image, run_dir=run_dir, scratch_root=scratch_root, repo_dir=repo_dir, time=time or wave3.walltime(job.model))
     if job.job_type == "smoke_test":
         return render_sbatch(job_name=f"eqfsa_{job.run_name}", commands=commands, smoke=True, **SMOKE_RESOURCES, **common)
     if job.job_type == "export":
         return render_sbatch(job_name=f"eqfsa_{job.run_name}", commands=commands, **CPU_RESOURCES, **common)
     if job.job_type == "classical":
         return render_sbatch(job_name=f"eqfsa_classical_{job.run_name}", commands=commands, **CPU_RESOURCES, **common)
-    return render_sbatch(job_name=f"eqfsa_{job.model}_{job.phase}", commands=commands, **wave4.resources_for(job.model, GPU_RESOURCES), **common)
+    return render_sbatch(job_name=f"eqfsa_{job.model}_{job.phase}", commands=commands,
+                       **wave3.resources_for(job.model, wave4.resources_for(job.model, GPU_RESOURCES)), **common)
 
 
 FAMILY_PRIORITY = {"rmd17": 1, "qm9": 2, "md22": 3, "ani1x": 4, "spice": 5}  # cheapest first: the order the benchmark is run in

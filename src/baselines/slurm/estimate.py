@@ -14,6 +14,10 @@ EPOCH_MINUTES = {
 # PLACEHOLDERS until a timed run: add-on minutes per epoch = the measured base-model minutes times a guessed cost factor of the long-range term.
 ADDON_COST_FACTOR = {"les": 1.3, "rsa": 1.6, "ewald": 1.5}
 ADDON_MODELS = tuple(f"{base}_{kind}" for base in ("mace", "painn") for kind in ADDON_COST_FACTOR)
+# PLACEHOLDERS until a timed run: standalone baselines (4G-HDNNP, LODE, LOREM) = guessed minutes per epoch per 1000 training frames times the provisional training-set size.
+STANDALONE_MIN_PER_KFRAME = {"hdnnp4g": 1.0, "lode": 0.6, "lorem": 0.4}
+STANDALONE_TRAIN_KFRAMES = {"qm9": 110.0, "rmd17": 0.95, "md22": 6.0, "ani1x": 100.0, "spice": 200.0}
+STANDALONE_MODELS = tuple(STANDALONE_MIN_PER_KFRAME)
 INSTANCES = {"qm9": 1, "rmd17": 10, "md22": 7, "ani1x": 1, "spice": 1}
 MODELS = ("schnet", "painn", "nequip", "allegro", "mace", "equiformerv2")
 
@@ -25,6 +29,9 @@ def placeholder_timings(measured: dict[tuple[str, str], float]) -> dict[tuple[st
         for (m, family), minutes in measured.items():
             if m == base:
                 out[(model, family)] = minutes * ADDON_COST_FACTOR[kind]
+    for model, per_kframe in STANDALONE_MIN_PER_KFRAME.items():
+        for family, kframes in STANDALONE_TRAIN_KFRAMES.items():
+            out[(model, family)] = per_kframe * kframes
     return out
 
 
@@ -55,9 +62,11 @@ def estimate(epochs: dict[str, int], seeds: int, gpus: int, timings: dict[tuple[
 
 def render(result: dict, gpus: int) -> str:
     lines = [f"{'model':14}{'family':8}{'runs':>6}{'epochs':>8}{'min/epoch':>11}{'GPU-hours':>11}"]
-    lines += [f"{m + ('*' if m in ADDON_MODELS else ''):14}{f:8}{r:>6}{e:>8}{mi:>11.1f}{h:>11.1f}" for m, f, r, e, mi, h in result["rows"]]
+    lines += [f"{m + ('*' if m in ADDON_MODELS + STANDALONE_MODELS else ''):14}{f:8}{r:>6}{e:>8}{mi:>11.1f}{h:>11.1f}" for m, f, r, e, mi, h in result["rows"]]
     if any(m in ADDON_MODELS for m, *_ in result["rows"]):
         lines.append("* add-on rows use placeholder timings (base model minutes times ADDON_COST_FACTOR), not measurements")
+    if any(m in STANDALONE_MODELS for m, *_ in result["rows"]):
+        lines.append("* standalone rows use guessed minutes per 1000 training frames (STANDALONE_MIN_PER_KFRAME), not measurements")
     lines.append(f"total {result['gpu_hours']:.0f} GPU-hours over the combinations with a timing = {result['wall_hours'] / 24:.1f} days on {gpus} GPUs "
                  f"(perfect packing; queue waits, evaluation and failed attempts are extra)")
     if result["unknown"]:
@@ -71,7 +80,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     p.add_argument("--seeds", type=int, default=5)
     p.add_argument("--gpus", type=int, default=8)
     p.add_argument("--timing", nargs="*", default=[], metavar="MODEL:FAMILY=MIN", help="minutes per epoch, overriding/adding to the built-in pilot numbers")
-    p.add_argument("--models", nargs="+", default=list(MODELS), help=f"add-ons ({', '.join(ADDON_MODELS)}) use placeholder timings")
+    p.add_argument("--models", nargs="+", default=list(MODELS), help=f"add-ons ({', '.join(ADDON_MODELS)}) and standalone models ({', '.join(STANDALONE_MODELS)}) use placeholder timings")
     a = p.parse_args(argv)
     timings = {**placeholder_timings(EPOCH_MINUTES), **EPOCH_MINUTES}
     for key, value in parse_pairs(a.timing, float).items():

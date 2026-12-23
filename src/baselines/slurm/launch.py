@@ -51,6 +51,10 @@ _SMOKE_IMPORTS = {
     "mlip-transformer": "import torch; print('cuda_available=', torch.cuda.is_available()); import fairchem.core; "
                         "import baselines.trainers.fairchem_wrapper",
     "mlip-classical": "import openmm, openff.toolkit, openmmforcefields, rdkit; import baselines.classical.run",
+    "mlip-lode": "import torch; print('cuda_available=', torch.cuda.is_available()); import featomic.torch, torchpme, metatensor.torch, metatomic.torch; "
+                 "import baselines.trainers.lode_wrapper",
+    "mlip-lorem": "import torch; print('cuda_available=', torch.cuda.is_available()); import metatrain.experimental.lorem, torchpme, metatomic_ase; "
+                  "import baselines.trainers.lorem_wrapper",
 }
 
 
@@ -59,9 +63,10 @@ def q(value: object) -> str:
 
 
 def all_specs() -> dict[str, ModelSpec]:
+    from baselines.slurm.wave3 import STANDALONE_SPECS
     from baselines.slurm.wave4 import ADDON_SPECS, NOCHARGE_SPECS, SOLVATION_SPECS
 
-    return {**MODEL_SPECS, **ADDON_SPECS, **NOCHARGE_SPECS, **SOLVATION_SPECS}
+    return {**MODEL_SPECS, **ADDON_SPECS, **STANDALONE_SPECS, **NOCHARGE_SPECS, **SOLVATION_SPECS}
 
 
 def _check_model(model: str) -> ModelSpec:

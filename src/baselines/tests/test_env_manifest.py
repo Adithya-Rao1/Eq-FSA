@@ -306,3 +306,21 @@ def test_write_passes_repo_dir_through(monkeypatch, tmp_path):
     monkeypatch.setattr(env_manifest, "_run", _fake_run_factory({}, calls))
     env_manifest.write(str(tmp_path), repo_dir="/pinned/repo")
     assert any(cmd[:3] == ["git", "-C", "/pinned/repo"] for cmd in calls)
+
+
+_CONTAINERS = Path(__file__).resolve().parents[1] / "containers"
+_IMAGES = ("mlip-legacy", "mlip-mpnn", "mlip-transformer", "mlip-classical", "mlip-lode", "mlip-lorem")
+
+
+@pytest.mark.parametrize("image", _IMAGES)
+def test_every_image_definition_writes_the_placeholder_digest_where_the_manifest_reads_it(image):
+    text = (_CONTAINERS / f"{image}.def").read_text()
+    assert f'echo "UNVERIFIED-BUILD" > {env_manifest._CONTAINER_DIGEST_FILE}' in text and "PYTHONPATH=/work/src" in text
+
+
+def test_build_script_covers_exactly_the_images_with_a_definition_except_the_unbuilt_foundation_one():
+    import re
+
+    built = re.search(r"^IMAGES=\((.*)\)$", (_CONTAINERS / "build_and_verify.sh").read_text(), re.M).group(1).split()
+    defined = sorted(p.stem for p in _CONTAINERS.glob("*.def"))
+    assert sorted(built) == sorted(_IMAGES) and sorted(set(defined) - set(built)) == ["mlip-foundation"]

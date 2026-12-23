@@ -349,19 +349,67 @@ licenses:
     license: BSD-3-Clause
     source_url: https://github.com/lab-cosmo/torch-pme
     verified: true
-    notes: "GitHub API license field."
+    notes: "GitHub API license field; torch-pme 0.6.0 package metadata (License-Expression) read on the Lambda box also says BSD-3-Clause."
   featomic:
     kind: code
     license: BSD-3-Clause
     source_url: https://github.com/metatensor/featomic
     verified: true
-    notes: "GitHub API license field."
+    notes: "GitHub API license field; featomic 0.6.7 and featomic-torch 0.7.6 package metadata (License-Expression) read on the Lambda box also say BSD-3-Clause."
   metatrain:
     kind: code
     license: BSD-3-Clause
     source_url: https://github.com/metatensor/metatrain
     verified: true
-    notes: "GitHub API license field."
+    notes: "GitHub API license field; metatrain 2026.5 package metadata (License-Expression) read on the Lambda box also says BSD-3-Clause."
+  metatomic-torch:
+    kind: code
+    license: BSD-3-Clause
+    source_url: https://github.com/metatensor/metatomic
+    verified: true
+    notes: "metatomic-torch 0.1.19 and 0.1.21 package metadata (License-Expression) read on the Lambda box; metatomic-ase 0.1.4 and 0.1.5 say BSD-3-Clause too."
+  metatensor-torch:
+    kind: code
+    license: BSD-3-Clause
+    source_url: https://github.com/metatensor/metatensor
+    verified: true
+    notes: "metatensor-torch 0.10.8 and 0.10.9 and metatensor-core 0.2.6 and 0.2.7 package metadata (License-Expression) read on the Lambda box."
+  LOREM paper:
+    kind: paper
+    license: CC-BY-4.0
+    source_url: https://arxiv.org/abs/2507.19382
+    verified: true
+    notes: "License line of the arXiv abstract page (Creative Commons Attribution 4.0)."
+  LOREM JAX code:
+    kind: code and data
+    license: CC-BY-4.0
+    source_url: https://doi.org/10.5281/zenodo.17789350
+    verified: true
+    notes: "Zenodo API record 17789350: one archive (anon-tmlr-archive.zip, 252 MB, code and data of the paper), license field cc-by-4.0. The archive was not opened or used; the baseline runs the metatrain torch port."
+  LODE paper (Grisafi and Ceriotti 2019):
+    kind: paper
+    license: arXiv non-exclusive distribution license
+    source_url: https://arxiv.org/abs/1909.04512
+    verified: true
+    notes: "License line of the arXiv abstract page; the JCP version (doi 10.1063/1.5128375) has no license in its Crossref record. Cite and recompute; do not copy figures."
+  LODE paper (Huguenin-Dumittan et al. 2023):
+    kind: paper
+    license: arXiv non-exclusive distribution license
+    source_url: https://arxiv.org/abs/2308.13208
+    verified: true
+    notes: "License line of the arXiv abstract page. Cite and recompute; do not copy figures."
+  n2p2:
+    kind: code
+    license: GPL-3.0-or-later
+    source_url: https://github.com/CompPhysVienna/n2p2
+    verified: true
+    notes: "README license section reads GPL version 3 or any later version; the LICENSE file is the GPL v3 text. Whether n2p2 implements 4G-HDNNP was not confirmed. Nothing is used from it."
+  Ko et al. 2021 paper (4G-HDNNP):
+    kind: paper
+    license: CC-BY-4.0
+    source_url: https://doi.org/10.1038/s41467-020-20427-2
+    verified: true
+    notes: "Crossref license URL and Europe PMC (PMC7811002) both say CC BY 4.0."
   openCOSMO-RS:
     kind: code
     license: unknown
@@ -407,9 +455,9 @@ licenses:
   RuNNer (4G-HDNNP):
     kind: code
     license: GPL-3.0
-    source_url: https://arxiv.org/abs/2009.06484
-    verified: false
-    notes: "The Ko et al. preprint says RuNNer is freely available under GPL3; the repository was not checked. PLAN_WAVES W3-A must find a maintained implementation and its license."
+    source_url: https://gitlab.com/runner-suite/runner2
+    verified: true
+    notes: "GitLab project runner-suite/runner2: LICENSE is the GPL v3 text, README says GNU General Public License, the GitLab API reports GPL-3.0+. Nothing was copied from it."
   Ewald message passing (Kosmala et al.):
     kind: code
     license: unknown
