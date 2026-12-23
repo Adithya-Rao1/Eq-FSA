@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds, sha256-digests, and smoke-tests each of this project's 4 baseline Singularity images (mlip-legacy, mlip-mpnn, mlip-transformer, mlip-classical). 
+# Builds, sha256-digests, and smoke-tests each of this project's 6 baseline Singularity images (mlip-legacy, mlip-mpnn, mlip-transformer, mlip-classical, mlip-lode, mlip-lorem). 
 # Singularity 3.7 build command syntax: https://docs.sylabs.io/guides/3.7/user-guide/build_a_container.html
 # Works with apptainer or singularity. Uses `sudo` when passwordless sudo is available, otherwise `--fakeroot`
 # Images, digests and the build cache go under $SCRATCH_ROOT (default $HOME/scratch).
@@ -24,7 +24,7 @@ if sudo -n true 2>/dev/null; then BUILD_PREFIX=(sudo -E); BUILD_FLAGS=(); else B
 if command -v nvidia-smi >/dev/null 2>&1; then NV=(--nv); else NV=(); fi
 
 # mlip-foundation (tier 3: MACE-MP/OFF, Orb, UMA) was dropped from the comparison; its .def is kept but not built.
-IMAGES=(mlip-legacy mlip-mpnn mlip-transformer mlip-classical)
+IMAGES=(mlip-legacy mlip-mpnn mlip-transformer mlip-classical mlip-lode mlip-lorem)
 
 # One import check per library each image is supposed to carry, plus the shared torch/cuda check run separately below.
 declare -A SMOKE_IMPORTS=(
@@ -32,6 +32,8 @@ declare -A SMOKE_IMPORTS=(
   [mlip-mpnn]="import nequip; import allegro; import mace; import h5py; import rdkit; import pytest"
   [mlip-transformer]="import fairchem.core; from fairchem.core.models.equiformer_v2.equiformer_v2 import EquiformerV2Backbone; import torch_geometric, torch_scatter, torch_sparse, torch_cluster; import h5py; import rdkit; import pytest"
   [mlip-classical]="import openmm, openff.toolkit, openmmforcefields, rdkit, ase, pytest, shutil; assert shutil.which('antechamber') and shutil.which('sqm'), 'AmberTools missing from PATH'; from openff.toolkit import Molecule; m = Molecule.from_smiles('CCO'); m.generate_conformers(n_conformers=1); m.assign_partial_charges('am1bcc')"
+  [mlip-lode]="import featomic, featomic.torch, torchpme, metatensor.torch, metatomic.torch, vesin, h5py, rdkit, pytest, ase, scipy, yaml"
+  [mlip-lorem]="import metatrain, metatrain.experimental.lorem, torchpme, metatensor.torch, metatomic.torch, metatomic_ase, vesin, h5py, rdkit, pytest, ase, scipy, yaml"
   [mlip-foundation]="import mace; import orb_models; import fairchem; import huggingface_hub; import pytest"
 )
 

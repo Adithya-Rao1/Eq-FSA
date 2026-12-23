@@ -11,8 +11,11 @@ from baselines.evaluation.evaluate import evaluate_file
 
 BASE_MODELS = ("schnet", "painn", "nequip", "allegro", "mace", "equiformerv2")
 ADDON_MODELS = tuple(f"{base}_{kind}" for base in ("mace", "painn") for kind in ("les", "rsa", "ewald"))
-MODELS = BASE_MODELS + ADDON_MODELS
+STANDALONE_MODELS = ("hdnnp4g", "lode", "lorem")
+MODELS = BASE_MODELS + ADDON_MODELS + STANDALONE_MODELS
 EVAL_SPLITS = ("val", "test")
+VERSIONED_PACKAGES = ("torch", "mace-torch", "nequip", "allegro", "schnetpack", "fairchem-core", "ase",
+                      "metatrain", "metatomic-torch", "metatomic-ase", "metatensor-torch", "torch-pme", "featomic")  # recorded when installed
 
 
 def build_calculator(model: str, record: dict, run_dir: str, device: str):
@@ -23,6 +26,10 @@ def build_calculator(model: str, record: dict, run_dir: str, device: str):
 
         w = importlib.import_module(f"baselines.trainers.{model}")  # glue modules expose load_calculator
         return w.load_calculator(w.final_model_path(run_dir) if model.startswith("mace") else run_dir, device)
+    if model in STANDALONE_MODELS:
+        import importlib
+
+        return importlib.import_module(f"baselines.trainers.{model}_wrapper").load_calculator(run_dir, device)  # lazy: each needs its own image
     if model in ("schnet", "painn"):
         from baselines.trainers import schnetpack_wrapper as w
 
@@ -44,7 +51,7 @@ def _versions() -> dict:
     from importlib import metadata
 
     out = {}
-    for name in ("torch", "mace-torch", "nequip", "allegro", "schnetpack", "fairchem-core", "ase"):
+    for name in VERSIONED_PACKAGES:
         try:
             out[name] = metadata.version(name)
         except metadata.PackageNotFoundError:

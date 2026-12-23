@@ -9,7 +9,7 @@ from typing import Optional
 
 from baselines.experiments.protocols import schema as protocol_schema
 from baselines.slurm import campaign
-from baselines.slurm import wave4
+from baselines.slurm import wave3, wave4
 from baselines.slurm.launch import all_specs
 from baselines.slurm.taskqueue import Task
 
@@ -40,10 +40,17 @@ class ModelInfo:
     periodic: bool = True
     cutoff_flag: str = ""
     extra_args: str = ""
+    requires: tuple = ()  # labels the dataset export must carry, e.g. "atomic_charges"
 
     @property
     def in_launch(self) -> bool:
         return self.name in all_specs()
+
+
+STANDALONE_CHARGE = {"hdnnp4g": ("qeq", "total charge enters the charge-equilibration constraint"), "lode": ("ignored", "no total-charge input"),
+                     "lorem": ("ignored", "no total-charge input in metatrain's lorem")}
+STANDALONE_CUTOFF = {"hdnnp4g": "--r-cut", "lode": "--r-cut", "lorem": "--cutoff"}
+STANDALONE_REQUIRES = {"hdnnp4g": ("atomic_charges",)}  # the 4G-HDNNP needs per-atom reference charges; LODE and LOREM fit energies and forces only
 
 
 def _models() -> dict[str, ModelInfo]:
@@ -56,6 +63,10 @@ def _models() -> dict[str, ModelInfo]:
         cutoff = "--cutoff" if sp or base == "equiformerv2" else "--r-max"
         if wave4.is_solvation(name):
             out[name] = ModelInfo(name, spec.image, wave4.head_module(name), "solvation_head", "ignored", "neutral solutes", task="scalar", periodic=False)
+        elif wave3.is_standalone(name):
+            charge, note = STANDALONE_CHARGE[name]
+            out[name] = ModelInfo(name, spec.image, spec.module, "standalone", charge, note, cutoff_flag=STANDALONE_CUTOFF[name],
+                                  requires=STANDALONE_REQUIRES.get(name, ()))
         elif wave4.is_addon(name):
             ab = name.partition("_")[0]
             note = ignored["mace"] if ab == "mace" else "no --charge flag in the add-on wrapper"
@@ -71,6 +82,8 @@ def _models() -> dict[str, ModelInfo]:
 MODELS = _models()
 BASELINES = ("mace", "nequip", "allegro", "schnet", "painn", "equiformerv2")
 ADDONS = ("mace_les", "painn_les", "mace_rsa", "painn_rsa", "painn_ewald", "mace_ewald")
+STANDALONE = tuple(wave3.STANDALONE_SPECS)  # hdnnp4g, lode, lorem
+LONGRANGE_STANDALONE = ("lode", "lorem")  # run on every E2 set; E1 and the cutoff sweep keep the 12 models and the six baselines
 NOCHARGE = tuple(wave4.NOCHARGE_SPECS)
 SOLVATION = tuple(wave4.SOLVATION_SPECS)
 
@@ -88,6 +101,7 @@ class DatasetSpec:
     split_seed: bool = True  # False: fixed split, seeds vary initialization only
     export_name: str = ""
     extra_args: str = ""
+    provides: tuple = ()  # labels the export carries beyond energy and forces
 
     @property
     def name(self) -> str:
@@ -109,6 +123,7 @@ def _e1_datasets() -> tuple[DatasetSpec, ...]:
 
 E1_SETS = _e1_datasets()
 DIMER_CLASSES = {0: "CC", 2: "CA", 3: "PA", 4: "CP", 5: "PP", 6: "AA"}
+CHARGE_LABEL = "atomic_charges"
 KO_SETS = (("ko_c10", "both.xyz", "C10H2 (charge 0) and C10H3+", True), ("ko_ag3", "Ag-cluster.xyz", "Ag3 charge -1 and +1", True),
            ("ko_nacl", "NaCl.xyz", "Na8Cl8+ and Na9Cl8+, total charge +1 in every frame", False))
 _E2A = "longrange/e2a_dimers"
@@ -118,8 +133,8 @@ E2A_SETS = tuple(DatasetSpec(f"dimer_{cls}", "fixed_train_test", "gpu_small", "E
 E2B = DatasetSpec("sn2", "dissimilar_90_10", "gpu_large", "E2b", ("longrange/e2b/sn2_reactions.npz",), charge_varies=True)
 E2C = DatasetSpec("random_charges", "random_80_10_10", "gpu_medium", "E2c", ("longrange/e2c_random_charge/random_charge.xyz",))
 E2D = DatasetSpec("nacl_liquid", "mlab_80_20", "gpu_medium", "E2d", ("longrange/e2d/ML_AB_NaCl_liquid",), True)
-E2E_SETS = (*(DatasetSpec(k, "random_90_10", "gpu_medium", "E2e", (f"{_KO}/{f}",), False, varies) for k, f, _, varies in KO_SETS),
-            DatasetSpec("ko_aumgo", "random_90_10", "gpu_medium", "E2e", (f"{_KO}/Au-MgO-Al.xyz",), True))
+E2E_SETS = (*(DatasetSpec(k, "random_90_10", "gpu_medium", "E2e", (f"{_KO}/{f}",), False, varies, provides=(CHARGE_LABEL,)) for k, f, _, varies in KO_SETS),
+            DatasetSpec("ko_aumgo", "random_90_10", "gpu_medium", "E2e", (f"{_KO}/Au-MgO-Al.xyz",), True, provides=(CHARGE_LABEL,)))
 E2F_SETS = (DatasetSpec("water", "random_80_10_10", "gpu_medium", "E2f", ("longrange/e2f_water/water.xyz",), True),
             DatasetSpec("water_rpbe", "test_50", "gpu_medium", "E2f-rpbe", ("longrange/e2f_water_rpbe/H2O_RPBE-D3.xyz",), True))
 E2G = DatasetSpec("dipeptides", "glu_arg_test", "gpu_small", "E2g", tuple(f"longrange/e2g_dipeptides_crosscheck/spice-dipep-dipolar_{s}.xyz" for s in ("train", "val", "test")),
@@ -144,7 +159,7 @@ class ExperimentSpec:
     deferred: bool = False
 
 
-def _e2(id, item, datasets, protocol="standard", models=BASELINES + ADDONS, **kw):
+def _e2(id, item, datasets, protocol="standard", models=BASELINES + ADDONS + LONGRANGE_STANDALONE, **kw):
     return ExperimentSpec(id, item, tuple(datasets), models, protocol, NOCHARGE, **kw)
 
 
@@ -154,7 +169,7 @@ EXPERIMENTS: dict[str, ExperimentSpec] = {s.id: s for s in (
     _e2("E2b", "E2b SN2 reactions, dissimilar 90/10 split", (E2B,), "sn2_generalization"),
     _e2("E2c", "E2c random charges, 128 atoms", (E2C,)),
     _e2("E2d", "E2d liquid NaCl", (E2D,)),
-    _e2("E2e", "E2e Ko et al. charge-transfer sets", E2E_SETS),
+    _e2("E2e", "E2e Ko et al. charge-transfer sets", E2E_SETS, models=BASELINES + ADDONS + STANDALONE),
     _e2("E2f", "E2f bulk water (revPBE0-D3 and RPBE-D3), learning curves", E2F_SETS, "learning_curve", sweep={"train_fraction": LEARNING_CURVE_FRACTIONS}),
     _e2("E2g", "E2g SPICE polar dipeptides, glu-arg test", (E2G,), "dipeptide"),
     ExperimentSpec("E2k", "E2k cutoff sweep on E2c, E2d, E2f", (E2C, E2D, *E2F_SETS), BASELINES, "cutoff_sweep", sweep={"cutoff": CUTOFFS}),
@@ -221,6 +236,9 @@ def check_pair(model: ModelInfo, dataset: DatasetSpec, experiment: str) -> str:
         raise RegistryError(f"{experiment}: model {model.name!r} predicts {model.task} but dataset {dataset.key!r} needs {dataset.target}")
     if dataset.periodic and not model.periodic:
         raise RegistryError(f"{experiment}: model {model.name!r} does not support the periodic dataset {dataset.key!r}")
+    missing = [label for label in model.requires if label not in dataset.provides]
+    if missing:
+        raise RegistryError(f"{experiment}: model {model.name!r} needs {', '.join(missing)} labels but dataset {dataset.key!r} does not provide them")
     if experiment == "E1" and model.charge == "embed":
         return "none (E1 runs the campaign job: no charge input)"
     if model.charge != "ignored":

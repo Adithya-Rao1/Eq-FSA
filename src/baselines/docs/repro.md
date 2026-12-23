@@ -33,6 +33,6 @@ Each reference has `value`, `unit`, `source` (paper, table, link), `verified` an
 
 ## Licenses
 
-All of cace-lr-fit, LES and CACE are CC BY-NC 4.0 (LES algorithm has a provisional patent, academic use unrestricted). Verified: SN2 Zenodo, FreeSolv (CC BY 4.0), QM9 and ANI-1x (CC0), RSA repo, MACE, NequIP, Allegro, SchNetPack (MIT), torch-pme, featomic, metatrain (BSD-3).
+All of cace-lr-fit, LES and CACE are CC BY-NC 4.0 (LES algorithm has a provisional patent, academic use unrestricted). Verified: SN2 Zenodo, FreeSolv (CC BY 4.0), QM9 and ANI-1x (CC0), RSA repo, MACE, NequIP, Allegro, SchNetPack (MIT), torch-pme, featomic, metatrain, metatomic-torch, metatensor-torch (BSD-3, package metadata read), the LOREM paper and its Zenodo archive and the Ko et al. paper (CC BY 4.0), RuNNer (GPL-3) and n2p2 (GPL-3.0-or-later).
 
-Unknown or unverified, needs a human: Solv@TUM, MD22, rMD17, SPICE data record, openCOSMO-RS, ORCA 6, fairchem/EquiformerV2, RuNNer repository, Ewald message passing code, RSA paper text license.
+Unknown or unverified, needs a human: Solv@TUM, MD22, rMD17, SPICE data record, openCOSMO-RS, ORCA 6, fairchem/EquiformerV2, Ewald message passing code, RSA paper text license.

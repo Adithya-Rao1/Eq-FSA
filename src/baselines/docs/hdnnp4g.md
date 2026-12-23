@@ -55,10 +55,10 @@ PyTorch 4G-HDNNP (Ko, Finkler, Goedecker, Behler, Nat. Commun. 12, 398 (2021), d
 
 | Item | URL | License |
 |---|---|---|
-| Paper, arXiv 2009.06484 (read in full) | https://arxiv.org/abs/2009.06484 | CC BY 4.0 per the PMC page (verified: false, summarized not read) |
-| Paper, PMC7811002 | https://pmc.ncbi.nlm.nih.gov/articles/PMC7811002 | CC BY 4.0 (verified: false) |
-| RuNNer (reference code, implements 4G-HDNNP) | https://gitlab.com/runner-suite/runner2 (older: https://www.uni-goettingen.de/en/560580.html) | GPL-3 (stated by the paper and the Goettingen and Bochum pages) |
-| n2p2 | https://github.com/CompPhysVienna/n2p2 | GPL-3.0-or-later; 4G support not confirmed (verified: false) |
+| Paper, arXiv 2009.06484 (read in full) | https://arxiv.org/abs/2009.06484 | arXiv non-exclusive distribution license (abstract page); the published version is CC BY 4.0 |
+| Paper, PMC7811002 | https://pmc.ncbi.nlm.nih.gov/articles/PMC7811002 | CC BY 4.0 (Crossref and Europe PMC records) |
+| RuNNer (reference code, implements 4G-HDNNP) | https://gitlab.com/runner-suite/runner2 (older: https://www.uni-goettingen.de/en/560580.html) | GPL-3 (LICENSE file text of the GitLab project read; also stated by the paper) |
+| n2p2 | https://github.com/CompPhysVienna/n2p2 | GPL-3.0-or-later (README read); 4G support not confirmed |
 | CENT, Ghasemi et al., Phys. Rev. B 92, 045131 (2015) | doi 10.1103/PhysRevB.92.045131 | not read |
 
 Nothing was copied from RuNNer; no numerical cross-check against it was done (not installed). The implementation is from the paper equations.

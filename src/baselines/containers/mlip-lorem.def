@@ -1,0 +1,44 @@
+# Singularity definition of the LOREM baseline image: metatrain 2026.5 with the lorem extra on torch 2.14.1 (CUDA 13 wheels); pins mirror the Lambda box venv mlip-lorem.
+
+Bootstrap: docker
+From: python:3.12-slim-bookworm
+
+%post
+    set -eu
+
+    pip install --no-cache-dir \
+        torch==2.14.1 \
+        numpy==2.5.5 \
+        scipy==1.18.1 \
+        ase==3.30.0 \
+        PyYAML==6.0.5 \
+        h5py==3.16.0 \
+        rdkit==2026.9.3 \
+        pytest==9.2.0 \
+        "metatrain[lorem]==2026.5" \
+        torch-pme==0.6.0 \
+        metatensor-core==0.2.7 \
+        metatensor-learn==0.6.3 \
+        metatensor-operations==0.5.1 \
+        metatensor-torch==0.10.9 \
+        omegaconf==2.4.0 \
+        metatomic-torch==0.1.21 \
+        metatomic-ase==0.1.5 \
+        vesin==0.6.3
+
+    mkdir -p /opt
+    echo "UNVERIFIED-BUILD" > /opt/image_digest.txt
+
+%environment
+    export LC_ALL=C
+    export PYTHONPATH=/work/src:${PYTHONPATH:-}
+    export NVIDIA_VISIBLE_DEVICES=all
+    export CUDA_CACHE_DISABLE=0
+
+%labels
+    Project EqFSA
+    Family mlip-lorem
+    Contains metatrain-2026.5 torch-2.14.1 torch-pme-0.6.0 metatensor-torch-0.10.9 metatomic-torch-0.1.21 metatomic-ase-0.1.5
+
+%help
+    EqFSA LOREM baseline container (python -m baselines.trainers.lorem_wrapper); the torch 2.14.1 CUDA 13 wheels need a driver that supports CUDA 13.

@@ -4,16 +4,16 @@ Registry of the paper experiment ids (E1-E5) and the `run` CLI that prints each 
 
 | Function | Location | Implements |
 |---|---|---|
-| `ModelInfo.in_launch` | `registry.py:45` | true when the name exists in `launch.all_specs()` (base, add-on, no-charge and `solvation_<backbone>` models) |
-| `DatasetSpec.name` | `registry.py:93` | export-style dataset name, `<key>_<split>` (E1 adds the campaign cap suffix) |
-| `ExperimentTask.task_id` | `registry.py:188` | `<id>__<model>_<dataset><sweep>_s<seed>` |
-| `ExperimentTask.line` | `registry.py:192` | one dry-run line: model, dataset, split, seed, resource, sweep, charge handling, protocol |
-| `ExperimentTask.to_queue_task` | `registry.py:197` | `taskqueue.Task` with the caller-supplied script, log, requires and marker |
-| `load_manifest` | `registry.py:204` | reads `data/manifests/e2_longrange.json` |
-| `check_manifest` | `registry.py:209` | every manifest path of a dataset exists with the dataset's manifest id, else `RegistryError` |
-| `check_pair` | `registry.py:219` | rejects scalar/energy-force and periodic mismatches; returns the charge handling of the pair |
-| `get_experiment` | `registry.py:231` | spec of an id; unknown, dropped (E2h, E2i) and unregistered (E2j) ids raise |
-| `expand` | `registry.py:245` | tasks = datasets x (models + no-charge rows on charge-varying sets) x seeds x sweep points |
+| `ModelInfo.in_launch` | `registry.py:46` | true when the name exists in `launch.all_specs()` (base, add-on, standalone, no-charge and `solvation_<backbone>` models) |
+| `DatasetSpec.name` | `registry.py:107` | export-style dataset name, `<key>_<split>` (E1 adds the campaign cap suffix) |
+| `ExperimentTask.task_id` | `registry.py:203` | `<id>__<model>_<dataset><sweep>_s<seed>` |
+| `ExperimentTask.line` | `registry.py:207` | one dry-run line: model, dataset, split, seed, resource, sweep, charge handling, protocol |
+| `ExperimentTask.to_queue_task` | `registry.py:212` | `taskqueue.Task` with the caller-supplied script, log, requires and marker |
+| `load_manifest` | `registry.py:219` | reads `data/manifests/e2_longrange.json` |
+| `check_manifest` | `registry.py:224` | every manifest path of a dataset exists with the dataset's manifest id, else `RegistryError` |
+| `check_pair` | `registry.py:234` | rejects scalar/energy-force, periodic and missing-label (`ModelInfo.requires` against `DatasetSpec.provides`) mismatches; returns the charge handling of the pair |
+| `get_experiment` | `registry.py:249` | spec of an id; unknown, dropped (E2h, E2i) and unregistered (E2j) ids raise |
+| `expand` | `registry.py:263` | tasks = datasets x (models + no-charge rows on charge-varying sets) x seeds x sweep points |
 | `build_parser` | `run.py:13` | `<id> --dry-run [--json] [--manifest]`, `--list` |
 | `list_lines` | `run.py:23` | `id | status | task count | paper item` per id |
 | `dry_run_lines` | `run.py:31` | header plus one line (or JSON record) per task |
