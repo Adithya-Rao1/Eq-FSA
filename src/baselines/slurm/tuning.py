@@ -9,7 +9,7 @@ import os
 import re
 from typing import Optional
 
-from baselines.slurm import addon_grids, standalone_grids, sweeps
+from baselines.slurm import addon_grids, standalone_grids, sweep_select, sweeps
 
 REPRESENTATIVE = {"qm9": "qm9", "rmd17": "rmd17:aspirin", "md22": "md22:Ac-Ala3-NHMe", "ani1x": "ani1x", "spice": "spice"}
 DEFAULT_LR = {"schnet": 1e-3, "painn": 1e-3, "nequip": 5e-3, "allegro": 5e-3, "mace": 1e-2, "equiformerv2": 4e-4}
@@ -58,7 +58,7 @@ def skip_messages(models: Optional[tuple[str, ...]], datasets: Optional[tuple[st
     skipped_sets = [d for d in datasets or () if d not in REPRESENTATIVE]
     if skipped_sets:
         msgs.append(f"no tuning grid for data sets {', '.join(skipped_sets)} (E2 and E4): missing a representative instance and a validation-error metric for each "
-                    f"(protocol results are not validation errors) and a timing; train those phases with --epochs or <model>[_<data set key>].json in --hparams-dir")
+                    f"(protocol results are not validation errors) and a timing; pass --sweep-file to tune them, or train those phases with --epochs or <model>[_<data set key>].json in --hparams-dir")
     skipped_models = [m for m in models or () if m not in DEFAULT_LR]
     if skipped_models:
         msgs.append(f"no tuning grid for models {', '.join(skipped_models)}: E4 heads and no-charge rows take the settings of their backbone, so tune the backbone")
@@ -68,7 +68,7 @@ def skip_messages(models: Optional[tuple[str, ...]], datasets: Optional[tuple[st
 _TUNE_RUN = re.compile(r"^(?P<model>[a-z0-9]+(?:_les|_rsa|_ewald)?)_(?P<export>.+)_tune-(?P<tag>[^_]+(?:_e[^_]+)?)_s\d+$")
 
 
-def select(runs_root: str, scope: str, out_dir: str, production_epochs: Optional[int] = None, log=print, sweep: Optional[dict] = None) -> dict[str, dict]:
+def select(runs_root: str, scope: str, out_dir: str, production_epochs: Optional[int] = None, log=print) -> dict[str, dict]:
     best: dict[tuple, tuple[float, str, dict]] = {}
     seen: dict[tuple, int] = {}
     for path in sorted(glob.glob(os.path.join(runs_root, "phase1b_tune", "*", "metrics.json"))):
@@ -78,7 +78,7 @@ def select(runs_root: str, scope: str, out_dir: str, production_epochs: Optional
         family = next((f for f in REPRESENTATIVE if m["export"] == f or m["export"].startswith((f + "_", f + "-"))), None)
         if family is None or m["model"] not in DEFAULT_LR:
             continue
-        args = dict(grid(m["model"], family, scope, sweep)).get(m["tag"])
+        args = dict(grid(m["model"], family, scope)).get(m["tag"])
         if args is None:
             log(f"[tuning] {path}: tag {m['tag']!r} is not in the {scope} grid; ignored")
             continue
@@ -109,26 +109,35 @@ def select(runs_root: str, scope: str, out_dir: str, production_epochs: Optional
 
 def main(argv: Optional[list[str]] = None) -> int:
     import argparse
-    p = argparse.ArgumentParser(description="Write <model>_<family>.json hparams files from finished phase1b_tune runs (validation error only).")
+    p = argparse.ArgumentParser(description="Sweep tooling: render the sweep file and its budget, or decide from finished phase1b_tune runs and write <model>_<instance>.json hparams files (validation error only).")
     p.add_argument("--runs-root")
     p.add_argument("--out-dir", help="e.g. $HOME/scratch/tuning; pass it to campaign via --hparams-dir after the repo defaults")
-    p.add_argument("--scope", choices=("short", "full"), help="the scope the tuning runs were launched with")
+    p.add_argument("--scope", choices=("short", "full"), help="legacy grid mode: the scope the tuning runs were launched with")
     p.add_argument("--production-epochs", type=int, default=None, help="epochs written into the files (the tuning runs use only a few)")
-    p.add_argument("--sweep-file", nargs="?", const=sweeps.SWEEP_PATH, default=None, help="hyperparameter sweep definition (default config/hparam_sweeps.yaml); replaces the built-in grid")
-    p.add_argument("--render", action="store_true", help="print the trial list and the GPU-hour arithmetic of the sweep file and exit")
-    p.add_argument("--models", nargs="+", default=None, help="--render: restrict to these models")
-    p.add_argument("--families", nargs="+", default=None, help="--render: restrict to these data-set groups")
+    p.add_argument("--sweep-file", nargs="?", const=sweeps.SWEEP_PATH, default=None, help="hyperparameter sweep definition (default config/hparam_sweeps.yaml)")
+    p.add_argument("--render", action="store_true", help="print the trial list and the budget of the sweep file and exit")
+    p.add_argument("--budget", action="store_true", help="print only the GPU-hour budget table and exit")
+    p.add_argument("--timing", nargs="*", default=[], metavar="MODEL:GROUP=MIN", help="minutes per epoch added to the budget (measured values only)")
+    p.add_argument("--require-complete", action="store_true", help="select mode: write no file for a (model, group) with unfinished trials")
+    p.add_argument("--models", nargs="+", default=None, help="restrict --render and --budget to these models")
+    p.add_argument("--families", nargs="+", default=None, help="restrict --render and --budget to these groups")
     p.add_argument("--no-trials", action="store_true", help="--render: print only the budget table")
     a = p.parse_args(argv)
     sweep = sweeps.load_sweep(a.sweep_file) if a.sweep_file else None
-    if a.render:
+    if a.render or a.budget:
         if sweep is None:
-            p.error("--render needs --sweep-file")
-        print(sweeps.render(sweep, a.models, a.families, show_trials=not a.no_trials))
+            p.error("--render and --budget need --sweep-file")
+        timing = {(k.partition(":")[0], k.partition(":")[2]): float(v) for k, _, v in (t.partition("=") for t in a.timing)}
+        print(sweeps.budget_text(sweep, a.models, a.families, timing=timing) if a.budget else sweeps.render(sweep, a.models, a.families, show_trials=not a.no_trials, timing=timing))
         return 0
     if not (a.runs_root and a.out_dir and (a.scope or sweep)):
-        p.error("--runs-root, --out-dir and --scope (or --sweep-file) are required unless --render")
-    written = select(a.runs_root, a.scope or "short", a.out_dir, a.production_epochs, sweep=sweep)
+        p.error("--runs-root, --out-dir and --scope (or --sweep-file) are required unless --render or --budget")
+    if sweep is not None:
+        rows = sweep_select.select(sweep, a.runs_root, a.out_dir, a.production_epochs, a.require_complete)
+        print(sweep_select.table(rows))
+        print(f"[sweep] report in {a.out_dir}/sweep_report.md and sweep_report.json")
+        return 0
+    written = select(a.runs_root, a.scope, a.out_dir, a.production_epochs)
     print(f"[tuning] wrote {len(written)} file(s) to {a.out_dir}")
     return 0
 

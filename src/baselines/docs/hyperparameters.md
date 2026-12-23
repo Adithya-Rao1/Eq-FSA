@@ -178,47 +178,68 @@ Data-set groups: QM9 (U0 energy only), rMD17, MD22, ANI-1x subset, SPICE subset,
 | lr, r-cut, hidden sizes, force and charge weights | 4G-HDNNP | `hdnnp4g-2021` fixes only the network and cutoffs |
 | lr, backbone lr multiplier, batch, head width, freeze | E4 heads | `chemprop-docs` is the only anchor |
 
-Epochs are not swept: they are a budget decision. `config/hparam_sweeps.yaml` gives a trial budget per group (a proposal), and the production epoch count follows from `mace-docs` (about 200,000 updates) or the early-stopping rules.
+Epochs are not swept: they are a budget decision. `config/hparam_sweeps.yaml` gives a trial budget per group, and the production epoch count follows from `mace-docs` (about 200,000 updates) or the early-stopping rules.
 
-Not swept because no wrapper flag exists: SchNet and PaiNN width and depth, NequIP and Allegro layers and features, RSA gate initialization, the weight decay of any model.
+Not swept because no wrapper flag exists, and kept fixed on purpose (user decision 2026-12-23): SchNet and PaiNN width and depth, NequIP and Allegro layers and features, RSA gate initialization, the weight decay of any model. Also fixed: EquiformerV2 batch size and cutoff (the OC20 values 64 and 12 do not fit our molecules or memory).
+
+## Sweep design
+
+- Trial `sw000` is the literature default as explicit flags (value and source per axis in the yaml); where no literature value exists the wrapper default is used and the axis status is `wrapper_default`.
+- Trial `sw001` is the wrapper default where it differs, so the report compares literature, wrapper and best.
+- The other trials change one axis at a time (learning rate and loss-weight ratio times 0.5 and 2, batch half and double, cutoff, then the model's own axes), whole axes only, under a cap of 8 trials (6 for the large E1 sets and EquiformerV2), plus one combined step (learning rate and batch both doubled) where it fits.
+- The six baselines are tuned on E1 and on every E2 group; add-ons, standalone models and E4 heads on their own groups.
+- A literature value no flag can express (MACE lmax semantics, the papers' total-energy loss weights, EquiformerV2 batch 64 and cutoff 12) is noted in the yaml and replaced by the closest expressible value.
+- Rule (`selection` block): keep trial 0 unless another trial beats its validation metric by more than `min_improvement` (relative 0.02, a proposal) or the measured seed noise (`seed_noise_relative`, not measured yet); ties keep trial 0.
+- One decision per group applies to every instance of the group (`instances` in the yaml) and every seed; no-charge rows take their base model's decision, and an untuned add-on group takes its base model's (`inherit_from`).
+- Metrics: validation force MAE, validation energy MAE for QM9, validation RMSE for E4.
 
 ## Sweep tooling
 
 | Function | Location | Implements |
 |---|---|---|
-| `load_sweep` | `slurm/sweeps.py:17` | reads and validates `config/hparam_sweeps.yaml` |
-| `validate` | `slurm/sweeps.py:65` | schema, ranges, sources and anchors |
-| `trials` | `slurm/sweeps.py:129` | defaults, then literature anchors, then seeded random draws or the full grid |
-| `n_trials` | `slurm/sweeps.py:122` | number of trials of a (model, group) |
-| `budget` | `slurm/sweeps.py:158` | trials x epochs x minutes per epoch at the measured pilot timings; unknown timings are listed |
-| `render` | `slurm/sweeps.py:182` | trial list and budget table |
+| `load_sweep` | `slurm/sweeps.py:14` | reads and validates `config/hparam_sweeps.yaml` |
+| `validate` | `slurm/sweeps.py:51` | schema, statuses, sources, caps, instances, selection block |
+| `effective` | `slurm/sweeps.py:97` | value and basis (literature or wrapper default) of an axis in a group |
+| `axes_for` | `slurm/sweeps.py:104` | axes that apply to a group |
+| `neighbors` | `slurm/sweeps.py:112` | one-at-a-time values around the trial-0 value |
+| `cap` | `slurm/sweeps.py:120` | trial cap of a (model, group) |
+| `trials_labeled` | `slurm/sweeps.py:125` | tags, flags and labels: literature, wrapper default, one-at-a-time axes, combined steps |
+| `trials` | `slurm/sweeps.py:146` | the same without labels |
+| `n_trials` | `slurm/sweeps.py:150` | number of trials of a (model, group) |
+| `group_of` | `slurm/sweeps.py:154` | group an instance key belongs to |
+| `budget` | `slurm/sweeps.py:158` | trials x epochs x minutes per epoch at the measured pilot timings, and the first proposal's hours on the same rows |
+| `budget_text` | `slurm/sweeps.py:182` | budget table, lower bound, saving, missing timings |
+| `render` | `slurm/sweeps.py:199` | trial list and budget table |
 
-Render the trial list and budget (no jobs are created):
-
-```bash
-python3 -m baselines.slurm.tuning --sweep-file --render
-```
-
-Restrict the rendering:
-
-```bash
-python3 -m baselines.slurm.tuning --sweep-file --render --models mace painn_les --families rmd17 water --no-trials
-```
-
-Write the winners as hparams files (after tuning runs finished; the campaign phase `phase1b_tune` does not yet read the sweep file, see open decisions):
-
-```bash
-python3 -m baselines.slurm.tuning --sweep-file --runs-root $S/runs --out-dir $S/tuning --production-epochs EP
-```
+The commands (render, budget, campaign phase, selection) are in `slurm_sweep.md`.
 
 ## Budget
 
-Trials per (model, group) are 16 for the six baselines and 12 for add-ons, standalone models and heads; epochs per trial are 8 (QM9), 150 (rMD17), 10 (MD22), 6 (ANI-1x, SPICE), 6 (SN2), 300 (dimers), 100 (random charges, dipeptides, Ko), 50 (water), 1000 steps (E4). The render prints GPU-hours only for the rows with a measured minutes-per-epoch in `slurm/estimate.py` (pilot numbers; add-on rows use its placeholder cost factors); every other row is listed as not included, so the total is a lower bound.
+Arithmetic: trials of a (model, group) times epochs per trial times minutes per epoch, summed over the rows that have a measured timing in `slurm/estimate.py` (pilot numbers; add-on rows use its placeholder cost factors). Epochs per trial are unchanged from the first proposal: 8 (QM9), 150 (rMD17), 10 (MD22), 6 (ANI-1x, SPICE, SN2), 300 (dimers), 100 (random charges, NaCl, dipeptides, Ko), 50 (water), 1000 steps (E4).
 
-## Open decisions
+| | First proposal | Now |
+|---|---|---|
+| trials per (model, group) | 16 baselines, 12 others | 5 to 8 including the literature default |
+| trials in total | 1176 (baselines on E1 only) | 1086 (480 for the six baselines on E1 and the E2 groups) |
+| GPU-hours of the 16 timed rows (92 trials) | 408 | 153 (saving 255) |
+| rows without a timing | rMD17, NequIP, Allegro, EquiformerV2, all E2 groups, E4 | 137 rows, listed by the render |
 
-1. Budget: trials x epochs x models above; the measured rows alone are about 400 GPU-hours, and rMD17, NequIP, Allegro and EquiformerV2 have no timing.
-2. Selection metric: validation force MAE (energy MAE for QM9, RMSE for E4) is the proposal; the alternative is a weighted sum.
-3. Same hyperparameters across seeds (recommended) and across the instances of a group (recommended; the representative instance is rMD17 aspirin, MD22 Ac-Ala3-NHMe).
-4. Whether E2 sets are tuned for the six baselines (the file tunes only add-ons and standalone models there) and whether `phase1b_tune` should read the sweep file (needs a `--sweep-file` option in `slurm/campaign.py`).
-5. Whether to widen the wrappers (SchNet and PaiNN width, NequIP and Allegro layers, weight decay) so those axes can be swept.
+153 GPU-hours is a lower bound: the 137 rows without a measured timing (every E2 group of every model, rMD17, NequIP, Allegro, EquiformerV2, the E4 heads) are not in it, and the E2 groups add 480 baseline trials to the first proposal's scope. Add measured minutes per epoch with `--timing MODEL:GROUP=MIN` as they come in; the 5-seed production runs are not part of this budget.
+
+## Decisions taken (2026-12-23)
+
+1. The trial budget above is accepted in principle; compute is limited, so the sweep stays a small neighborhood of the literature defaults.
+2. Selection metric: validation force MAE (energy MAE for QM9, RMSE for E4).
+3. All seeds and all instances of a group share the selected settings; tuning runs on the representative instance, seed 0.
+4. The six baselines are tuned for E2 too, not only the add-ons and standalone models.
+5. The campaign reads the sweep file (`--sweep-file` of `phase1b_tune`).
+6. No new sweepable flags; width, depth, layers, features, weight decay and RSA gate initialization stay fixed.
+7. The sweep is centered on the literature defaults; production uses the literature defaults unless a trial clearly beats them.
+
+## Open items
+
+1. `min_improvement` 0.02 is a proposal; measure the seed-to-seed noise of the metrics (a repeat of trial 0 or the production seeds) and set `seed_noise_relative`.
+2. Timings for the 137 unmeasured rows; the E2 and rMD17 timings decide whether the caps (6 to 8) are affordable.
+3. LODE, LOREM and 4G-HDNNP are tuned on the E2 groups they run in the registry (4G-HDNNP on the Ko sets only); the first proposal also listed rMD17 and SPICE for them, which E1 does not run.
+4. Add-ons are tuned on rMD17, SPICE and the E2 groups; on QM9, MD22 and ANI-1x they take the settings of their base model.
+5. Literature transfers that are ours: EquiformerV2 learning rate, EMA and energy coefficient (OC20 recipe), Ewald-MP PaiNN values (voxel-grid integral versus our closed form), MACE `--max-l` 3 for the paper's lmax.
