@@ -35,26 +35,26 @@ def solute_extrapolation_split(solute_keys: Sequence[str], seed: int, cfg: Split
     return _split_by_group(solute_keys, held)
 
 
-def farthest_point_sample(x: np.ndarray, k: int, start: int, allowed: Sequence[int]) -> list[int]:
-    # Greedy max-min Euclidean selection among rows `allowed`, beginning at row `start`.
+def farthest_point_sample(dist: np.ndarray, k: int, start: int, allowed: Sequence[int]) -> list[int]:
+    # Greedy max-min selection on a square distance matrix among rows `allowed`, beginning at row `start`.
     allowed = list(allowed)
     if k == 0:
         return []
     if k > len(allowed):
         raise ValueError(f"cannot pick {k} points from {len(allowed)}")
     chosen = [start]
-    dist = np.linalg.norm(x[allowed] - x[start], axis=1)
-    dist[allowed.index(start)] = -1.0
+    nearest = dist[start, allowed].astype(np.float64)
+    nearest[allowed.index(start)] = -1.0
     while len(chosen) < k:
-        pos = int(np.argmax(dist))
+        pos = int(np.argmax(nearest))
         chosen.append(allowed[pos])
-        dist = np.minimum(dist, np.linalg.norm(x[allowed] - x[allowed[pos]], axis=1))
-        dist[pos] = -1.0
+        nearest = np.minimum(nearest, dist[allowed[pos], allowed])
+        nearest[pos] = -1.0
     return chosen
 
 
-def solvent_descriptors(smiles: Sequence[str]) -> np.ndarray:
-    # Morgan bits followed by the RDKit property vector (z-scored over these solvents), as in stage_1's solvent descriptor.
+def solvent_descriptors(smiles: Sequence[str]) -> tuple[np.ndarray, np.ndarray]:
+    # Morgan bits (n, MORGAN_NBITS) and the RDKit property vector z-scored over these solvents (n, n_props).
     from rdkit import Chem
     from rdkit.Chem import AllChem
     from utils.calc_props import calc_rdkit_mol_props_smiles
@@ -62,17 +62,32 @@ def solvent_descriptors(smiles: Sequence[str]) -> np.ndarray:
     bits = np.array([list(AllChem.GetMorganFingerprintAsBitVect(Chem.MolFromSmiles(s), MORGAN_RADIUS, nBits=MORGAN_NBITS)) for s in smiles], dtype=np.float64)
     props = np.array([calc_rdkit_mol_props_smiles(s) for s in smiles], dtype=np.float64)
     std = props.std(axis=0)
-    return np.concatenate([bits, (props - props.mean(axis=0)) / np.where(std > 0, std, 1.0)], axis=1)
+    return bits, (props - props.mean(axis=0)) / np.where(std > 0, std, 1.0)
+
+
+def solvent_distance_matrix(bits: np.ndarray, props: np.ndarray) -> np.ndarray:
+    # D_ij = (1 - Tanimoto_ij)/2 + d_ij/2 with d the Euclidean property distance divided by its maximum, so D lies in [0, 1] (README).
+    inter = bits @ bits.T
+    counts = bits.sum(axis=1)
+    union = counts[:, None] + counts[None, :] - inter
+    tanimoto = np.where(union > 0, inter / np.where(union > 0, union, 1.0), 1.0)
+    d = np.linalg.norm(props[:, None, :] - props[None, :, :], axis=-1)
+    d = d / d.max() if d.max() > 0 else d
+    return 0.5 * (1.0 - tanimoto) + 0.5 * d
 
 
 def solvent_extrapolation_split(
-    solvent_keys: Sequence[str], descriptors: dict[str, np.ndarray], seed: int, cfg: SplitConfig = SplitConfig(), always_train: Sequence[str] = (),
+    solvent_keys: Sequence[str], descriptors: dict[str, tuple[np.ndarray, np.ndarray]], seed: int, cfg: SplitConfig = SplitConfig(), always_train: Sequence[str] = (),
 ) -> Split:
     # Test solvents by farthest-point sampling over all eligible solvents, then val solvents the same way over what remains; the seed picks each starting solvent.
     unique = sorted(set(solvent_keys))
     _, n_val, n_test = split_sizes(len(unique), cfg)
     eligible = [k for k in unique if k not in set(always_train)]
-    x = np.stack([descriptors[k] for k in eligible])
+    all_keys = sorted(descriptors)
+    full = solvent_distance_matrix(np.stack([descriptors[k][0] for k in all_keys]), np.stack([descriptors[k][1] for k in all_keys]))
+    pos = {k: i for i, k in enumerate(all_keys)}
+    idx = [pos[k] for k in eligible]
+    x = full[np.ix_(idx, idx)]
     rng = random.Random(seed)
     held: dict[str, str] = {}
     for name, count in (("test", n_test), ("val", n_val)):
@@ -90,7 +105,8 @@ def pair_split(pairs: Sequence, kind: str, seed: int, cfg: SplitConfig = SplitCo
     if kind == "solvent":
         solvents = [canonical_smiles(p.solvent_smiles) for p in pairs]
         unique = sorted(set(solvents))
-        desc = dict(zip(unique, solvent_descriptors(unique)))
+        bits, props = solvent_descriptors(unique)
+        desc = {k: (bits[i], props[i]) for i, k in enumerate(unique)}
         return solvent_extrapolation_split(solvents, desc, seed, cfg, always_train_solvents)
     raise ValueError(f"unknown split kind {kind!r}; expected one of {KINDS}")
 
