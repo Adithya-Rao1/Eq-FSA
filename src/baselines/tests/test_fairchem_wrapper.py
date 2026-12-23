@@ -43,6 +43,20 @@ def test_pad_cell_keeps_geometry_and_separates_periodic_images():
     assert d.shape == (3, 3)
 
 
+def test_pad_cell_keeps_the_lattice_of_a_periodic_frame_and_still_pads_molecules():
+    from ase import Atoms
+
+    cell = np.array([[6.0, 0.0, 0.0], [1.0, 7.0, 0.0], [0.0, 0.5, 8.0]])
+    periodic = Atoms("NaCl", positions=[[0.5, 0.5, 0.5], [3.0, 3.5, 4.0]], cell=cell, pbc=True)
+    out = fw.pad_cell(periodic, 4.0)
+    np.testing.assert_array_equal(out.cell.array, cell)
+    np.testing.assert_array_equal(out.get_positions(), periodic.get_positions())
+    assert out.pbc.all() and out is not periodic
+    molecule = Atoms("OHH", positions=np.random.default_rng(1).normal(size=(3, 3)))
+    padded = fw.pad_cell(molecule, 4.0)
+    assert padded.pbc.all() and np.diag(padded.cell).min() >= 8.0
+
+
 def test_database_matches_exported_files(tmp_path, monkeypatch):
     import ase.db
 

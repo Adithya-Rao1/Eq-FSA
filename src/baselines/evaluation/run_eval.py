@@ -9,13 +9,20 @@ import time
 
 from baselines.evaluation.evaluate import evaluate_file
 
-MODELS = ("schnet", "painn", "nequip", "allegro", "mace", "equiformerv2")
+BASE_MODELS = ("schnet", "painn", "nequip", "allegro", "mace", "equiformerv2")
+ADDON_MODELS = tuple(f"{base}_{kind}" for base in ("mace", "painn") for kind in ("les", "rsa", "ewald"))
+MODELS = BASE_MODELS + ADDON_MODELS
 EVAL_SPLITS = ("val", "test")
 
 
 def build_calculator(model: str, record: dict, run_dir: str, device: str):
     if model not in MODELS:
         raise ValueError(f"model must be one of {MODELS}, got {model!r}")
+    if model in ADDON_MODELS:
+        import importlib
+
+        w = importlib.import_module(f"baselines.trainers.{model}")  # glue modules expose load_calculator
+        return w.load_calculator(w.final_model_path(run_dir) if model.startswith("mace") else run_dir, device)
     if model in ("schnet", "painn"):
         from baselines.trainers import schnetpack_wrapper as w
 
@@ -83,11 +90,15 @@ def data_checksum(data_dir: str, record: dict) -> str:
     return digest.hexdigest()
 
 
-def provenance_block(data_dir: str, record: dict, config: dict) -> dict:
+def provenance(checksum: str, config: dict) -> dict:
     from baselines.provenance import env_manifest as em
 
     git = em._git_info()
-    return {"git_sha": git["commit"], "git_dirty": git["dirty"], "image_digest": em._container_digest(), "data_checksum": data_checksum(data_dir, record), "config": config}
+    return {"git_sha": git["commit"], "git_dirty": git["dirty"], "image_digest": em._container_digest(), "data_checksum": checksum, "config": config}
+
+
+def provenance_block(data_dir: str, record: dict, config: dict) -> dict:
+    return provenance(data_checksum(data_dir, record), config)
 
 
 def evaluate_run(model: str, data_dir: str, run_dir: str, device: str = "cuda", seed: int | None = None, out_path: str | None = None) -> dict:

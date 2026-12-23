@@ -23,18 +23,23 @@ class Series:
 
 
 def curve_series(records: list, experiment_id: str, curve: str, dataset: str | None = None) -> dict:
-    """Per model, the mean and sample std over seeds of a curve; seeds whose x grid differs from the first seed's are dropped."""
+    """Per model, the mean and sample std over seeds of a curve; runs whose x grid differs from the first run's are dropped.
+
+    A "<curve>_reference" curve, when present, becomes the series of the model "reference".
+    """
     grouped: dict = {}
     for r in records:
-        if r.experiment_id == experiment_id and (dataset is None or r.dataset == dataset) and curve in r.curves:
-            grouped.setdefault(r.model, {})[r.seed] = r.curves[curve]
+        if r.experiment_id == experiment_id and (dataset is None or r.dataset == dataset):
+            for name, model in ((curve, r.model), (f"{curve}_reference", REFERENCE_MODEL)):
+                if name in r.curves:
+                    grouped.setdefault(model, []).append((r.curves[name], r.n_seeds))
     out = {}
-    for model, by_seed in grouped.items():
-        first = by_seed[min(by_seed)]
-        ys = [c["y"] for c in by_seed.values() if list(c["x"]) == list(first["x"])]
-        arr = np.asarray(ys, dtype=float)
-        std = arr.std(axis=0, ddof=1) if len(ys) > 1 else np.zeros(arr.shape[1])
-        out[model] = Series(np.asarray(first["x"], dtype=float), arr.mean(axis=0), std, len(ys))
+    for model, runs in grouped.items():
+        first = runs[0][0]
+        kept = [(c["y"], n) for c, n in runs if list(c["x"]) == list(first["x"])]
+        arr = np.asarray([y for y, _ in kept], dtype=float)
+        std = arr.std(axis=0, ddof=1) if len(kept) > 1 else np.zeros(arr.shape[1])
+        out[model] = Series(np.asarray(first["x"], dtype=float), arr.mean(axis=0), std, sum(n for _, n in kept))
     return out
 
 

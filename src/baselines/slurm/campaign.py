@@ -266,13 +266,15 @@ FAMILY_PRIORITY = {"rmd17": 1, "qm9": 2, "md22": 3, "ani1x": 4, "spice": 5}  # c
 
 
 def task_priority(job: Job) -> int:
-    """Lower runs first: exports, tuning, classical, then training cheap-to-expensive by family, seed 0 of every model before seed 1."""
+    """Lower runs first: exports, tuning, classical, E4 heads, then training cheap-to-expensive by family, seed 0 of every model before seed 1."""
     if job.job_type == "export":
         return 0
     if job.tag:
         return 10 + FAMILY_PRIORITY.get(job.family, 9)
     if job.job_type == "classical":
         return 50
+    if wave4.is_solvation(job.model):
+        return wave4.E4_PRIORITY + job.seed  # E2, then E4 heads, then the E1 reruns
     return 100 * FAMILY_PRIORITY.get(job.family, 9) + job.seed
 
 

@@ -4,30 +4,31 @@ Scalar-target heads that fine-tune each baseline on solvation free energy dG (kc
 
 | Function | Location | Implements |
 |---|---|---|
-| `AtomBatch.to` | `trainers/solvation_head.py:51` | flat atoms of several molecules: z, pos, graph index |
-| `collate_atoms` | `trainers/solvation_head.py:64` | concatenate molecules into one AtomBatch |
-| `collate_examples` | `trainers/solvation_head.py:69` | solute batch, solvent batch and dG targets of a list of examples |
-| `radius_edges` | `trainers/solvation_head.py:75` | directed pairs within r_max inside each graph |
-| `pool_atoms` | `trainers/solvation_head.py:82` | mean, sum or both per molecule |
-| `SolvationHead.set_target_stats` | `trainers/solvation_head.py:103` | output = mean + std * readout, with train-set dG mean and std |
-| `SolvationHead.describe` | `trainers/solvation_head.py:107` | pooled invariant descriptor of one molecule set |
-| `SolvationHead.forward` | `trainers/solvation_head.py:110` | readout of [solute descriptor, solvent descriptor] |
-| `scalar_loss` | `trainers/solvation_head.py:115` | MSE or Huber on dG |
-| `regression_metrics` | `trainers/solvation_head.py:123` | MAE and RMSE in kcal/mol and meV |
-| `epoch_order` | `trainers/solvation_head.py:132` | permutation determined by (seed, epoch), so a resumed run sees the same batches |
-| `Trainer.ckpt_path` | `trainers/solvation_head.py:151` | run_dir/solvation_ckpt.pt |
-| `Trainer.save` | `trainers/solvation_head.py:154` | atomic write of step, model and optimizer state |
-| `Trainer.resume` | `trainers/solvation_head.py:160` | restores step, model and optimizer from the checkpoint |
-| `Trainer.batch_at` | `trainers/solvation_head.py:169` | training batch for a global step |
-| `Trainer.fit` | `trainers/solvation_head.py:174` | step loop with gradient clipping and periodic checkpoints |
-| `Trainer.predict` | `trainers/solvation_head.py:198` | dG predictions in eval mode |
-| `Trainer.evaluate` | `trainers/solvation_head.py:206` | metrics of predictions against targets |
-| `embed_conformer` | `trainers/solvation_head.py:210` | RDKit ETKDG conformer with MMFF relaxation |
-| `build_examples` | `trainers/solvation_head.py:223` | examples from solute SMILES, solvent SMILES and dG |
-| `load_dataset` | `trainers/solvation_head.py:230` | freesolv, solvtum or combined records with the W1-E splits |
-| `base_parser` | `trainers/solvation_head.py:242` | shared CLI arguments |
-| `run_experiment` | `trainers/solvation_head.py:264` | train, evaluate val and test, add the GAFF column for FreeSolv, write metrics.json |
-| `cli_main` | `trainers/solvation_head.py:286` | entry point shared by all model files |
+| `AtomBatch.to` | `trainers/solvation_head.py:52` | flat atoms of several molecules: z, pos, graph index |
+| `collate_atoms` | `trainers/solvation_head.py:65` | concatenate molecules into one AtomBatch |
+| `collate_examples` | `trainers/solvation_head.py:70` | solute batch, solvent batch and dG targets of a list of examples |
+| `radius_edges` | `trainers/solvation_head.py:76` | directed pairs within r_max inside each graph |
+| `pool_atoms` | `trainers/solvation_head.py:83` | mean, sum or both per molecule |
+| `SolvationHead.set_target_stats` | `trainers/solvation_head.py:104` | output = mean + std * readout, with train-set dG mean and std |
+| `SolvationHead.describe` | `trainers/solvation_head.py:108` | pooled invariant descriptor of one molecule set |
+| `SolvationHead.forward` | `trainers/solvation_head.py:111` | readout of [solute descriptor, solvent descriptor] |
+| `scalar_loss` | `trainers/solvation_head.py:116` | MSE or Huber on dG |
+| `regression_metrics` | `trainers/solvation_head.py:124` | MAE and RMSE in kcal/mol and meV |
+| `epoch_order` | `trainers/solvation_head.py:133` | permutation determined by (seed, epoch), so a resumed run sees the same batches |
+| `Trainer.ckpt_path` | `trainers/solvation_head.py:152` | run_dir/solvation_ckpt.pt |
+| `Trainer.save` | `trainers/solvation_head.py:155` | atomic write of step, model and optimizer state |
+| `Trainer.resume` | `trainers/solvation_head.py:161` | restores step, model and optimizer from the checkpoint |
+| `Trainer.batch_at` | `trainers/solvation_head.py:170` | training batch for a global step |
+| `Trainer.fit` | `trainers/solvation_head.py:175` | step loop with gradient clipping and periodic checkpoints |
+| `Trainer.predict` | `trainers/solvation_head.py:199` | dG predictions in eval mode |
+| `Trainer.evaluate` | `trainers/solvation_head.py:207` | metrics of predictions against targets |
+| `embed_conformer` | `trainers/solvation_head.py:211` | RDKit ETKDG conformer with MMFF relaxation |
+| `build_examples` | `trainers/solvation_head.py:224` | examples from solute SMILES, solvent SMILES and dG |
+| `load_dataset` | `trainers/solvation_head.py:231` | freesolv, solvtum or combined records with the W1-E splits |
+| `base_parser` | `trainers/solvation_head.py:243` | shared CLI arguments |
+| `dataset_checksum` | `trainers/solvation_head.py:265` | sha256 of SMILES, targets and split indices, the provenance `data_checksum` |
+| `run_experiment` | `trainers/solvation_head.py:270` | train, evaluate val and test, add the GAFF column for FreeSolv, add the provenance block, write metrics.json |
+| `cli_main` | `trainers/solvation_head.py:294` | entry point shared by all model files |
 | `build_fresh_mace` | `trainers/solvation_mace.py:20` | randomly initialized MACE with the MACE-OFF element set |
 | `load_mace` | `trainers/solvation_mace.py:35` | MACE-OFF23 .model file or a fresh backbone |
 | `MaceExtractor.forward` | `trainers/solvation_mace.py:54` | invariant node features of every interaction layer |

@@ -59,9 +59,9 @@ def q(value: object) -> str:
 
 
 def all_specs() -> dict[str, ModelSpec]:
-    from baselines.slurm.wave4 import ADDON_SPECS, SOLVATION_SPECS
+    from baselines.slurm.wave4 import ADDON_SPECS, NOCHARGE_SPECS, SOLVATION_SPECS
 
-    return {**MODEL_SPECS, **ADDON_SPECS, **SOLVATION_SPECS}
+    return {**MODEL_SPECS, **ADDON_SPECS, **NOCHARGE_SPECS, **SOLVATION_SPECS}
 
 
 def _check_model(model: str) -> ModelSpec:
@@ -94,14 +94,18 @@ def _require_export(export_dir: str) -> str:
 
 def train_commands(model: str, export_dir: str, run_dir: str, seed: int, epochs: int, extra_args: str = "") -> list[str]:
     # Wrappers resume and exit at once when finished, so a re-run is safe; set -e keeps a failed training from reaching the evaluation.
+    from baselines.slurm.wave4 import NOCHARGE_ARGS, backbone
+
     spec = _check_model(model)
     train = ["sing", "python", "-m", spec.module]
     if spec.takes_model_flag:
-        train += ["--model", model]
+        train += ["--model", backbone(model)]
     train += ["--data-dir", q(export_dir), "--run-dir", q(run_dir), "--seed", str(seed), "--epochs", str(epochs)]
+    if backbone(model) != model:
+        train.append(NOCHARGE_ARGS)
     if extra_args:
         train.append(extra_args)
-    evaluate = ["sing", "python", "-m", spec.eval_module, "--model", model, "--data-dir", q(export_dir), "--run-dir", q(run_dir),
+    evaluate = ["sing", "python", "-m", spec.eval_module, "--model", backbone(model), "--data-dir", q(export_dir), "--run-dir", q(run_dir),
                 "--out", q(run_dir + "/metrics.json"), "--seed", str(seed)]
     # Wall time of every training invocation is appended to train_time.jsonl (a resumed run adds a line), and run_eval folds the sum into metrics.json.
     log = q(run_dir + "/train_time.jsonl")

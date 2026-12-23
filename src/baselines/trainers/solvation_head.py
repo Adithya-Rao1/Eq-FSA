@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
+import hashlib
 import json
 import math
 import os
@@ -261,6 +262,11 @@ def base_parser(description: str) -> argparse.ArgumentParser:
     return p
 
 
+def dataset_checksum(solutes: list, solvents: list, targets: list, split) -> str:
+    parts = [solutes, solvents, targets, [list(map(int, getattr(split, k))) for k in ("train", "val", "test")]]
+    return hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()
+
+
 def run_experiment(model: str, extractor: nn.Module, a: argparse.Namespace) -> dict:
     from baselines.evaluation.gaff_column import gaff_column_metrics
 
@@ -278,6 +284,8 @@ def run_experiment(model: str, extractor: nn.Module, a: argparse.Namespace) -> d
            "seed": a.seed, "steps": trainer.step, "val": trainer.evaluate(pick(split.val)), "test": trainer.evaluate(pick(split.test))}
     if a.dataset == "freesolv":
         out["gaff_column_test"] = gaff_column_metrics(recs, list(split.test)[:a.limit or None])
+    from baselines.evaluation.run_eval import provenance
+    out["provenance"] = provenance(dataset_checksum(solutes, solvents, targets, split), {"model": model, "args": vars(a)})
     with open(os.path.join(a.run_dir, "metrics.json"), "w") as f:
         json.dump(out, f, indent=2)
     return out

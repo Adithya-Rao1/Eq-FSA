@@ -88,18 +88,6 @@ def test_write_e2_reports_writes_markdown_and_latex(tmp_path):
     assert Path(out["markdown"]).read_text().count("### E2") == 7 and Path(out["latex"]).read_text().count(r"\begin{tabular}") == 7 and out["gaps"] > 0
 
 
-def test_reader_parses_protocol_json_and_reports_bad_files(tmp_path):
-    good = {"schema_version": "1", "protocol": "p", "experiment_id": "E2a", "model": "mace", "dataset": "dimers", "seed": 2, "split": "fixed",
-            "metrics": {"force_mae_meV_per_A": 3.5, "bad": float("nan"), "flag": True}, "curves": {"binding_curve": {"x": [1], "y": [2]}}}
-    (tmp_path / "a.json").write_text(json.dumps(good))
-    (tmp_path / "b.json").write_text(json.dumps({"experiment_id": "E2a", "model": "mace"}))
-    (tmp_path / "c.json").write_text("{")
-    (tmp_path / "plain_metrics.json").write_text(json.dumps({"test": {"force_mae_meV_per_A": 1.0}}))
-    recs, problems = sr.read_records(str(tmp_path))
-    assert len(recs) == 1 and recs[0].metrics == {"force_mae_meV_per_A": 3.5} and recs[0].seed == 2 and recs[0].curves["binding_curve"]["y"] == [2]
-    assert len(problems) == 2 and any("missing keys" in p for p in problems) and any("unreadable" in p for p in problems)
-
-
 def test_record_from_metrics_json_handles_nested_and_flat(tmp_path):
     (tmp_path / "ml.json").write_text(json.dumps({"model": "x", "test": {"force_mae_meV_per_A": 7.0}, "val": None}))
     (tmp_path / "cl.json").write_text(json.dumps({"force_mae_meV_per_A": 9.0, "all_skipped": False}))

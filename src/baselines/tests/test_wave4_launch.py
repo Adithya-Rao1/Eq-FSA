@@ -186,3 +186,13 @@ def test_slurm_wave4_doc_rows_point_at_the_defining_lines():
     for name, path, line in rows:
         node = next(n for n in ast.parse((root / path).read_text()).body if isinstance(n, ast.FunctionDef) and n.name == name)
         assert node.lineno == int(line), (path, name)
+
+
+@pytest.mark.parametrize("model", ("schnet_nocharge", "painn_nocharge"))
+def test_nocharge_rows_run_the_base_wrapper_and_evaluator_with_charge_none(model):
+    base = model.removesuffix("_nocharge")
+    assert launch.all_specs()[model] == launch.MODEL_SPECS[base] and wave4.backbone(model) == base
+    train, evaluate = [c for c in launch.train_commands(model, "/x", "/r", 0, 2) if "python" in c and "-m" in c][:2]
+    assert f"baselines.trainers.schnetpack_wrapper --model {base} --data-dir" in train and "--charge none" in train
+    assert f"baselines.evaluation.run_eval --model {base} " in evaluate and model not in train.replace("--model " + base, "")
+    assert "--charge none" not in " ".join(launch.train_commands(base, "/x", "/r", 0, 2))
