@@ -12,14 +12,16 @@ import numpy as np
 import pytest
 
 from baselines.datasets.freesolv_splits import SEEDS, Split, split_sizes
-from baselines.datasets.solvtum_splits import farthest_point_sample, pair_split, solute_extrapolation_split, solvent_extrapolation_split
+from baselines.datasets.solvtum_splits import (
+    farthest_point_sample, pair_split, solute_extrapolation_split, solvent_distance_matrix, solvent_extrapolation_split,
+)
 
 N_SOLUTES, N_SOLVENTS = 60, 20
 SOLUTES = [f"u{i}" for i in range(N_SOLUTES)]
 SOLVENTS = [f"v{j}" for j in range(N_SOLVENTS)]
 PAIRS = [(u, v) for u in SOLUTES for v in SOLVENTS if (int(u[1:]) + int(v[1:])) % 3 != 0]
 RNG = np.random.default_rng(0)
-DESC = {v: RNG.normal(size=6) for v in SOLVENTS}
+DESC = {v: ((RNG.random(size=16) < 0.3).astype(float), RNG.normal(size=6)) for v in SOLVENTS}
 
 
 def _assert_partition(split: Split, n: int):
@@ -64,6 +66,7 @@ def test_solvent_split_seed_changes_split_and_always_train_is_respected():
 
 def test_farthest_point_sample_on_a_line_matches_hand_result():
     x = np.array([[0.0], [1.0], [2.0], [5.0], [9.0], [10.0]])
+    x = np.abs(x - x.T)
     assert farthest_point_sample(x, 3, 0, range(6)) == [0, 5, 3]
     assert farthest_point_sample(x, 3, 2, range(6)) == [2, 5, 3]
     assert farthest_point_sample(x, 3, 1, [1, 2, 3, 4]) == [1, 4, 3]
@@ -73,7 +76,7 @@ def test_farthest_point_sample_on_a_line_matches_hand_result():
 
 
 def test_farthest_point_sample_never_repeats_with_duplicate_points():
-    x = np.zeros((5, 2))
+    x = np.zeros((5, 5))
     assert len(set(farthest_point_sample(x, 5, 0, range(5)))) == 5
 
 
@@ -101,3 +104,15 @@ def test_pair_split_on_real_smiles_with_noncanonical_duplicates():
     train, val, test = _keys(split, [Chem.CanonSmiles(p.solvent_smiles) for p in pairs])
     assert "O" in train and not (train & val or train & test or val & test)
     assert len(test) == split_sizes(len(solvents))[2]
+
+
+def test_solvent_distance_is_the_readme_formula_scaled_to_unit_interval():
+    bits = np.array([[1, 1, 0, 0], [1, 0, 1, 0], [0, 0, 0, 0], [0, 0, 0, 0]], dtype=float)
+    props = np.array([[0.0, 0.0], [3.0, 4.0], [0.0, 0.0], [6.0, 8.0]])
+    d = solvent_distance_matrix(bits, props)
+    # (0,1): Tanimoto 1/3; Euclid 5 of max 10 -> 0.5 * 2/3 + 0.5 * 0.5
+    assert d[0, 1] == pytest.approx(0.5 * (2 / 3) + 0.25, abs=1e-15)
+    # (2,3): two empty fingerprints count as identical; Euclid 10 of max 10 -> 0.5 * 0 + 0.5 * 1
+    assert d[2, 3] == pytest.approx(0.5, abs=1e-15)
+    assert np.allclose(d, d.T) and np.allclose(np.diag(d), 0.0) and d.min() >= 0.0 and d.max() <= 1.0
+    assert solvent_distance_matrix(bits, np.zeros((4, 2)))[0, 1] == pytest.approx(0.5 * (2 / 3))

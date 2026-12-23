@@ -12,10 +12,11 @@ Split algorithms for the E4 solvation sets (FreeSolv, Solv@TUM, combined) over t
 | `load_freesolv_split` | `datasets/freesolv_splits.py:77` | reads database.txt through `load_freesolv_dataset` and splits it |
 | `canonical_smiles` | `datasets/solvtum_splits.py:17` | RDKit canonical SMILES, the key for solutes and solvents |
 | `solute_extrapolation_split` | `datasets/solvtum_splits.py:30` | held-out solutes: unique solutes split 80/10/10, pairs follow their solute |
-| `farthest_point_sample` | `datasets/solvtum_splits.py:38` | greedy max-min Euclidean selection from a seeded start |
-| `solvent_descriptors` | `datasets/solvtum_splits.py:56` | Morgan (r=2, 2048 bits) plus z-scored RDKit properties |
-| `solvent_extrapolation_split` | `datasets/solvtum_splits.py:68` | held-out solvents: test then val by farthest-point sampling; `always_train` solvents stay in train |
-| `pair_split` | `datasets/solvtum_splits.py:85` | dispatch on `random`, `solute` or `solvent` |
-| `load_solvtum_split` | `datasets/solvtum_splits.py:98` | Solv@TUM pairs and their split |
-| `load_combined_split` | `datasets/solvtum_splits.py:105` | FreeSolv plus Solv@TUM pairs; water stays in train for the solvent split |
+| `farthest_point_sample` | `datasets/solvtum_splits.py:38` | greedy max-min selection on a distance matrix from a seeded start |
+| `solvent_descriptors` | `datasets/solvtum_splits.py:56` | Morgan (r=2, 2048 bits) and z-scored RDKit properties, returned separately |
+| `solvent_distance_matrix` | `datasets/solvtum_splits.py:68` | D = (1 - Tanimoto)/2 + d/2 (README), d = Euclidean property distance divided by its maximum, so D is in [0, 1] |
+| `solvent_extrapolation_split` | `datasets/solvtum_splits.py:79` | held-out solvents: test then val by farthest-point sampling; `always_train` solvents stay in train |
+| `pair_split` | `datasets/solvtum_splits.py:100` | dispatch on `random`, `solute` or `solvent` |
+| `load_solvtum_split` | `datasets/solvtum_splits.py:114` | Solv@TUM pairs and their split |
+| `load_combined_split` | `datasets/solvtum_splits.py:121` | FreeSolv plus Solv@TUM pairs; water stays in train for the solvent split |
 | `gaff_column_metrics` | `evaluation/gaff_column.py:13` | MAE and RMSE of gaff_calc_dG minus exp_dG in kcal/mol and meV |
