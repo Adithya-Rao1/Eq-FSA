@@ -1,0 +1,103 @@
+# L8 for Solv@TUM and the combined set: random pairs, held-out solutes and held-out solvents absent from train, farthest-point sampling.
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+_SRC_ROOT = Path(__file__).resolve().parents[2]
+if str(_SRC_ROOT) not in sys.path:
+    sys.path.insert(0, str(_SRC_ROOT))
+
+import numpy as np
+import pytest
+
+from baselines.datasets.freesolv_splits import SEEDS, Split, split_sizes
+from baselines.datasets.solvtum_splits import farthest_point_sample, pair_split, solute_extrapolation_split, solvent_extrapolation_split
+
+N_SOLUTES, N_SOLVENTS = 60, 20
+SOLUTES = [f"u{i}" for i in range(N_SOLUTES)]
+SOLVENTS = [f"v{j}" for j in range(N_SOLVENTS)]
+PAIRS = [(u, v) for u in SOLUTES for v in SOLVENTS if (int(u[1:]) + int(v[1:])) % 3 != 0]
+RNG = np.random.default_rng(0)
+DESC = {v: RNG.normal(size=6) for v in SOLVENTS}
+
+
+def _assert_partition(split: Split, n: int):
+    tr, va, te = set(split.train), set(split.val), set(split.test)
+    assert tr | va | te == set(range(n)) and len(split.train) + len(split.val) + len(split.test) == n
+    assert not (tr & va or tr & te or va & te)
+
+
+def _keys(split: Split, keys):
+    return [{keys[i] for i in part} for part in (split.train, split.val, split.test)]
+
+
+@pytest.mark.parametrize("seed", SEEDS)
+def test_solute_split_holds_out_solutes_and_counts_solutes(seed):
+    keys = [p[0] for p in PAIRS]
+    split = solute_extrapolation_split(keys, seed)
+    _assert_partition(split, len(PAIRS))
+    train, val, test = _keys(split, keys)
+    assert not (train & val or train & test or val & test)
+    assert (len(train), len(val), len(test)) == split_sizes(N_SOLUTES)
+    assert solute_extrapolation_split(keys, seed) == split
+
+
+@pytest.mark.parametrize("seed", SEEDS)
+def test_solvent_split_holds_out_solvents_and_counts_solvents(seed):
+    keys = [p[1] for p in PAIRS]
+    split = solvent_extrapolation_split(keys, DESC, seed)
+    _assert_partition(split, len(PAIRS))
+    train, val, test = _keys(split, keys)
+    assert not (train & val or train & test or val & test)
+    assert (len(train), len(val), len(test)) == split_sizes(N_SOLVENTS)
+    assert solvent_extrapolation_split(keys, DESC, seed) == split
+
+
+def test_solvent_split_seed_changes_split_and_always_train_is_respected():
+    keys = [p[1] for p in PAIRS]
+    assert len({solvent_extrapolation_split(keys, DESC, s).test for s in SEEDS}) > 1
+    for s in SEEDS:
+        split = solvent_extrapolation_split(keys, DESC, s, always_train=("v0", "v1"))
+        assert not ({"v0", "v1"} & (_keys(split, keys)[1] | _keys(split, keys)[2]))
+
+
+def test_farthest_point_sample_on_a_line_matches_hand_result():
+    x = np.array([[0.0], [1.0], [2.0], [5.0], [9.0], [10.0]])
+    assert farthest_point_sample(x, 3, 0, range(6)) == [0, 5, 3]
+    assert farthest_point_sample(x, 3, 2, range(6)) == [2, 5, 3]
+    assert farthest_point_sample(x, 3, 1, [1, 2, 3, 4]) == [1, 4, 3]
+    assert farthest_point_sample(x, 0, 0, range(6)) == []
+    with pytest.raises(ValueError):
+        farthest_point_sample(x, 7, 0, range(6))
+
+
+def test_farthest_point_sample_never_repeats_with_duplicate_points():
+    x = np.zeros((5, 2))
+    assert len(set(farthest_point_sample(x, 5, 0, range(5)))) == 5
+
+
+class _Pair:
+    def __init__(self, solute_smiles, solvent_smiles):
+        self.solute_smiles, self.solvent_smiles = solute_smiles, solvent_smiles
+
+
+def test_pair_split_on_real_smiles_with_noncanonical_duplicates():
+    pytest.importorskip("rdkit")
+    pytest.importorskip("torch")
+    solutes = ["CCO", "OCC", "CCCO", "CCCCO", "c1ccccc1", "C1CCCCC1", "CC(=O)C", "CCN", "CCCN", "CCCCN", "CCC", "CCCC"]
+    solvents = ["O", "CCO", "CCCCCC", "c1ccccc1", "CC(C)=O", "CCOCC", "ClCCl", "CC#N", "CS(C)=O", "CCCCCCCC"]
+    pairs = [_Pair(u, v) for u in solutes for v in solvents]
+    for kind in ("random", "solute", "solvent"):
+        split = pair_split(pairs, kind, 0)
+        _assert_partition(split, len(pairs))
+        assert pair_split(pairs, kind, 0) == split
+    split = pair_split(pairs, "solute", 1)
+    from rdkit import Chem
+
+    train, val, test = _keys(split, [Chem.CanonSmiles(p.solute_smiles) for p in pairs])
+    assert not (train & val or train & test or val & test)
+    split = pair_split(pairs, "solvent", 1, always_train_solvents=("O",))
+    train, val, test = _keys(split, [Chem.CanonSmiles(p.solvent_smiles) for p in pairs])
+    assert "O" in train and not (train & val or train & test or val & test)
+    assert len(test) == split_sizes(len(solvents))[2]
