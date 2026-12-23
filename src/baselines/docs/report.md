@@ -42,3 +42,27 @@ E4 metric names are `mae_kcal_per_mol`, `rmse_kcal_per_mol`, `mae_meV`, `rmse_me
 | `binding_curve_figure` | report/figures.py:80 | binding energy vs distance with the reference |
 | `learning_curve_figure` | report/figures.py:85 | force MAE vs n_train, log-log |
 | `cutoff_sweep_figure` | report/figures.py:90 | force MAE vs cutoff, log y |
+
+### Command line (`cli.py`)
+
+```
+python -m baselines.report.cli e2-tables --results-root DIR --out DIR [--strict]
+```
+
+```
+python -m baselines.report.cli e4-tables --results-root DIR --out DIR [--strict]
+```
+
+```
+python -m baselines.report.cli figures --results-root DIR --out DIR [--strict]
+```
+
+`e2-tables` reads every `protocol_*.json` under the root and writes `e2_tables.md` and `e2_tables.tex`. `e4-tables` builds the E4 records from the solvation-head `metrics.json` files (model `solvation_<backbone>` becomes `<backbone>`, `seed`, `dataset` and `split_kind` from the file, plus a `gaff_column` record when the file carries `gaff_column_test`; other `metrics.json` files are skipped) and writes `e4_tables.md` and `e4_tables.tex`. `figures` writes `<kind>_<id>_<dataset>.png` and `.pdf` for each curve kind (binding curve E2a and E2b, learning curve E2c and E2f, cutoff sweep E2c, E2d and E2f) that has records. Each prints `N records; M problems` and the written paths; unreadable files are listed on stderr and fail the run only with `--strict`; a missing root exits 2.
+
+| Function | Location | Implements |
+|---|---|---|
+| `build_e4_records` | report/cli.py:20 | solvation-head `metrics.json` files to E4 records, with the `gaff_column` records |
+| `figure_jobs` | report/cli.py:38 | curve kind, experiment id and dataset triples that have data |
+| `write_figures` | report/cli.py:48 | PNG and PDF per job |
+| `build_parser` | report/cli.py:55 | `e2-tables`, `e4-tables`, `figures` with `--results-root`, `--out`, `--strict` |
+| `main` | report/cli.py:65 | dispatch, counts, exit code |
