@@ -13,7 +13,8 @@ if str(_SRC_ROOT) not in sys.path:
 import pytest
 
 from baselines.experiments import registry as r
-from baselines.slurm import campaign
+from baselines.experiments.protocols import schema
+from baselines.slurm import campaign, launch
 from baselines.slurm.taskqueue import Task
 
 SEEDS = 5
@@ -32,12 +33,14 @@ def test_counts_by_hand():
     assert n("E2c") == (N_BASE + N_ADDON) * 1 * SEEDS == 60
     assert n("E2g") == (N_BASE + N_ADDON) * 1 * SEEDS == 60
     assert n("E4") == N_SOLV * (2 + 3 + 3) * SEEDS == 240
-    assert n("E2k") == N_BASE * 4 * SEEDS * 4 == 480  # E2c, E2d, water, water_rpbe x 4 cutoffs
+    assert n("E2k") == N_BASE * 4 * SEEDS * 4 == 480  # six baselines, E2c, E2d, water, water_rpbe x 4 cutoffs
     assert n("E2b") == (N_BASE + N_ADDON + N_NOCHARGE) * 1 * SEEDS == 70
     assert n("E2a") == (N_BASE + N_ADDON) * 6 * SEEDS == 360
-    assert n("E2e") == (N_BASE + N_ADDON + N_NOCHARGE) * 3 * SEEDS + (N_BASE + N_ADDON) * 1 * SEEDS == 270
-    assert n("E2f") == (N_BASE + N_ADDON) * 2 * SEEDS * 4 == 480
-    assert n("E1") == N_ADDON * (10 + 7 + 1 + 1 + 1) * SEEDS == 600
+    # charge-varying: ko_c10, ko_ag3 (with no-charge rows); not charge-varying: ko_nacl (+1 in every frame), ko_aumgo (neutral, periodic)
+    assert n("E2e") == (N_BASE + N_ADDON + N_NOCHARGE) * 2 * SEEDS + (N_BASE + N_ADDON) * 2 * SEEDS == 260
+    assert n("E2f") == (N_BASE + N_ADDON) * 2 * SEEDS * 8 == 960
+    assert n("E1") == (N_BASE + N_ADDON) * (10 + 7 + 1 + 1 + 1) * SEEDS == 1200
+    assert n("E3") == (N_BASE + N_ADDON) * 2 * SEEDS * 4 == 480
 
 
 def test_every_id_expands_and_deferred_are_flagged():
@@ -82,7 +85,7 @@ def test_unknown_model_fails():
 
 
 def test_model_that_cannot_do_the_dataset_fails():
-    solv = r.MODELS["mace_solv"]
+    solv = r.MODELS["solvation_mace"]
     with pytest.raises(r.RegistryError, match="predicts scalar"):
         r.check_pair(solv, r.E2C, "X")
     with pytest.raises(r.RegistryError, match="periodic"):
@@ -119,5 +122,59 @@ def test_queue_task_record():
     assert Task.from_json(task.to_json()) == task
 
 
-def test_launch_gap_is_visible():
-    assert r.MODELS["mace"].in_launch and not r.MODELS["mace_les"].in_launch and not r.MODELS["mace_solv"].in_launch
+def test_every_model_of_every_non_deferred_experiment_has_a_launch_spec():
+    specs = launch.all_specs()
+    for exp_id, spec in r.EXPERIMENTS.items():
+        if spec.deferred:
+            continue
+        for task in r.expand(exp_id):
+            assert task.in_launch and task.model in specs, (exp_id, task.model)
+            assert r.MODELS[task.model].image == specs[task.model].image
+
+
+def test_dry_run_prints_no_launch_missing_for_non_deferred_ids():
+    from baselines.experiments import run
+
+    for exp_id, spec in r.EXPERIMENTS.items():
+        if not spec.deferred:
+            assert not any("launch=MISSING" in line for line in run.dry_run_lines(exp_id, r.load_manifest(), False)), exp_id
+
+
+def test_protocol_names_match_the_protocol_schema_and_registry_only_names_stay():
+    assert set(schema.PROTOCOLS) <= set(r.PROTOCOLS) and {"standard", "cost_benchmark"} <= set(r.PROTOCOLS)
+    assert "dipeptide_test" not in r.PROTOCOLS and r.EXPERIMENTS["E2g"].protocol == "dipeptide"
+    assert {s.protocol for s in r.EXPERIMENTS.values()} <= set(r.PROTOCOLS)
+
+
+def test_nocharge_rows_are_the_base_models_with_charge_none_and_heads_use_the_slurm_names():
+    assert r.NOCHARGE == ("schnet_nocharge", "painn_nocharge") and set(r.SOLVATION) == {f"solvation_{b}" for b in r.BASELINES}
+    assert r.MODELS["solvation_equiformerv2"].module == "baselines.trainers.solvation_equiformer"
+
+
+def test_e2f_uses_les_fractions_and_e3_keeps_the_provisional_ones():
+    assert r.LEARNING_CURVE_FRACTIONS == (0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 0.9)
+    assert {dict(t.sweep)["train_fraction"] for t in r.expand("E2f")} == set(r.LEARNING_CURVE_FRACTIONS)
+    assert {dict(t.sweep)["train_fraction"] for t in r.expand("E3")} == {0.25, 0.5, 0.75, 1.0} and r.EXPERIMENTS["E3"].deferred
+
+
+def test_cutoff_sweep_is_short_range_baselines_only():
+    assert {t.model for t in r.expand("E2k")} == set(r.BASELINES)
+
+
+def test_e2e_charge_classification_and_nocharge_rows():
+    by_key = {d.key: d for d in r.E2E_SETS}
+    assert {k: d.charge_varies for k, d in by_key.items()} == {"ko_c10": True, "ko_ag3": True, "ko_nacl": False, "ko_aumgo": False}
+    assert by_key["ko_aumgo"].periodic and not by_key["ko_nacl"].periodic
+    models = {}
+    for t in r.expand("E2e"):
+        models.setdefault(t.dataset.split("_random")[0], set()).add(t.model)
+    assert {"schnet_nocharge", "painn_nocharge"} <= models["ko_c10"] & models["ko_ag3"]
+    assert not any(m.endswith("_nocharge") for m in models["ko_nacl"] | models["ko_aumgo"])
+
+
+def test_e1_task_ids_are_the_campaign_run_names():
+    phases = ("phase2_train_calibration", "phase2_train_spice", "phase2_train_ani1x")
+    campaign_names = {j.run_name for ph in phases for j in campaign.expand_phase(ph, models=r.BASELINES + r.ADDONS)}
+    registry_names = {t.task_id.removeprefix("E1__") for t in r.expand("E1")}
+    assert registry_names == campaign_names and len(registry_names) == 1200
+    assert all(t.extra_args == "" for t in r.expand("E1"))

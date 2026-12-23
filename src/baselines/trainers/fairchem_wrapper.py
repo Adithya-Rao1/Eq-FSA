@@ -41,6 +41,8 @@ def read_split_record(data_dir: str) -> dict:
 def pad_cell(atoms, pad: float):
     # Copy in an orthorhombic vacuum cell padded by `pad`, pbc on; rigid translation only, so translation-invariant models see the identical geometry.
     out = atoms.copy()
+    if atoms.pbc.any():
+        return out  # periodic frames keep their lattice
     pos = out.get_positions()
     lo, hi = pos.min(axis=0), pos.max(axis=0)
     out.set_positions(pos - lo + pad)

@@ -102,29 +102,46 @@ def _cell(values: list, expected: int) -> Cell:
     return Cell(len(values), expected, statistics.fmean(values), statistics.stdev(values) if len(values) > 1 else math.nan)
 
 
+def _aggregated_cell(recs: list, key: str, expected: int) -> Cell | None:
+    """Seedless records (learning-curve fits, cutoff sweeps) already pooled their seeds: use the per-seed samples when kept, else the pooled value with its seed count."""
+    for r in reversed(recs):
+        if key in r.samples:
+            return _cell(r.samples[key], expected)
+        v = metric_value(r, key)
+        if v is not None:
+            return Cell(r.n_seeds, expected, v)
+    return None
+
+
 def build_table(records: list, spec: TableSpec) -> Table:
     mine = [r for r in records if _matches(r, spec)]
     models = list(spec.expected_models) + sorted({r.model for r in mine} - set(spec.expected_models))
     table, expected = Table(spec), len(spec.seeds)
     for model in models:
-        by_seed: dict = {}
-        for r in (r for r in mine if r.model == model):
+        by_seed, pooled = {}, [r for r in mine if r.model == model and r.seed is None]
+        for r in (r for r in mine if r.model == model and r.seed is not None):
             if r.seed in by_seed:
                 table.gaps.append(f"{model}: duplicate seed {r.seed}, last file used ({r.path})")
             by_seed[r.seed] = r
-        if not by_seed:
+        if not by_seed and not pooled:
             table.gaps.append(f"{model}: MISSING model (no runs)")
-        else:
+        elif by_seed:
             absent = [s for s in spec.seeds if s not in by_seed]
             if absent:
                 table.gaps.append(f"{model}: MISSING seeds {absent}")
         cells = []
         for col in spec.columns:
             vals = {s: metric_value(r, col.key) for s, r in by_seed.items()}
-            cells.append(_cell([v for v in vals.values() if v is not None], expected))
-            lacking = [s for s, v in vals.items() if v is None]
-            if by_seed and lacking:
-                table.gaps.append(f"{model}: metric {col.key} MISSING for seeds {sorted(lacking)}")
+            cell = _cell([v for v in vals.values() if v is not None], expected)
+            lacking = sorted(s for s, v in vals.items() if v is None)
+            from_pool = not cell.n and bool(pooled)
+            if from_pool:
+                cell = _aggregated_cell(pooled, col.key, expected) or cell
+            if by_seed and lacking and not (from_pool and cell.n):
+                table.gaps.append(f"{model}: metric {col.key} MISSING for seeds {lacking}")
+            elif not by_seed and pooled and not cell.n:
+                table.gaps.append(f"{model}: metric {col.key} MISSING (pooled record only)")
+            cells.append(cell)
         table.rows[model] = cells
     return table
 

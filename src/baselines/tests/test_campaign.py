@@ -45,12 +45,13 @@ def test_classical_never_covers_datasets_without_a_bond_graph():
     assert {j.model for j in campaign.expand_phase("phase3_classical")} == {"gaff2", "openff"}
 
 
-def test_dropped_models_are_not_scheduled_anywhere():
+def test_dropped_models_and_tier3_are_not_scheduled_anywhere():
     for gone in ("equiformer", "ani2x", "aimnet2", "mace_mp_0", "mace_off23", "orb_v2", "orb_v3", "uma"):
         assert gone not in launch.MODEL_SPECS
         assert gone not in {m for m in campaign.TRAIN_MATRIX}
     assert set(launch.MODEL_SPECS) == {"schnet", "painn", "nequip", "allegro", "mace", "equiformerv2"}
-    assert not {p for p in campaign.PHASES if "zero_shot" in p or "omol25" in p or "solvation" in p or "md" == p[-2:]}
+    assert not {p for p in campaign.ALL_PHASES if "zero_shot" in p or "omol25" in p or "md" == p[-2:]}
+    assert "phase4_e4_heads" in campaign.ALL_PHASES  # solvation free energy is E4 again
 
 
 def test_every_job_names_a_dataset_the_loading_dispatch_accepts():
