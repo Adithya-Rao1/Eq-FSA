@@ -99,6 +99,7 @@ def _require_export(export_dir: str) -> str:
 
 def train_commands(model: str, export_dir: str, run_dir: str, seed: int, epochs: int, extra_args: str = "") -> list[str]:
     # Wrappers resume and exit at once when finished, so a re-run is safe; set -e keeps a failed training from reaching the evaluation.
+    from baselines.slurm.wave3 import STANDALONE_ARGS
     from baselines.slurm.wave4 import NOCHARGE_ARGS, backbone
 
     spec = _check_model(model)
@@ -108,6 +109,8 @@ def train_commands(model: str, export_dir: str, run_dir: str, seed: int, epochs:
     train += ["--data-dir", q(export_dir), "--run-dir", q(run_dir), "--seed", str(seed), "--epochs", str(epochs)]
     if backbone(model) != model:
         train.append(NOCHARGE_ARGS)
+    if model in STANDALONE_ARGS:
+        train.append(STANDALONE_ARGS[model])
     if extra_args:
         train.append(extra_args)
     evaluate = ["sing", "python", "-m", spec.eval_module, "--model", backbone(model), "--data-dir", q(export_dir), "--run-dir", q(run_dir),

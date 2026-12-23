@@ -3,18 +3,19 @@ from __future__ import annotations
 
 from baselines.slurm.launch import ModelSpec
 
-# hdnnp4g needs only torch, ase and numpy, which mlip-mpnn (the export image) has; its trainer runs on CPU (no CUDA path), so the GPU slot of its job idles.
+# hdnnp4g needs only torch, ase and numpy, which mlip-mpnn (the export image) has; its trainer runs on the GPU when asked (--device cuda).
 STANDALONE_SPECS: dict[str, ModelSpec] = {
     "hdnnp4g": ModelSpec("mlip-mpnn", "baselines.trainers.hdnnp4g_wrapper", False),
     "lode": ModelSpec("mlip-lode", "baselines.trainers.lode_wrapper", False),
     "lorem": ModelSpec("mlip-lorem", "baselines.trainers.lorem_wrapper", False),
 }
+STANDALONE_ARGS: dict[str, str] = {"hdnnp4g": "--device cuda"}
 NEW_IMAGES = ("mlip-lode", "mlip-lorem")
 FINAL_FILES = {"hdnnp4g": ("model.pt", "TRAIN_DONE"), "lode": ("lode.pt", "TRAIN_DONE"), "lorem": ("model.pt", "TRAIN_DONE")}
 
 # PLACEHOLDER resource classes and walltimes until a timed run (None: the partition default of launch.py).
 STANDALONE_RESOURCES: dict[str, dict] = {
-    "hdnnp4g": {"cpus_per_task": 16, "mem": "64G", "gpus": 1, "time": "2-00:00:00"},
+    "hdnnp4g": {"cpus_per_task": 8, "mem": "32G", "gpus": 1, "time": "2-00:00:00"},
     "lode": {"cpus_per_task": 8, "mem": "90G", "gpus": 1, "time": "2-00:00:00"},
     "lorem": {"cpus_per_task": 8, "mem": "90G", "gpus": 1, "time": "2-00:00:00"},
 }

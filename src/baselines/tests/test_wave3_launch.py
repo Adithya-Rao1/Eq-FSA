@@ -213,3 +213,13 @@ def test_estimate_lists_standalone_timings_as_placeholders():
     assert all((m, f) in timings for m in MODELS for f in estimate.INSTANCES)
     text = estimate.render(estimate.estimate({"qm9": 10}, 1, 1, timings, models=("lorem", "mace")), 1)
     assert "lorem*" in text and "guessed minutes per 1000 training frames" in text and "NOT INCLUDED" in text
+
+
+def test_hdnnp4g_training_command_requests_cuda_and_others_do_not():
+    from baselines.slurm.launch import train_commands
+
+    def train_line(model):
+        return next(c for c in train_commands(model, "/e", "/r", 0, 1) if f"baselines.trainers.{model}_wrapper" in c)
+
+    assert "--device cuda" in train_line("hdnnp4g")
+    assert "--device" not in train_line("lode") and "--device" not in train_line("lorem")
