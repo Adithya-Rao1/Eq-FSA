@@ -8,6 +8,8 @@ Check the file schema with:
 python3 src/baselines/tests/test_references.py
 ```
 
+`src/baselines/repro/comparability.yaml` (proposed values, to be confirmed) says how comparable each entry is with our run: `comparable`, `partly_comparable` or `apples_to_oranges`, with a note and the known caveats. It is a sidecar; `references.yaml` is not edited for it.
+
 Each reference has `value`, `unit`, `source` (paper, table, link), `verified` and `notes`. Only `verified: true` entries can gate. `value: null` marks a number the gate computes itself (`value_kind: computed`) or one still to be set.
 
 ## Gate entries
@@ -50,6 +52,10 @@ python -m baselines.repro.gate G4 --run-dir <LR run> --sr-run-dir <SR run>
 ```
 
 ```
+python -m baselines.repro.gate G4 --run-dir <folder holding lr/ and sr/>
+```
+
+```
 python -m baselines.repro.gate G3 --run-dir <run> --reference-metrics <stored metrics.json> --mode eval
 ```
 
@@ -65,24 +71,46 @@ python -m baselines.repro.gate G7 --run-dir <rerun> --baseline-metrics <pilot me
 python -m baselines.repro.gate --selftest
 ```
 
-Exit codes: 0 PASS, 1 FAIL, 2 unusable input (missing file, unit that does not convert), 3 REFUSED. A REFUSED report says why and is never a pass: unverified reference, no value to compare, missing provenance, `git_dirty` true or unknown (`--allow-dirty` for local tests), non-finite metric, model, dataset or split that the reference does not describe, a run trained with `--train-fraction` below 1, a missing second run or stored file.
+### Verdicts and exit codes
+
+Gates catch bugs in our pipeline; they do not exclude experiments. A measured value outside its tolerance is DEVIATES, never FAIL.
+
+| Verdict | Exit | Meaning | Blocks the pair |
+|---|---|---|---|
+| PASS | 0 | every check is inside its tolerance | no |
+| FAIL | 1 | an integrity check broke: the evaluator disagrees with itself (G3 evaluation against the stored evaluation, G6 GAFF recomputation, G7 regression after a refactor) | yes |
+| ERROR | 2 | unusable input: missing file, unit that does not convert, G4 folder without `lr/` or `sr/` | yes |
+| REFUSED | 3 | the comparison could not be made | yes, except the two cases below |
+| DEVIATES | 4 | a measured value is outside the tolerance | no |
+
+A REFUSED report with `reference unverified: comparison skipped` (or a tolerance not confirmed under `--require-confirmed-tolerance`) has `blocks_production: false`; the exit code stays 3 so scripts can tell. Every other refusal blocks: unverified or missing provenance, `git_dirty` true or unknown (`--allow-dirty` for local tests), non-finite metric, a model, dataset or split that the reference does not describe, a run trained with `--train-fraction` below 1, a missing metric, a missing second run or stored file. When checks mix, FAIL wins, then a blocking REFUSED, then DEVIATES.
+
+### Reading a DEVIATES report
+
+A deviation never removes a model/dataset pair from the queue; read possible_reasons, decide, and record the decision. Each deviating check carries:
+
+- `deviation` and `ratio` (measured over reference, or LR over SR for G4) and `direction` (`worse` or `better` than the reference).
+- `comparability` and `comparability_note` from `comparability.yaml` (the least comparable entry for a G4 pair).
+- `possible_reasons`: the gate's known causes, the entry's caveats and the generic causes for that direction (`repro/checks/reasons.py`). The top level repeats them without duplicates.
+- `suspiciously_better`: true when the error is below half the reference (below the band's lower bound for G6 GNN). Look for leakage between train and test, a shared frame or a convention that changes the error before anything else; the entry is also listed at the top level.
+- `apples_to_oranges` means the comparison itself is not fair (for example G5, whose reference is on DFT-optimized structures): the experiment still runs as our own experiment applied to that domain.
 
 ### Pass rules
 
 | Gate | Rule | Needs |
 |---|---|---|
-| G1, G2, G5 | measured value within the tolerance of the reference value, both in the reference's unit | `--run-dir` |
-| G3 | every common MAE and RMSE key of the run equals the stored evaluation (`--mode eval`) or is within the retrain tolerance (`--mode retrain`) | `--reference-metrics` |
-| G4 | LR force MAE below SR force MAE on the same dataset and split; the RSA values and their SR/LR ratio are context only (`--ratio-factor F` adds a ratio band) | `--sr-run-dir` |
+| G1, G2, G5 | measured value within the tolerance of the reference value, both in the reference's unit; a miss is DEVIATES | `--run-dir` |
+| G3 | every common MAE and RMSE key of the run equals the stored evaluation (`--mode eval`, a miss is FAIL) or is within the retrain tolerance (`--mode retrain`, a miss is DEVIATES) | `--reference-metrics` |
+| G4 | LR force MAE below SR force MAE on the same dataset and split, else DEVIATES; the RSA values and their SR/LR ratio are context only (`--ratio-factor F` adds a ratio band) | `--sr-run-dir`, or `--run-dir` with `lr/` and `sr/` |
 | G6 GAFF | MAE and RMSE recomputed from the file agree with an independent formula and with the run's `gaff_column_test`; the file must hold 642 rows | `--freesolv-file` |
-| G6 GNN | test RMSE inside a band | `--run-dir` |
-| G7 | no common test MAE is more than the relative threshold above the baseline | `--baseline-metrics` |
+| G6 GNN | test RMSE inside a band, else DEVIATES | `--run-dir` |
+| G7 | no common test MAE is more than the relative threshold above the baseline (a miss is FAIL) | `--baseline-metrics` |
 
 Units come from the reference entry: meV, eV, kcal/mol, optionally per atom or per Angstrom. A total energy converts to per atom only with a fixed atom count (G5 uses 12 for C10H2 and 13 for C10H3+ with the per-charge test MAE); any other mismatch raises.
 
 ### Tolerances
 
-Tolerance precedence is the `--tolerances` file (source user), a `tolerance` field in `references.yaml`, then the defaults in `repro/checks/tolerances.py`. Every report marks the source and whether a default or a proposal was used; `--require-confirmed-tolerance` turns an unconfirmed tolerance into REFUSED.
+Tolerance precedence is the `--tolerances` file (source user), a `tolerance` field in `references.yaml`, then the defaults in `repro/checks/tolerances.py`. Every report marks the source and whether a default or a proposal was used; `--require-confirmed-tolerance` turns an unconfirmed tolerance into a non-blocking REFUSED.
 
 | Gate | Default | Source | User must confirm |
 |---|---|---|---|
@@ -105,22 +133,22 @@ Tolerance precedence is the `--tolerances` file (source user), a `tolerance` fie
 | `default_loader` | `repro/checks/gaff.py:34` | the repository's FreeSolv split loader (needs rdkit) |
 | `stored_for_run` | `repro/checks/gaff.py:43` | GAFF metrics over the run's own test split |
 | `gaff_check` | `repro/checks/gaff.py:59` | recompute from the file, cross-check, compare with a run's stored numbers (G6 GAFF) |
-| `overall` | `repro/checks/report.py:13` | REFUSED if any refusal, else FAIL if any fail, else PASS |
-| `build` | `repro/checks/report.py:20` | report dictionary with verdict, exit code, runs, checks and unconfirmed tolerances |
-| `markdown` | `repro/checks/report.py:34` | short Markdown summary |
-| `clean` | `repro/checks/report.py:55` | non-finite floats to strings so the JSON is strict |
-| `write` | `repro/checks/report.py:63` | JSON report and the `.md` beside it |
-| `tolerance_block` | `repro/checks/rules.py:15` | tolerance plus `confirmed` and `default_used` flags |
-| `identity_refusals` | `repro/checks/rules.py:19` | model, dataset or split of the run does not match the spec |
-| `reference_refusals` | `repro/checks/rules.py:30` | reference not verified or without a numeric value |
-| `measure` | `repro/checks/rules.py:39` | run metric converted to the reference unit |
-| `base_check` | `repro/checks/rules.py:57` | check record shell with its refusals |
-| `within` | `repro/checks/rules.py:69` | absolute or relative band around a reference value (G1, G2, G5) |
-| `band` | `repro/checks/rules.py:85` | measured value inside a lower and upper bound (G6 GNN) |
-| `compare_keys` | `repro/checks/rules.py:98` | common MAE and RMSE keys of two runs |
-| `exact` | `repro/checks/rules.py:113` | all common keys equal within a relative tolerance (G3 evaluation and retrain) |
-| `regression` | `repro/checks/rules.py:133` | no key above the baseline by more than the relative threshold (G7) |
-| `paired` | `repro/checks/rules.py:150` | LR force MAE below SR force MAE, optional ratio factor, reference ratio as context (G4) |
+| `overall` | `repro/checks/report.py:19` | REFUSED when a run is refused or a blocking check is refused, FAIL if any fail, then DEVIATES, REFUSED about the reference only, PASS |
+| `build` | `repro/checks/report.py:33` | report dictionary with verdict, exit code, `blocks_production`, runs, checks, possible reasons and unconfirmed tolerances |
+| `markdown` | `repro/checks/report.py:52` | short Markdown summary |
+| `clean` | `repro/checks/report.py:78` | non-finite floats to strings so the JSON is strict |
+| `write` | `repro/checks/report.py:86` | JSON report and the `.md` beside it |
+| `tolerance_block` | `repro/checks/rules.py:18` | tolerance plus `confirmed` and `default_used` flags |
+| `identity_refusals` | `repro/checks/rules.py:22` | model, dataset or split of the run does not match the spec |
+| `reference_refusals` | `repro/checks/rules.py:33` | reference not verified or without a numeric value |
+| `measure` | `repro/checks/rules.py:42` | run metric converted to the reference unit |
+| `base_check` | `repro/checks/rules.py:60` | check record shell with its refusals |
+| `within` | `repro/checks/rules.py:78` | absolute or relative band around a reference value (G1, G2, G5) |
+| `band` | `repro/checks/rules.py:96` | measured value inside a lower and upper bound (G6 GNN) |
+| `compare_keys` | `repro/checks/rules.py:112` | common MAE and RMSE keys of two runs |
+| `exact` | `repro/checks/rules.py:127` | all common keys equal within a relative tolerance (G3 evaluation and retrain) |
+| `regression` | `repro/checks/rules.py:152` | no key above the baseline by more than the relative threshold (G7) |
+| `paired` | `repro/checks/rules.py:169` | LR force MAE below SR force MAE, optional ratio factor, reference ratio as context (G4) |
 | `Run.model` | `repro/checks/runs.py:24` | model name of the metrics file |
 | `Run.dataset` | `repro/checks/runs.py:28` | dataset id of the metrics file |
 | `Run.split` | `repro/checks/runs.py:32` | split name, or `split_kind` for solvation runs |
@@ -133,13 +161,13 @@ Tolerance precedence is the `--tolerances` file (source user), a `tolerance` fie
 | `non_finite` | `repro/checks/runs.py:71` | dotted paths of NaN and infinite numbers |
 | `provenance_problems` | `repro/checks/runs.py:84` | (refusals, warnings): missing block, no git sha or data checksum, dirty tree, train fraction below 1 |
 | `load_run` | `repro/checks/runs.py:107` | `Run` with its run-level refusals (provenance, empty or non-finite sections) |
-| `write_run` | `repro/checks/selftest.py:18` | synthetic run directory with a metrics.json |
-| `write_references` | `repro/checks/selftest.py:29` | references.yaml copy with chosen entries marked verified |
-| `write_database` | `repro/checks/selftest.py:42` | synthetic FreeSolv-format file |
-| `run_selftest` | `repro/checks/selftest.py:111` | every gate type with known PASS, FAIL and REFUSED answers; exit 0 only if all match |
-| `Spec.matches_dataset` | `repro/checks/specs.py:27` | dataset id fullmatches the spec's regex |
-| `Spec.matches_split` | `repro/checks/specs.py:30` | split name matches the spec's regex |
-| `specs_for` | `repro/checks/specs.py:61` | specs of one gate by reference id |
+| `write_run` | `repro/checks/selftest.py:19` | synthetic run directory with a metrics.json |
+| `write_references` | `repro/checks/selftest.py:30` | references.yaml copy with chosen entries marked verified |
+| `write_database` | `repro/checks/selftest.py:43` | synthetic FreeSolv-format file |
+| `run_selftest` | `repro/checks/selftest.py:126` | every gate type with known verdicts, exit codes and `blocks_production`, including DEVIATES in each comparability class; exit 0 only if all match |
+| `Spec.matches_dataset` | `repro/checks/specs.py:28` | dataset id fullmatches the spec's regex |
+| `Spec.matches_split` | `repro/checks/specs.py:31` | split name matches the spec's regex |
+| `specs_for` | `repro/checks/specs.py:62` | specs of one gate by reference id |
 | `tol` | `repro/checks/tolerances.py:11` | tolerance record with kind, source and reason |
 | `load_overrides` | `repro/checks/tolerances.py:36` | user tolerance file (JSON or YAML), entries marked source user |
 | `resolve` | `repro/checks/tolerances.py:44` | tolerance of a reference: user file, then a `tolerance` field in references.yaml, then the defaults |
@@ -147,9 +175,15 @@ Tolerance precedence is the `--tolerances` file (source user), a `tolerance` fie
 | `parse_unit` | `repro/checks/units.py:18` | meV per unit and the denominator (atom, Angstrom or none) of a unit string |
 | `unit_of_key` | `repro/checks/units.py:26` | unit of a metrics key from its suffix |
 | `convert` | `repro/checks/units.py:33` | exact conversion; total to per atom only with an atom count; raises `UnitError` otherwise |
-| `load_references` | `repro/gate.py:20` | {reference id: entry} from references.yaml, each with its gate id |
-| `select_ids` | `repro/gate.py:27` | reference ids of a gate that apply to the run's model and dataset, or the one named by `--reference-id` |
-| `evaluate` | `repro/gate.py:56` | one check per applicable reference, dispatched on the pass rule |
-| `run_gate` | `repro/gate.py:87` | loads runs, applies the shared refusals, evaluates, assembles the report |
-| `build_parser` | `repro/gate.py:114` | CLI flags |
-| `main` | `repro/gate.py:136` | CLI: gate id and run directory, `--selftest`, `--show-tolerances`; exit 0 PASS, 1 FAIL, 2 error, 3 REFUSED |
+| `load_references` | `repro/gate.py:21` | {reference id: entry} from references.yaml, each with its gate id and comparability fields |
+| `select_ids` | `repro/gate.py:44` | reference ids of a gate that apply to the run's model and dataset, or the one named by `--reference-id` |
+| `evaluate` | `repro/gate.py:73` | one check per applicable reference, dispatched on the pass rule |
+| `run_gate` | `repro/gate.py:104` | loads runs, applies the shared refusals, evaluates, assembles the report |
+| `build_parser` | `repro/gate.py:133` | CLI flags |
+| `main` | `repro/gate.py:156` | CLI: gate id and run directory, `--selftest`, `--show-tolerances`; exit 0 PASS, 1 FAIL, 2 error, 3 REFUSED, 4 DEVIATES |
+| `load_comparability` | `repro/checks/reasons.py:27` | entries of comparability.yaml |
+| `attach` | `repro/checks/reasons.py:32` | copies comparability, note and caveats into each reference entry (`unclassified` when missing) |
+| `describe` | `repro/checks/reasons.py:47` | ratio, direction, `suspiciously_better`, comparability and `possible_reasons` of one miss |
+| `blocks_production` | `repro/checks/report.py:14` | true for FAIL and integrity refusals, false for DEVIATES, PASS and refusals about the reference or tolerance |
+| `deviates` | `repro/checks/rules.py:67` | check record with status DEVIATES and the `describe` fields |
+| `resolve_g4_dirs` | `repro/gate.py:29` | (LR dir, SR dir) from `--sr-run-dir` or from a `--run-dir` holding `lr/` and `sr/` |

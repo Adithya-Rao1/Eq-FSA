@@ -1,0 +1,95 @@
+# How comparable each references.yaml entry is with our run of the same model and data set. A miss on any class is a DEVIATES report, never a removal of the pair.
+# All values are proposals (source: proposed) for the user to confirm or change.
+schema_version: 1
+source: proposed
+classes: [comparable, partly_comparable, apples_to_oranges]
+
+entries:
+  G1-schnet-qm9-u0:
+    comparability: comparable
+    comparability_note: "Same model, data set and train/val/test sizes; the recipe is meant to be the published one."
+    caveats:
+      - "The published 14 meV is the mean of three repetitions printed with two digits; we run one seed per run."
+      - "Our split excludes the 3,054 uncharacterized molecules and is seeded; the paper's exact random split is not published."
+      - "Our epochs, learning-rate schedule and batch size may differ from the paper's (the SchNetPack 2 reimplementation is not the original code)."
+  G1-painn-qm9-u0:
+    comparability: partly_comparable
+    comparability_note: "Same model and sizes, but 5.85 meV needs a long schedule and is averaged over three random splits."
+    caveats:
+      - "The published value is averaged over three random splits; we run one split and one seed."
+      - "The paper's training length and schedule are far longer than a short gate run; an under-trained model lands above the reference."
+      - "Our split excludes the 3,054 uncharacterized molecules."
+  G2-mace-rmd17-aspirin-energy:
+    comparability: partly_comparable
+    comparability_note: "Same molecule and 950/50 train/validation protocol; hyperparameters and split seeds are not the paper's."
+    caveats:
+      - "The MACE paper averages over several rMD17 splits; we use one fixed split file (split 0)."
+      - "Our hyperparameters (epochs, learning rate, loss weights, model size) are not the paper's."
+      - "The reference energy MAE of 2.2 meV is near the DFT noise floor of rMD17, so small recipe changes move it by tens of percent."
+  G2-mace-rmd17-aspirin-force:
+    comparability: partly_comparable
+    comparability_note: "Same as the energy entry."
+    caveats:
+      - "The MACE paper averages over several rMD17 splits; we use one fixed split file (split 0)."
+      - "Our hyperparameters (epochs, learning rate, loss weights, model size) are not the paper's."
+      - "Force errors depend strongly on the energy-to-force loss weighting, which differs between recipes."
+  G2-nequip-rmd17-aspirin-energy:
+    comparability: partly_comparable
+    comparability_note: "The value is the NequIP column of the MACE table, trained by the MACE authors; the entry is also unverified."
+    caveats:
+      - "The reference was read only as a column of the MACE table, not in the NequIP paper; its recipe is unknown here."
+      - "Our NequIP hyperparameters (layers, features, epochs) are not the ones behind that column."
+  G2-nequip-rmd17-aspirin-force:
+    comparability: partly_comparable
+    comparability_note: "Same as the NequIP energy entry."
+    caveats:
+      - "The reference was read only as a column of the MACE table, not in the NequIP paper; its recipe is unknown here."
+      - "Force errors depend strongly on the energy-to-force loss weighting."
+  G3-les-shipped-checkpoints:
+    comparability: comparable
+    comparability_note: "The reference is the shipped checkpoint evaluated by the same evaluator; eval mode is the same computation, retrain mode is a new fit."
+    caveats:
+      - "Retrain mode: our fit script, optimizer settings and seed differ from the cace-lr-fit run behind the shipped checkpoint."
+      - "Retrain mode: the shipped checkpoint may come from a different train/test split of the same file."
+  G4-random-charges-lr-energy: &g4_rc
+    comparability: partly_comparable
+    comparability_note: "Same data file and the LR-versus-SR question; the paper's hyperparameters beyond cutoff and layer count are not published, and the pass rule is qualitative."
+    caveats:
+      - "Our LR model has two message-passing layers: mace-torch 0.3.9 cannot save a one-layer model, so the paper's one-layer setting is not matched."
+      - "The paper's hyperparameters beyond the receptive field are unpublished."
+      - "Our test set is a seeded 80/10/10 carve of the file; the paper's split is not the same."
+  G4-random-charges-lr-force: *g4_rc
+  G4-random-charges-sr-energy: *g4_rc
+  G4-random-charges-sr-force: *g4_rc
+  G4-nacl-lr-energy: &g4_nacl
+    comparability: partly_comparable
+    comparability_note: "Same liquid-NaCl source; the paper uses a single message-passing layer at 6 A and a different train/validation split, and our test set is small."
+    caveats:
+      - "The paper uses one message-passing layer with a 6 A cutoff; our MACE needs two layers, so the receptive fields are not equal to the paper's."
+      - "Our export splits the 1014 configurations 80/20 and then carves a test set (about 81 frames); the paper reports an 80/20 train/validation split without a separate test set."
+      - "With about 81 test configurations the force MAE has a sampling noise of several percent."
+  G4-nacl-lr-force: *g4_nacl
+  G4-nacl-sr-energy: *g4_nacl
+  G4-nacl-sr-force: *g4_nacl
+  G5-c10h2-4g-energy: &g5
+    comparability: apples_to_oranges
+    comparability_note: "The paper's errors are on DFT-optimized structures; ours are on a random 90/10 test split of the full data set, so the structures differ."
+    caveats:
+      - "The reference is evaluated on DFT-optimized structures, which are low-energy and easy; our test set samples the whole data set, including strained geometries."
+      - "The reference is unverified and was read in the arXiv v1 preprint, not the published table."
+      - "Our force MAE is pooled over both charge states of the data set, while the paper reports one value per system."
+      - "The hyperparameters, number of epochs and the charge-training stage of the paper are not reproduced."
+  G5-c10h2-4g-force: *g5
+  G5-c10h3p-4g-energy: *g5
+  G5-c10h3p-4g-force: *g5
+  G6-gaff-recomputed:
+    comparability: comparable
+    comparability_note: "Exact recomputation of a column in the file with an independent formula; a mismatch is a bug, not a deviation."
+    caveats: []
+  G6-gnn-moleculenet-random:
+    comparability: partly_comparable
+    comparability_note: "A band, not a published number: the bounds are proposed, MoleculeNet's table was not read, and FreeSolv's test set is tiny."
+    caveats:
+      - "FreeSolv holds 642 molecules, so the random test split has about 64 molecules and the RMSE has a sampling noise of the same order as the band width."
+      - "The band bounds are a proposal around the 0.6 kcal/mol experimental noise floor; the MoleculeNet value was not read."
+      - "Our model is a pooled-readout head on a fine-tuned backbone with placeholder hyperparameters, not a tuned MoleculeNet GNN."

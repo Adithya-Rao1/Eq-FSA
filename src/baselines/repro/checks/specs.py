@@ -8,8 +8,9 @@ ENERGY, FORCE = "energy_mae_meV", "force_mae_meV_per_A"
 ENERGY_PER_ATOM = "energy_mae_meV_per_atom"
 BASE_MODELS = ("schnet", "painn", "nequip", "allegro", "mace", "equiformerv2")
 LR_MODELS = ("mace_les", "mace_rsa", "mace_ewald")
+SOLVATION_MODELS = tuple(f"solvation_{b}" for b in ("schnet", "painn", "nequip", "allegro", "mace", "equiformer"))
 SR_MODELS = ("mace",)
-G4_SETS = {"random-charges": "random_charges", "nacl": "nacl_liquid"}
+G4_SETS = {"random-charges": r"random_charges|e2c_random_charges", "nacl": r"nacl_liquid|e2d_nacl"}  # registry key or the dataset id the exporter writes into split.json
 
 
 @dataclass(frozen=True)
@@ -35,9 +36,9 @@ def _build() -> dict[str, Spec]:
     s = {
         "G1-schnet-qm9-u0": Spec("G1", "within", ("schnet",), "qm9", ENERGY, "gilmer_110k"),
         "G1-painn-qm9-u0": Spec("G1", "within", ("painn",), "qm9", ENERGY, "gilmer_110k"),
-        "G3-les-shipped-checkpoints": Spec("G3", "exact", (), r"dimer_.+|ko_nacl", ENERGY_PER_ATOM),
+        "G3-les-shipped-checkpoints": Spec("G3", "exact", (), r"dimer_.+|e2a_dimers|ko_nacl", ENERGY_PER_ATOM),
         "G6-gaff-recomputed": Spec("G6", "gaff", (), "freesolv"),
-        "G6-gnn-moleculenet-random": Spec("G6", "band", BASE_MODELS, "freesolv", "rmse_kcal_per_mol", "^random$"),
+        "G6-gnn-moleculenet-random": Spec("G6", "band", BASE_MODELS + SOLVATION_MODELS, "freesolv", "rmse_kcal_per_mol", "^random$"),
     }
     for model in ("mace", "nequip"):
         for quantity, key in (("energy", ENERGY), ("force", FORCE)):
