@@ -10,4 +10,4 @@ SpookyNet-style total-charge embedding added to the initial atom features of Sch
 | `ChargeConditioned.forward` | `charge_embed.py:57` | reads `total_charge` from the inputs, then runs the wrapped SchNet or PaiNN |
 | `build_charged_nnp` | `charge_embed.py:74` | model target for the SchNetPack experiment config; wraps the representation when `charge_mode` is `embed` |
 | `make_charged_calculator` | `charge_embed.py:85` | SpkCalculator that feeds `atoms.info["total_charge"]` (default 0) to the model |
-| `frame_charge` | `extxyz.py:83` | total charge of an exported frame, 0 when the field is absent |
+| `frame_charge` | `extxyz.py:110` | total charge of an exported frame, 0 when the field is absent |

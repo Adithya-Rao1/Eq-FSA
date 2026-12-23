@@ -12,6 +12,8 @@ import sys
 
 import yaml
 
+from baselines.trainers import train_fraction as tf
+
 RUN_NAME = "train"
 TRAIN_DONE = "TRAIN_DONE"
 DEPLOYED = "deployed.pth"
@@ -97,10 +99,11 @@ def deployed_path(run_dir: str) -> str:
     return os.path.join(run_dir, DEPLOYED)
 
 
-def run(model: str, data_dir: str, run_dir: str, seed: int, dry_run: bool = False, **kw) -> int:
+def run(model: str, data_dir: str, run_dir: str, seed: int, dry_run: bool = False, train_fraction: float = 1.0, **kw) -> int:
     if os.path.exists(deployed_path(run_dir)):
         print(f"[{model}] deployed model exists in {run_dir}; nothing to do")
         return 0
+    data_dir = tf.prepare_data_dir(data_dir, run_dir, train_fraction, seed)
     cfg_path = write_config(build_config(model, data_dir, run_dir, seed, **kw), run_dir)
     train = [sys.executable, "-m", "nequip.scripts.train", cfg_path]
     deploy = [sys.executable, "-m", "nequip.scripts.deploy", "build", "--train-dir", os.path.join(run_dir, RUN_NAME), deployed_path(run_dir)]
@@ -138,6 +141,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--model-dtype", default="float32", choices=["float32", "float64"])
     p.add_argument("--energy-coeff", type=float, default=1.0, help="loss weight of the energy term")
     p.add_argument("--forces-coeff", type=float, default=1.0, help="loss weight of the force term")
+    tf.add_argument(p)
     p.add_argument("--dry-run", action="store_true", help="write the config, print the command, do not train")
     return p
 
@@ -145,7 +149,8 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     a = build_parser().parse_args(argv)
     return run(a.model, a.data_dir, a.run_dir, a.seed, a.dry_run, device=a.device, epochs=a.epochs, batch_size=a.batch_size,
-               lr=a.lr, r_max=a.r_max, model_dtype=a.model_dtype, energy_coeff=a.energy_coeff, forces_coeff=a.forces_coeff)
+               lr=a.lr, r_max=a.r_max, model_dtype=a.model_dtype, energy_coeff=a.energy_coeff, forces_coeff=a.forces_coeff,
+               train_fraction=a.train_fraction)
 
 
 if __name__ == "__main__":

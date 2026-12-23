@@ -42,14 +42,14 @@ PyTorch 4G-HDNNP (Ko, Finkler, Goedecker, Behler, Nat. Commun. 12, 398 (2021), d
 | `weighted` | hdnnp4g_train.py:52 | weighted sum of the loss terms |
 | `set_charge_trainable` | hdnnp4g_train.py:58 | freeze or unfreeze chi network and hardness |
 | `train` | hdnnp4g_train.py:81 | epochs with checkpoint, exact resume and best-validation state |
-| `model_path` | trainers/hdnnp4g_wrapper.py:27 | model.pt location |
-| `resolve_configs` | trainers/hdnnp4g_wrapper.py:31 | CLI to model and training configs |
-| `initialize` | trainers/hdnnp4g_wrapper.py:43 | input scaling and energy offsets from the training set |
-| `evaluate` | trainers/hdnnp4g_wrapper.py:56 | shared evaluator on val and test, writes metrics.json |
-| `load_calculator` | trainers/hdnnp4g_wrapper.py:79 | ASE calculator from a run directory |
-| `run` | trainers/hdnnp4g_wrapper.py:85 | train then evaluate |
-| `build_parser` | trainers/hdnnp4g_wrapper.py:121 | CLI parser |
-| `main` | trainers/hdnnp4g_wrapper.py:145 | CLI entry |
+| `model_path` | trainers/hdnnp4g_wrapper.py:28 | model.pt location |
+| `resolve_configs` | trainers/hdnnp4g_wrapper.py:32 | CLI to model and training configs |
+| `initialize` | trainers/hdnnp4g_wrapper.py:44 | input scaling and energy offsets from the training set |
+| `evaluate` | trainers/hdnnp4g_wrapper.py:57 | shared evaluator on val and test, writes metrics.json |
+| `load_calculator` | trainers/hdnnp4g_wrapper.py:80 | ASE calculator from a run directory |
+| `run` | trainers/hdnnp4g_wrapper.py:86 | train (on the `--train-fraction` subset when below 1) then evaluate on the full val and test files |
+| `build_parser` | trainers/hdnnp4g_wrapper.py:126 | CLI parser |
+| `main` | trainers/hdnnp4g_wrapper.py:151 | CLI entry |
 
 ## Sources (verified: true unless marked)
 
@@ -82,7 +82,7 @@ Nothing was copied from RuNNer; no numerical cross-check against it was done (no
 ## G5 spec: reproduction of Ko et al. on the cace-lr-fit sets
 
 Data (cace-lr-fit c009da6, `fit-4hdnnp-*`; xyz files carry `energy`, `forces` and a per-atom charge array under different names, no `total_charge` in three of four): carbon chains `both.xyz` (10,019 frames, `initial_charges`, charge 0 for 12-atom C10H2 and +1 for 13-atom C10H3+, summing to 0/+1), Ag3 `Ag-cluster.xyz` (11,013 frames, `initial_charges`, `tot_charge` -1.0 for 5,999 frames and +1.0 for 5,014), NaCl `NaCl.xyz` (5,000 frames, `charge`; 2,500 x 16 atoms Na8Cl8 and 2,500 x 17 atoms Na9Cl8, per-atom charges sum to +1), Au2-MgO-Al `Au-MgO-Al.xyz` (5,000 frames of 110 atoms, `charge`, pbc T T T, 9.05 x 9.05 x 26.46 A cell, charges sum to 0). All four are non-periodic except Au2-MgO. Paper counts say Ag3 10,019 and organic 11,013; the files have them the other way round (the paper's wording is the likely swap; recorded, not resolved).
-Conversion needed before export: rename `energy` to `REF_energy`, `forces` to `REF_forces`, the charge array to `REF_charges`, set `total_charge` (rounded sum of the reference charges), keep the cell and pbc.
+Conversion is done by `datasets/ko_sets.py` and `export_ko_*` (see export_cell.md): `energy` to `REF_energy`, `forces` to `REF_forces`, the charge array to `REF_charges`, `total_charge` written, cell and pbc kept; the wrapper reads the export unchanged.
 Split (paper): 90% training, 10% independent test, random; no separate validation set is described (we carve a validation set from training, which the paper does not do; report it).
 Not stated in the paper: split seed, symmetry-function parameters (SI), epoch count, optimizer settings beyond RuNNer defaults.
 

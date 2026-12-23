@@ -14,6 +14,7 @@ import sys
 import numpy as np
 import yaml
 
+from baselines.trainers import train_fraction as tf
 from baselines.trainers.ckpt_guard import drop_unreadable
 
 TIMESTAMP_ID = "run"
@@ -169,17 +170,18 @@ def build_command(cfg_path: str, run_dir: str, seed: int, device: str, resume: b
     return cmd
 
 
-def run(data_dir: str, run_dir: str, seed: int, dry_run: bool = False, cutoff: float = 5.0, device: str = "cuda", **kw) -> int:
+def run(data_dir: str, run_dir: str, seed: int, dry_run: bool = False, cutoff: float = 5.0, device: str = "cuda", train_fraction: float = 1.0, **kw) -> int:
     marker = os.path.join(run_dir, TRAIN_DONE)
     if os.path.exists(marker):
         print(f"[equiformerv2] {marker} exists; nothing to do")
         return 0
     os.makedirs(run_dir, exist_ok=True)
+    data_dir = tf.prepare_data_dir(data_dir, run_dir, train_fraction, seed)
     summary = build_databases(data_dir, os.path.join(run_dir, "fc_data"), cutoff)
     cfg = build_config(summary, run_dir, device=device, cutoff=cutoff, **kw)
     cfg_path = write_config(cfg, run_dir)
     with open(os.path.join(run_dir, "wrapper.json"), "w") as f:
-        json.dump({"cutoff": cutoff, "has_forces": summary["has_forces"]}, f)
+        json.dump({"cutoff": cutoff, "has_forces": summary["has_forces"], **tf.record_fields(run_dir, train_fraction)}, f)
     drop_unreadable(os.path.join(checkpoint_dir(run_dir), "*.pt"))
     resume = os.path.exists(os.path.join(checkpoint_dir(run_dir), "checkpoint.pt"))
     cmd = build_command(cfg_path, run_dir, seed, device, resume)
@@ -232,6 +234,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--ema-decay", type=float, default=0.99, help="EMA weight decay; the saved/evaluated weights lag by ~1/(1-decay) steps (0.999 left forces at 546 meV/A after 5 epochs on rMD17 aspirin)")
     p.add_argument("--energy-coeff", type=float, default=20.0, help="2 is the OC20 value; on rMD17 aspirin 2 left the energy at the predict-the-mean baseline, 20 learned it")
     p.add_argument("--forces-coeff", type=float, default=100.0)
+    tf.add_argument(p)
     p.add_argument("--dry-run", action="store_true", help="build databases and config, print the command, do not train")
     return p
 
@@ -239,7 +242,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     a = build_parser().parse_args(argv)
     return run(a.data_dir, a.run_dir, a.seed, a.dry_run, cutoff=a.cutoff, device=a.device, epochs=a.epochs, batch_size=a.batch_size, lr=a.lr,
-               ema_decay=a.ema_decay, energy_coeff=a.energy_coeff, forces_coeff=a.forces_coeff)
+               ema_decay=a.ema_decay, energy_coeff=a.energy_coeff, forces_coeff=a.forces_coeff, train_fraction=a.train_fraction)
 
 
 if __name__ == "__main__":

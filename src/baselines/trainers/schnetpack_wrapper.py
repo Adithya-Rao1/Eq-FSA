@@ -12,6 +12,8 @@ import sys
 import numpy as np
 import yaml
 
+from baselines.trainers import train_fraction as tf
+
 RUN_ID = "spk"
 TRAIN_DONE = "TRAIN_DONE"
 ENERGY, FORCES = "energy", "forces"
@@ -173,7 +175,7 @@ def build_command(cfg_dir: str, model: str) -> list[str]:
             f"model/representation={REPRESENTATIONS[model]}"]
 
 
-def run(model: str, data_dir: str, run_dir: str, seed: int, dry_run: bool = False, charge: str = "none", **kw) -> int:
+def run(model: str, data_dir: str, run_dir: str, seed: int, dry_run: bool = False, charge: str = "none", train_fraction: float = 1.0, **kw) -> int:
     marker = os.path.join(run_dir, TRAIN_DONE)
     if os.path.exists(marker):
         print(f"[{model}] {marker} exists; nothing to do")
@@ -183,6 +185,7 @@ def run(model: str, data_dir: str, run_dir: str, seed: int, dry_run: bool = Fals
     if charge not in CHARGE_MODES:
         raise ValueError(f"charge must be one of {CHARGE_MODES}, got {charge!r}")
     os.makedirs(run_dir, exist_ok=True)
+    data_dir = tf.prepare_data_dir(data_dir, run_dir, train_fraction, seed)
     db_kw = {"charge": charge} if charge != "none" else {}  # the default path keeps the original call
     summary = build_database(data_dir, os.path.join(run_dir, "spk_data"), **db_kw)
     exp = build_experiment(summary, run_dir, seed, **kw)
@@ -193,7 +196,8 @@ def run(model: str, data_dir: str, run_dir: str, seed: int, dry_run: bool = Fals
         print(f"[{model}] resuming from {last}")
     cfg_dir = write_experiment(exp, run_dir)
     with open(os.path.join(run_dir, "wrapper.json"), "w") as f:
-        json.dump({"model": model, "cutoff": exp["globals"]["cutoff"], "has_forces": summary["has_forces"], "charge": charge}, f)
+        json.dump({"model": model, "cutoff": exp["globals"]["cutoff"], "has_forces": summary["has_forces"], "charge": charge,
+                   **tf.record_fields(run_dir, train_fraction)}, f)
     cmd = build_command(cfg_dir, model)
     print(f"[{model}] " + " ".join(cmd))
     if dry_run:
@@ -237,6 +241,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--energy-weight", type=float, default=0.01, help="loss weight of the energy term (used when forces are trained)")
     p.add_argument("--forces-weight", type=float, default=0.99)
     p.add_argument("--charge", choices=CHARGE_MODES, default="none", help="embed: SpookyNet-style total-charge embedding on the initial atom features")
+    tf.add_argument(p)
     p.add_argument("--dry-run", action="store_true", help="build the database and experiment file, print the command, do not train")
     return p
 
@@ -244,7 +249,8 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     a = build_parser().parse_args(argv)
     return run(a.model, a.data_dir, a.run_dir, a.seed, a.dry_run, charge=a.charge, device=a.device, epochs=a.epochs, batch_size=a.batch_size, lr=a.lr,
-               cutoff=a.cutoff, num_workers=a.num_workers, energy_weight=a.energy_weight, forces_weight=a.forces_weight)
+               cutoff=a.cutoff, num_workers=a.num_workers, energy_weight=a.energy_weight, forces_weight=a.forces_weight,
+               train_fraction=a.train_fraction)
 
 
 if __name__ == "__main__":
