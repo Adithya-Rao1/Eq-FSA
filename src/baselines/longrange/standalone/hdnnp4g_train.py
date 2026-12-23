@@ -66,16 +66,16 @@ def _save(path: str, payload: dict) -> None:
 
 
 @torch.no_grad()
-def _validate(model, frames, cfg, dtype) -> float:
-    total, n = 0.0, 0
+def _validate(model, frames, cfg, dtype, device) -> float:
+    total, n = torch.zeros((), dtype=torch.float64, device=device), 0
     for lo in range(0, len(frames), cfg.batch_size):
         chunk = frames[lo:lo + cfg.batch_size]
-        batch, tgt = make_batch(chunk, dtype)
+        batch, tgt = make_batch(chunk, dtype, device)
         with torch.enable_grad():
             terms = loss_terms(model, batch, tgt, need_forces=True)
-        total += float(weighted(terms, cfg)) * len(chunk)
+        total += weighted(terms, cfg).detach().double() * len(chunk)
         n += len(chunk)
-    return total / max(n, 1)
+    return float(total) / max(n, 1)
 
 
 def train(model: HDNNP4G, train_frames: list[Frame], val_frames: list[Frame], run_dir: str, cfg: TrainConfig, log=print) -> dict:
@@ -83,7 +83,7 @@ def train(model: HDNNP4G, train_frames: list[Frame], val_frames: list[Frame], ru
     os.makedirs(run_dir, exist_ok=True)
     if cfg.charge_stage_epochs and not all(f.charges is not None for f in train_frames):
         raise ValueError("charge_stage_epochs > 0 needs reference atomic charges in every training frame")
-    dtype = next(model.parameters()).dtype
+    dtype, device = next(model.parameters()).dtype, next(model.parameters()).device
     params = [p for p in model.parameters()]
     opt = torch.optim.Adam(params, lr=cfg.lr)
     ckpt_path = os.path.join(run_dir, CHECKPOINT)
@@ -101,17 +101,18 @@ def train(model: HDNNP4G, train_frames: list[Frame], val_frames: list[Frame], ru
         stage1 = epoch < cfg.charge_stage_epochs
         set_charge_trainable(model, stage1 or cfg.charge_stage_epochs == 0)
         order = epoch_order(n, cfg.seed, epoch).tolist()
-        t0, run = time.time(), 0.0
+        t0, run = time.time(), torch.zeros((), dtype=torch.float64, device=device)
         for lo in range(0, n, cfg.batch_size):
-            batch, tgt = make_batch([train_frames[i] for i in order[lo:lo + cfg.batch_size]], dtype)
+            batch, tgt = make_batch([train_frames[i] for i in order[lo:lo + cfg.batch_size]], dtype, device)
             terms = loss_terms(model, batch, tgt, need_forces=not stage1)
             loss = weighted(terms, cfg, charge_only=stage1)
             opt.zero_grad(set_to_none=True)
             loss.backward()
             opt.step()
             step += 1
-            run += float(loss) * len(order[lo:lo + cfg.batch_size])
-        val = _validate(model, val_frames, cfg, dtype) if val_frames and not stage1 else None
+            run += loss.detach().double() * len(order[lo:lo + cfg.batch_size])
+        run = float(run)
+        val = _validate(model, val_frames, cfg, dtype, device) if val_frames and not stage1 else None
         score = val if val is not None else run / n
         if not stage1 and score < best["score"]:
             best = {"score": score, "epoch": epoch, "state": {k: v.detach().clone() for k, v in model.state_dict().items()}}

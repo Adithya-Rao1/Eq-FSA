@@ -41,12 +41,20 @@ def resolve_configs(record: dict, a: argparse.Namespace) -> tuple[HDNNP4GConfig,
     return cfg, tcfg
 
 
+def resolve_device(device: str) -> str:
+    if device == "auto":
+        return "cuda" if torch.cuda.is_available() else "cpu"
+    if device.startswith("cuda") and not torch.cuda.is_available():
+        raise RuntimeError(f"--device {device} requested but CUDA is not available")
+    return device
+
+
 def initialize(model, frames, chunk: int = 64) -> None:
-    dtype = next(model.parameters()).dtype
+    dtype, device = next(model.parameters()).dtype, next(model.parameters()).device
     feats, zs = [], []
     with torch.no_grad():
         for lo in range(0, len(frames), chunk):
-            batch, _ = make_batch(frames[lo:lo + chunk], dtype)
+            batch, _ = make_batch(frames[lo:lo + chunk], dtype, device)
             feats.append(model.raw_features(batch))
             zs.append(batch.atomic_numbers)
     model.fit_scaling(torch.cat(feats), torch.cat(zs))
@@ -84,6 +92,7 @@ def load_calculator(run_dir: str, device: str = "cpu"):
 
 
 def run(a: argparse.Namespace) -> int:
+    a.device = resolve_device(a.device)
     with open(os.path.join(a.data_dir, "split.json")) as f:
         record = json.load(f)
     cfg, tcfg = resolve_configs(record, a)
@@ -128,7 +137,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--data-dir", required=True, help="directory written by export/export_splits.py")
     p.add_argument("--run-dir", required=True)
     p.add_argument("--seed", type=int, default=0)
-    p.add_argument("--device", default="cpu")
+    p.add_argument("--device", default="cpu", help="auto picks cuda when available; cpu stays the default")
     p.add_argument("--epochs", type=int, default=1)
     p.add_argument("--batch-size", type=int, default=8)
     p.add_argument("--lr", type=float, default=1e-3)

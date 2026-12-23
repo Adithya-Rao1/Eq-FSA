@@ -54,14 +54,18 @@ def load_frames(path: str, charge_key: str = CHARGES_KEY) -> list[Frame]:
     return frames
 
 
-def make_batch(frames: list[Frame], dtype: torch.dtype = torch.float64) -> tuple[Batch, Targets]:
+def make_batch(frames: list[Frame], dtype: torch.dtype = torch.float64, device: str | torch.device = "cpu") -> tuple[Batch, Targets]:
     batch = collate([{"positions": f.positions, "atomic_numbers": f.atomic_numbers, "cell": f.cell.T, "pbc": f.pbc, "charge": f.charge} for f in frames], dtype)
     has_f, has_q = all(f.forces is not None for f in frames), all(f.charges is not None for f in frames)
     cat = lambda xs: torch.as_tensor(np.concatenate(xs), dtype=dtype)  # noqa: E731
-    return batch, Targets(
+    tgt = Targets(
         energy=torch.tensor([f.energy for f in frames], dtype=dtype), n_atoms=torch.tensor([len(f.positions) for f in frames], dtype=dtype),
         forces=cat([f.forces for f in frames]) if has_f else None, charges=cat([f.charges for f in frames]) if has_q else None,
     )
+    if torch.device(device).type == "cpu":
+        return batch, tgt
+    move = lambda t: None if t is None else t.to(device)  # noqa: E731
+    return batch.replace(**{k: v.to(device) for k, v in batch.__dict__.items()}), Targets(*(move(getattr(tgt, k)) for k in Targets.__dataclass_fields__))
 
 
 def composition_counts(frames: list[Frame], species: tuple[int, ...]) -> Tensor:

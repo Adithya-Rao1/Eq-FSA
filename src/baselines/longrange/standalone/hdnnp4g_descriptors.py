@@ -1,6 +1,7 @@
 """Behler-Parrinello atom-centered symmetry functions: radial G2 and angular G3 (narrow) or G4 (wide), resolved by neighbor species."""
 from __future__ import annotations
 
+import functools
 import math
 from dataclasses import dataclass
 
@@ -29,14 +30,19 @@ def cutoff_function(r: Tensor, r_cut: float) -> Tensor:
     return torch.where(r < r_cut, 0.5 * (torch.cos(math.pi * r / r_cut) + 1.0), torch.zeros_like(r))
 
 
+@functools.lru_cache(maxsize=None)
+def _const(values: tuple, dtype: torch.dtype, device: torch.device) -> Tensor:
+    return torch.tensor(values, dtype=dtype, device=device)
+
+
 def _radial(r: Tensor, nbr_mask: Tensor, onehot: Tensor, cfg: SymmetryConfig) -> Tensor:
-    eta, rs = (torch.tensor(v, dtype=r.dtype, device=r.device) for v in (cfg.radial_eta, cfg.radial_rs))
+    eta, rs = (_const(v, r.dtype, r.device) for v in (cfg.radial_eta, cfg.radial_rs))
     val = torch.exp(-eta * (r[..., None] - rs) ** 2) * (cutoff_function(r, cfg.r_cut) * nbr_mask)[..., None]
     return torch.einsum("bnkp,bnks->bnsp", val, onehot).flatten(2)
 
 
 def _angular(vec: Tensor, r: Tensor, nbr_mask: Tensor, onehot: Tensor, cfg: SymmetryConfig) -> Tensor:
-    eta, zeta, lam = (torch.tensor(v, dtype=r.dtype, device=r.device) for v in (cfg.angular_eta, cfg.angular_zeta, cfg.angular_lambda))
+    eta, zeta, lam = (_const(v, r.dtype, r.device) for v in (cfg.angular_eta, cfg.angular_zeta, cfg.angular_lambda))
     k = r.shape[-1]
     r_safe = torch.where(nbr_mask, r, torch.ones_like(r))
     cos = torch.einsum("bnkc,bnlc->bnkl", vec, vec) / (r_safe[..., :, None] * r_safe[..., None, :])
