@@ -17,6 +17,7 @@ class ModelSpec(NamedTuple):
     image: str
     module: str
     takes_model_flag: bool  # SchNetPack and NequIP/Allegro wrappers serve two models and need --model
+    eval_module: str = "baselines.evaluation.run_eval"
 
 
 MODEL_SPECS: dict[str, ModelSpec] = {
@@ -57,10 +58,17 @@ def q(value: object) -> str:
     return shlex.quote(str(value))
 
 
+def all_specs() -> dict[str, ModelSpec]:
+    from baselines.slurm.wave4 import ADDON_SPECS, SOLVATION_SPECS
+
+    return {**MODEL_SPECS, **ADDON_SPECS, **SOLVATION_SPECS}
+
+
 def _check_model(model: str) -> ModelSpec:
-    if model not in MODEL_SPECS:
-        raise ValueError(f"unknown model {model!r}; expected one of {sorted(MODEL_SPECS)}")
-    return MODEL_SPECS[model]
+    specs = all_specs()
+    if model not in specs:
+        raise ValueError(f"unknown model {model!r}; expected one of {sorted(specs)}")
+    return specs[model]
 
 
 def smoke_commands(image_name: str) -> list[str]:
@@ -93,7 +101,7 @@ def train_commands(model: str, export_dir: str, run_dir: str, seed: int, epochs:
     train += ["--data-dir", q(export_dir), "--run-dir", q(run_dir), "--seed", str(seed), "--epochs", str(epochs)]
     if extra_args:
         train.append(extra_args)
-    evaluate = ["sing", "python", "-m", "baselines.evaluation.run_eval", "--model", model, "--data-dir", q(export_dir), "--run-dir", q(run_dir),
+    evaluate = ["sing", "python", "-m", spec.eval_module, "--model", model, "--data-dir", q(export_dir), "--run-dir", q(run_dir),
                 "--out", q(run_dir + "/metrics.json"), "--seed", str(seed)]
     # Wall time of every training invocation is appended to train_time.jsonl (a resumed run adds a line), and run_eval folds the sum into metrics.json.
     log = q(run_dir + "/train_time.jsonl")

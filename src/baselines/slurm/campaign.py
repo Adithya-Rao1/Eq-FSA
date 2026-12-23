@@ -6,11 +6,12 @@ import os
 from dataclasses import asdict, dataclass
 from typing import Optional, Tuple
 
+from baselines.config.caps import load_caps
 from baselines.datasets.splits import RMD17_MOLECULES
 from baselines.slurm.hparams import DEFAULT_DIR as DEFAULT_HPARAMS_DIR, resolve as resolve_hparams
-from baselines.slurm import tuning
+from baselines.slurm import tuning, wave4
 from baselines.slurm.launch import (
-    CLASSICAL_FORCEFIELDS, CLASSICAL_IMAGE, EXPORT_IMAGE, MODEL_SPECS, SMOKE_IMAGES, classical_commands, export_commands, render_sbatch,
+    CLASSICAL_FORCEFIELDS, CLASSICAL_IMAGE, EXPORT_IMAGE, MODEL_SPECS, SMOKE_IMAGES, all_specs, classical_commands, export_commands, render_sbatch,
     render_worker_sbatch, smoke_commands, train_commands, write_script,
 )
 
@@ -33,6 +34,7 @@ PHASES: dict[str, str] = {
     "phase2_train_ani1x": "train + evaluate every ML model on the fixed seeded ANI-1x subset",
     "phase3_classical": "GAFF2 / OpenFF on the rMD17, MD22 and SPICE test sets (CPU)",
 }
+ALL_PHASES: dict[str, str] = {**PHASES, **wave4.PHASES}  # PHASES stays the E1/E2 base set; E4 heads are an opt-in extra
 TRAIN_PHASE_DATASETS = {
     "phase2_train_calibration": ("qm9", "rmd17", "md22"),
     "phase2_train_spice": ("spice",),
@@ -56,12 +58,7 @@ SPICE_SPLIT = "molecule_95_5_val5"
 RMD17_SPLIT = "rmd17_split_0_val50"  
 MD22_SPLIT = "md22_fixed"
 ANI1X_SPLIT = "ani1x_group"
-# (train, val, test) caps per family, applied at export as a seeded subset and recorded in split.json; MD22/SPICE values are defaults to confirm (validation cost dominates).
-CAPS: dict[str, tuple[int | None, int | None, int | None]] = {
-    "ani1x": (100_000, 10_000, 10_000),
-    "md22": (None, 5_000, 20_000),
-    "spice": (200_000, 5_000, 20_000),
-}
+CAPS: dict[str, tuple[int | None, int | None, int | None]] = load_caps()  # (train, val, test) per family, from config/caps.yaml
 ANI1X_CAPS = CAPS["ani1x"]
 SUBSET_SEED = 0
 Caps = Tuple[Optional[int], Optional[int], Optional[int]]  # typing, not int | None: this runs at import on a login node of unknown Python version
@@ -150,8 +147,11 @@ def expand_phase(
     gpu_partition: str | None = None, caps: dict[str, Caps] | None = None, exclude: tuple[str, ...] = (),
     tune_scope: str = "short", tune_epochs: int | None = None,
 ) -> list[Job]:
-    if phase not in PHASES:
-        raise ValueError(f"unknown phase {phase!r}; expected one of {sorted(PHASES)}")
+    if phase not in ALL_PHASES:
+        raise ValueError(f"unknown phase {phase!r}; expected one of {sorted(ALL_PHASES)}")
+    if phase == wave4.E4_PHASE:
+        return _drop_excluded(wave4.expand_e4(seeds, models, datasets, pilot, gpu_partition), exclude)
+    addons = tuple(m for m in (models or ()) if wave4.is_addon(m))  # add-ons run only when named in --models
     wanted = lambda family: datasets is None or family in datasets  # noqa: E731
     caps_for = lambda family: (caps if caps is not None else CAPS).get(family, NO_CAPS)  # noqa: E731
     jobs: list[Job] = []
@@ -172,7 +172,7 @@ def expand_phase(
 
     if phase == "phase1b_tune":
         epochs = tune_epochs or tuning.DEFAULT_TUNE_EPOCHS.get(tune_scope, 0)
-        for model in MODEL_SPECS:
+        for model in (*MODEL_SPECS, *addons):
             if models is not None and model not in models:
                 continue
             for family in DATASET_FAMILIES:
@@ -181,12 +181,12 @@ def expand_phase(
                 dataset = tuning.REPRESENTATIVE[family]
                 split, subpath = next((sp, sub) for d, sp, sub in _dataset_specs(family, spice_file, ani1x_file) if d == dataset)
                 for tag, targs in tuning.grid(model, family, tune_scope):
-                    jobs.append(Job(phase, "train", MODEL_SPECS[model].image, model, dataset, split, gpu("smoke") if pilot else gpu("train"), 0, subpath,
+                    jobs.append(Job(phase, "train", all_specs()[model].image, model, dataset, split, gpu("smoke") if pilot else gpu("train"), 0, subpath,
                                     _note(family), caps_for(family), tag, " ".join(f"{k} {v}" for k, v in targs.items()), epochs))
         return _drop_excluded(jobs, exclude)
 
     if phase in TRAIN_PHASE_DATASETS:
-        for model, families in TRAIN_MATRIX.items():
+        for model, families in {**TRAIN_MATRIX, **{m: DATASET_FAMILIES for m in addons}}.items():
             if models is not None and model not in models:
                 continue
             partition = gpu("smoke") if pilot else gpu("train_large" if model == "equiformerv2" else "train")
@@ -195,7 +195,7 @@ def expand_phase(
                     continue
                 for dataset, split, subpath in _dataset_specs(family, spice_file, ani1x_file):
                     for seed in seeds[:1] if pilot else seeds:
-                        jobs.append(Job(phase, "train", MODEL_SPECS[model].image, model, dataset, split, partition, seed, subpath, _note(family),
+                        jobs.append(Job(phase, "train", all_specs()[model].image, model, dataset, split, partition, seed, subpath, _note(family),
                                         caps_for(family)))
                     if pilot:
                         break  # one dataset instance per (model, family) is enough for timing
@@ -235,6 +235,8 @@ def job_commands(job: Job, scratch_root: str, epochs: int, extra_adapter_args: s
         return export_commands(job.dataset, job.split, f"{scratch_root}/data/{job.data_subpath}", export_dir, *job.caps, SUBSET_SEED)
     if job.job_type == "classical":
         return classical_commands(job.model, export_dir, run_dir, f"{scratch_root}/classical_charges")
+    if wave4.is_solvation(job.model):
+        return wave4.solvation_commands(job.model, run_dir, job.dataset, job.split, job.seed, extra_adapter_args)
     return train_commands(job.model, export_dir, run_dir, job.seed, epochs, extra_adapter_args)
 
 
@@ -257,7 +259,7 @@ def render_job(job: Job, scratch_root: str, repo_dir: str, epochs: int, extra_ad
         return render_sbatch(job_name=f"eqfsa_{job.run_name}", commands=commands, **CPU_RESOURCES, **common)
     if job.job_type == "classical":
         return render_sbatch(job_name=f"eqfsa_classical_{job.run_name}", commands=commands, **CPU_RESOURCES, **common)
-    return render_sbatch(job_name=f"eqfsa_{job.model}_{job.phase}", commands=commands, **GPU_RESOURCES, **common)
+    return render_sbatch(job_name=f"eqfsa_{job.model}_{job.phase}", commands=commands, **wave4.resources_for(job.model, GPU_RESOURCES), **common)
 
 
 FAMILY_PRIORITY = {"rmd17": 1, "qm9": 2, "md22": 3, "ani1x": 4, "spice": 5}  # cheapest first: the order the benchmark is run in
@@ -297,7 +299,7 @@ def export_queue(
         task = Task(
             id=f"{job.phase}__{job.run_name}", run_name=job.run_name, phase=job.phase, resource="gpu" if job.job_type in GPU_JOB_TYPES else "cpu",
             script=script_path, log=os.path.join(queue_dir, "logs", f"{job.run_name}.log"),
-            requires=None if job.job_type == "export" else f"{export_dir}/split.json", marker=marker, priority=task_priority(job),
+            requires=None if job.job_type == "export" or wave4.is_solvation(job.model) else f"{export_dir}/split.json", marker=marker, priority=task_priority(job),
             max_attempts=max_attempts, meta={"model": job.model, "dataset": job.dataset, "seed": job.seed, "epochs": epochs},
         )
         added[queue.add(task)] += 1
@@ -338,13 +340,13 @@ def submit_script(script_paths: list[str], chain: int) -> str:
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Render (never submit) the sbatch scripts for one phase of the baseline comparison.")
-    p.add_argument("--phase", required=True, choices=list(PHASES))
+    p.add_argument("--phase", required=True, choices=list(ALL_PHASES))
     p.add_argument("--scratch-root", required=True, help="Burgundy scratch dir holding the .sif images, data/, exports/ and runs/, e.g. $HOME/scratch")
     p.add_argument("--out-dir", required=True, help="where to write the sbatch scripts, submit script and manifest")
     p.add_argument("--epochs", type=int, default=None, help="training epochs for every job; default: the epochs in the hparams files, else 1 (pilot)")
     p.add_argument("--seeds", type=int, nargs="+", default=list(DEFAULT_SEEDS), help="training seeds (default 0-4)")
     p.add_argument("--models", nargs="+", default=None, help="ML models (or gaff2 / openff for phase3_classical)")
-    p.add_argument("--datasets", nargs="+", default=None, choices=list(DATASET_FAMILIES))
+    p.add_argument("--datasets", nargs="+", default=None, choices=[*DATASET_FAMILIES, *wave4.E4_SPLITS], help="dataset families; freesolv, solvtum and combined only for phase4_e4_heads")
     p.add_argument("--chain", type=int, default=1, help="submit this many dependent copies of each job (5-day walltime cap)")
     p.add_argument("--time", default=None, help="override the partition's default walltime")
     p.add_argument("--repo-dir", default=None, help="Burgundy path of this repo checkout (default: <scratch-root>/Eq-FSA)")
@@ -407,7 +409,7 @@ def main(argv: list[str] | None = None) -> int:
     jobs = expand_phase(args.phase, tuple(args.seeds), args.spice_file, args.ani1x_file, tuple(args.models) if args.models else None,
                         tuple(args.datasets) if args.datasets else None, args.pilot, args.cpu_partition, args.gpu_partition,
                         parse_caps(args.cap), tuple(args.exclude), args.tune_scope, args.tune_epochs)
-    print(f"[campaign] {args.phase}: {PHASES[args.phase]}")
+    print(f"[campaign] {args.phase}: {ALL_PHASES[args.phase]}")
     if not jobs:
         print("[campaign] no jobs match --models / --datasets for this phase; nothing rendered")
         return 1

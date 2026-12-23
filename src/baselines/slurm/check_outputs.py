@@ -8,7 +8,7 @@ import os
 import re
 import sys
 
-from baselines.slurm import campaign
+from baselines.slurm import campaign, output_rules, wave4
 from baselines.slurm.campaign import Job, job_layout
 
 EXPORT_FILES = ("split.json", "train.xyz", "val.xyz", "test.xyz")
@@ -49,7 +49,8 @@ def check_job(job: Job, scratch: str) -> list[str]:
             problems.append("val.xyz is empty (trainers need a validation set; use the _val split names)")
         return problems
     metrics = os.path.join(run_dir, "metrics.json")
-    return check_metrics(metrics) if os.path.isfile(metrics) else ["missing metrics.json"]
+    base = check_metrics(metrics) if os.path.isfile(metrics) else ["missing metrics.json"]
+    return base + output_rules.extra_problems(job.model, run_dir)
 
 
 def scan_logs(log_dirs: list[str]) -> list[str]:
@@ -71,11 +72,11 @@ def scan_logs(log_dirs: list[str]) -> list[str]:
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Check that the jobs of the given phases produced complete, sane outputs under the scratch root.")
-    p.add_argument("--phase", nargs="+", required=True, choices=list(campaign.PHASES))
+    p.add_argument("--phase", nargs="+", required=True, choices=list(campaign.ALL_PHASES))
     p.add_argument("--scratch-root", required=True)
     p.add_argument("--seeds", type=int, nargs="+", default=list(campaign.DEFAULT_SEEDS))
     p.add_argument("--models", nargs="+", default=None)
-    p.add_argument("--datasets", nargs="+", default=None, choices=list(campaign.DATASET_FAMILIES))
+    p.add_argument("--datasets", nargs="+", default=None, choices=[*campaign.DATASET_FAMILIES, *wave4.E4_SPLITS])
     p.add_argument("--only", nargs="+", default=None, help="exact dataset ids to keep, e.g. rmd17:aspirin")
     p.add_argument("--pilot", action="store_true")
     p.add_argument("--cap", action="append", default=None, metavar="FAMILY=TRAIN,VAL,TEST", help="same caps that were given to campaign")
