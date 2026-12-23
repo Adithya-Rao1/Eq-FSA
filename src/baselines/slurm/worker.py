@@ -186,7 +186,9 @@ class Worker:
         if remaining and self.requeue_cmd:
             self.log(f"[worker {self.worker_id}] {remaining} task(s) left: {' '.join(self.requeue_cmd)}")
             try:
-                subprocess.run(self.requeue_cmd, check=False, timeout=120)
+                done = subprocess.run(self.requeue_cmd, capture_output=True, text=True, timeout=120)
+                if done.returncode != 0:
+                    raise subprocess.SubprocessError(f"exit {done.returncode}: {(done.stderr or done.stdout).strip()}")
             except (OSError, subprocess.SubprocessError) as exc:
                 self.log(f"[worker {self.worker_id}] requeue failed ({exc}); use slurm.refill to resubmit")
         return 0

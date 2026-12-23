@@ -203,6 +203,17 @@ def test_stop_releases_running_tasks_without_counting_an_attempt_and_requeues(tm
     assert flag.read_text().strip() == "requeued"
 
 
+def test_a_refused_requeue_is_logged_as_failed_with_the_reason(tmp_path):
+    q = TaskQueue(str(tmp_path / "q"))
+    q.add(_task(tmp_path, "long", "trap 'exit 143' TERM; sleep 60 & wait", marker=str(tmp_path / "long.marker")))
+    lines: list[str] = []
+    w = _worker(q, requeue_cmd=["bash", "-c", "echo 'Requested operation not supported' >&2; exit 1"], grace_s=3.0, log=lines.append)
+    threading.Timer(0.6, w.request_stop).start()
+    assert w.run() == 0
+    failed = [m for m in lines if "requeue failed" in m]
+    assert len(failed) == 1 and "exit 1" in failed[0] and "Requested operation not supported" in failed[0] and "slurm.refill" in failed[0]
+
+
 def test_the_deadline_stops_claiming_then_terminates_running_tasks_before_it(tmp_path):
     q = TaskQueue(str(tmp_path / "q"))
     q.add(_task(tmp_path, "long", "sleep 60", marker=str(tmp_path / "long.marker")))
