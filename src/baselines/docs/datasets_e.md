@@ -1,0 +1,21 @@
+# datasets_e
+
+Split algorithms for the E4 solvation sets (FreeSolv, Solv@TUM, combined) over the existing `stage_1/experiments` loaders, and the error of FreeSolv's bundled GAFF column. Splits are 80/10/10 with seeds 0-4; the seed changes the split.
+
+| Function | Location | Implements |
+|---|---|---|
+| `split_sizes` | `datasets/freesolv_splits.py:26` | n_val = n_test = round(0.1 n), train is the rest |
+| `random_split` | `datasets/freesolv_splits.py:33` | seeded shuffle of indices (FreeSolv random, Solv@TUM random pairs) |
+| `murcko_scaffold` | `datasets/freesolv_splits.py:40` | Bemis-Murcko scaffold SMILES, chirality ignored |
+| `scaffold_split` | `datasets/freesolv_splits.py:46` | whole scaffold groups; groups above half of val/test size go to train, the rest are shuffled into test, val, train |
+| `freesolv_split` | `datasets/freesolv_splits.py:69` | dispatch on `random` or `scaffold` |
+| `load_freesolv_split` | `datasets/freesolv_splits.py:77` | reads database.txt through `load_freesolv_dataset` and splits it |
+| `canonical_smiles` | `datasets/solvtum_splits.py:17` | RDKit canonical SMILES, the key for solutes and solvents |
+| `solute_extrapolation_split` | `datasets/solvtum_splits.py:30` | held-out solutes: unique solutes split 80/10/10, pairs follow their solute |
+| `farthest_point_sample` | `datasets/solvtum_splits.py:38` | greedy max-min Euclidean selection from a seeded start |
+| `solvent_descriptors` | `datasets/solvtum_splits.py:56` | Morgan (r=2, 2048 bits) plus z-scored RDKit properties |
+| `solvent_extrapolation_split` | `datasets/solvtum_splits.py:68` | held-out solvents: test then val by farthest-point sampling; `always_train` solvents stay in train |
+| `pair_split` | `datasets/solvtum_splits.py:85` | dispatch on `random`, `solute` or `solvent` |
+| `load_solvtum_split` | `datasets/solvtum_splits.py:98` | Solv@TUM pairs and their split |
+| `load_combined_split` | `datasets/solvtum_splits.py:105` | FreeSolv plus Solv@TUM pairs; water stays in train for the solvent split |
+| `gaff_column_metrics` | `evaluation/gaff_column.py:13` | MAE and RMSE of gaff_calc_dG minus exp_dG in kcal/mol and meV |
