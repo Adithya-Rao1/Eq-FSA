@@ -34,7 +34,7 @@ class Run:
 
     @property
     def test(self) -> dict:
-        return self.metrics.get("test") or {}
+        return test_section(self.metrics)
 
     @property
     def provenance(self) -> dict:
@@ -46,6 +46,13 @@ class Run:
         return {"path": self.path, "model": self.model, "dataset": self.dataset, "split": self.split, "seed": self.metrics.get("seed"),
                 "n_test": self.test.get("n_structures"), "git_sha": p.get("git_sha"), "git_dirty": p.get("git_dirty"),
                 "image_digest": p.get("image_digest"), "data_checksum": p.get("data_checksum"), "train_fraction": train_fraction(cfg)}
+
+
+def test_section(metrics: dict) -> dict:
+    """ML runs nest the scores under `test`; classical force-field runs are flat."""
+    if isinstance(metrics.get("test"), dict):
+        return metrics["test"]
+    return metrics if str(metrics.get("model", "")).startswith("classical_") else {}
 
 
 def train_fraction(config: dict) -> float:
@@ -110,7 +117,7 @@ def load_run(path: str, allow_dirty: bool = False, require_image_digest: bool = 
     if provenance:
         run.refusals, run.warnings = provenance_problems(metrics, allow_dirty, require_image_digest)
     for name in sections:
-        section = metrics.get(name)
+        section = test_section(metrics) if name == "test" else metrics.get(name)
         if not isinstance(section, dict) or not section:
             run.refusals.append(f"metrics.json has no {name} section")
             continue

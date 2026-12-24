@@ -155,12 +155,13 @@ Tolerance precedence is the `--tolerances` file (source user), a `tolerance` fie
 | `Run.test` | `repro/checks/runs.py:36` | test section |
 | `Run.provenance` | `repro/checks/runs.py:40` | provenance block |
 | `Run.summary` | `repro/checks/runs.py:43` | identity and provenance fields copied into the report |
-| `train_fraction` | `repro/checks/runs.py:51` | train fraction recorded in a provenance config (1 when absent) |
-| `metrics_path` | `repro/checks/runs.py:56` | metrics.json of a run directory, or the path itself |
-| `read_metrics_file` | `repro/checks/runs.py:60` | parsed metrics file; raises `GateError` when unreadable |
-| `non_finite` | `repro/checks/runs.py:71` | dotted paths of NaN and infinite numbers |
-| `provenance_problems` | `repro/checks/runs.py:84` | (refusals, warnings): missing block, no git sha or data checksum, dirty tree, train fraction below 1 |
-| `load_run` | `repro/checks/runs.py:107` | `Run` with its run-level refusals (provenance, empty or non-finite sections) |
+| `test_section` | `repro/checks/runs.py:51` | test scores: the `test` section of ML runs, the flat file of a classical run |
+| `train_fraction` | `repro/checks/runs.py:58` | train fraction recorded in a provenance config (1 when absent) |
+| `metrics_path` | `repro/checks/runs.py:63` | metrics.json of a run directory, or the path itself |
+| `read_metrics_file` | `repro/checks/runs.py:67` | parsed metrics file; raises `GateError` when unreadable |
+| `non_finite` | `repro/checks/runs.py:78` | dotted paths of NaN and infinite numbers |
+| `provenance_problems` | `repro/checks/runs.py:91` | (refusals, warnings): missing block, no git sha or data checksum, dirty tree, train fraction below 1 |
+| `load_run` | `repro/checks/runs.py:114` | `Run` with its run-level refusals (provenance, empty or non-finite sections) |
 | `write_run` | `repro/checks/selftest.py:19` | synthetic run directory with a metrics.json |
 | `write_references` | `repro/checks/selftest.py:30` | references.yaml copy with chosen entries marked verified |
 | `write_database` | `repro/checks/selftest.py:43` | synthetic FreeSolv-format file |
@@ -217,3 +218,5 @@ Measured run-to-run variation on identical code, data and seed (a second indepen
 | EquiformerV2 on rMD17 aspirin | energy MAE 1.5% below the baseline, force MAE 0.5% above |
 
 The G7 default is 5% (`repro/checks/tolerances.py`), set from the noise above so that a rerun of unchanged code passes. The gates are a diagnostic for our own code and are never run inside a campaign or training job.
+
+Classical force-field runs (`classical/run.py`) write the same `provenance` block as ML runs, with `config` holding the force-field name, charge method (`am1bcc`), seed, platform and the openmm, openff-toolkit, openmmforcefields, ambertools and rdkit versions. Older classical files without the block still load; `load_run(..., provenance=False)` skips the check and the default call reports the missing block as a refusal.

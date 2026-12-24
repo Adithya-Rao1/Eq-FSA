@@ -15,7 +15,8 @@ STANDALONE_MODELS = ("hdnnp4g", "lode", "lorem")
 MODELS = BASE_MODELS + ADDON_MODELS + STANDALONE_MODELS
 EVAL_SPLITS = ("val", "test")
 VERSIONED_PACKAGES = ("torch", "mace-torch", "nequip", "allegro", "schnetpack", "fairchem-core", "ase",
-                      "metatrain", "metatomic-torch", "metatomic-ase", "metatensor-torch", "torch-pme", "featomic")  # recorded when installed
+                      "metatrain", "metatomic-torch", "metatomic-ase", "metatensor-torch", "torch-pme", "featomic",
+                      "openmm", "openff-toolkit", "openmmforcefields", "ambertools", "rdkit")  # recorded when installed
 
 
 def build_calculator(model: str, record: dict, run_dir: str, device: str):

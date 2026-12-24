@@ -16,8 +16,8 @@ The standalone baselines 4G-HDNNP, LODE and LOREM (`slurm/wave3.py`; images `mli
 | `expand_e4` | `slurm/wave4.py:65` | E4 jobs: heads x (FreeSolv random and scaffold; Solv@TUM and combined random, solute, solvent) x seeds |
 | `main` | `slurm/solvation_run.py:8` | runs a head CLI module (the head writes its own provenance) |
 | `backbone` | `slurm/wave4.py:39` | base model of a `_nocharge` row (run with `--charge none`), else the name itself |
-| `build_calculator` | `evaluation/run_eval.py:21` | calculator of a finished run, add-on models through their glue module's `load_calculator` |
-| `provenance` | `evaluation/run_eval.py:100` | provenance block from a data checksum and a config, shared by `run_eval` and the E4 heads |
+| `build_calculator` | `evaluation/run_eval.py:22` | calculator of a finished run, add-on models through their glue module's `load_calculator` |
+| `provenance` | `evaluation/run_eval.py:101` | provenance block from a data checksum and a config, shared by `run_eval` and the E4 heads |
 | `dataset_checksum` | `trainers/solvation_head.py:265` | sha256 of SMILES, targets and split indices of an E4 run |
 | `task_priority` | `slurm/campaign.py:301` | queue priority, E4 heads at `E4_PRIORITY + seed` |
 | `points` | `slurm/addon_grids.py:19` | one-at-a-time add-on grid points (LES sigma and dl, RSA k cutoff and hidden, Ewald n_rbf, k cutoff, n_shells; batch size in the full scope) |

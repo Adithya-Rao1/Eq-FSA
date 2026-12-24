@@ -26,6 +26,13 @@ DIGEST_BIND_LINES = (
 )
 
 
+PASS_ENV_LINES = (
+    "for v in OMP_NUM_THREADS CUDA_VISIBLE_DEVICES; do",
+    '    if [[ -n "${!v:-}" ]]; then export "APPTAINERENV_$v=${!v}" "SINGULARITYENV_$v=${!v}"; fi',
+    "done",
+)
+
+
 def find_container_bin(explicit: str | None) -> str:
     found = shutil.which(explicit) if explicit else (shutil.which("apptainer") or shutil.which("singularity"))
     if not found:
@@ -61,10 +68,11 @@ def local_script(job: Job, scratch_root: str, repo_dir: str, epochs: int, extra_
         f'export OMP_NUM_THREADS="${{OMP_NUM_THREADS:-{cpus}}}"' if resolve_container else f"export OMP_NUM_THREADS={cpus}",
         "export SINGULARITYENV_PYTHONPATH=/repo/src",
         "export APPTAINERENV_PYTHONPATH=/repo/src",
+        *PASS_ENV_LINES,
         *(['CONTAINER_BIN="$(command -v apptainer || command -v singularity || true)"',
            '[[ -n "$CONTAINER_BIN" ]] || { echo "ERROR: neither apptainer nor singularity on PATH on $(hostname)" >&2; exit 1; }']
           if resolve_container else []),
-        f"BINDS=(--bind {q(f'{scratch_root}:{scratch_root}')} --bind {q(f'{repo_dir}:/repo:ro')})",
+        f"BINDS=(--no-home --cleanenv --bind {q(f'{scratch_root}:{scratch_root}')} --bind {q(f'{repo_dir}:/repo:ro')})",
         *DIGEST_BIND_LINES,
         "sing() {",
         f"    {container_ref} exec {nv} \"${{BINDS[@]}}\" --pwd \"$WORKDIR\" \"$IMAGE\" \"$@\"",
