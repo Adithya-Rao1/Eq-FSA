@@ -429,18 +429,18 @@ Expected: `OK`. `src/stage_1/solvatum` exists as an empty folder in a checkout w
 Liquid NaCl needs no converter (the loader reads the ML_AB file). Dipeptides (E2g) come from `SPICE.hdf5`; the cace-lr-fit dipeptide files in 3.6 are only a cross-check. Random charges (E2c) is the cace-lr-fit file; the classical energy function that generated it is used only by the unit test.
 
 ## 4. Unit tests (CPU, about 30 minutes in total)
-Run **one file at a time** inside the image whose libraries the file needs; the whole directory at once has hung before. Files for the retired tier adapters (`test_tier0_tier1_adapters`, `test_tier2_tier3_adapters`) and `test_seeding` (hangs on macOS) are skipped on purpose.
+Run **one file at a time** inside the image whose libraries the file needs; the whole directory at once has hung before.
 ```bash
 cd $S/Eq-FSA/src; B="--bind $S:$S --bind $S/Eq-FSA:/repo:ro"
 ```
-mlip-mpnn (91 files):
+mlip-mpnn (90 files):
 ```bash
-for f in test_adapter_checkpoint_rng test_aggregate test_campaign test_campaign_scale test_caps test_charge_export test_check_outputs test_ckpt_guard test_contract test_dataset_loading test_dimers test_dissimilar_split test_docs_and_size test_env_manifest test_eqfsa_conformance test_eqfsa_stub test_estimate test_evaluate test_ewald_mp test_experiments_registry test_experiments_run test_export test_export_cell test_freesolv_splits test_gaff_column test_gate test_gate_deviates test_gate_selftest test_hdnnp4g test_hdnnp4g_cuda test_hdnnp4g_naive test_hdnnp4g_wrapper test_ko_sets test_les test_longrange_cli test_longrange_export test_lr_kernels test_lr_kernels_naive test_mace_ewald test_mace_les test_mace_rsa test_mace_wrapper test_md_metrics test_nequip_wrapper test_protocol_binding_curve test_protocol_cutoff_sweep test_protocol_dipeptide test_protocol_learning_curve test_protocol_schema test_protocol_sn2 test_protocols_cli test_provenance_block test_qm9_exclusion test_queue_campaign test_random_charges test_references test_report_cli test_report_e2_tables test_report_e4_tables test_report_figures test_report_reader test_repro_specs test_rsa test_run_eval test_run_eval_train_fraction test_run_local test_schema test_slurm_launch test_sn2 test_solvation_allegro test_solvation_head test_solvation_mace test_solvation_nequip test_solvtum_splits test_spice_dipeptides test_spice_empty_groups test_splits test_standalone_docs test_taskqueue_worker test_train_fraction test_tuning test_units test_vasp_mlab test_water test_wave3_launch test_wave3_registry test_wave3_wiring test_wave4_check_outputs test_wave4_hparams test_wave4_launch test_wave5b_campaign; do printf "%-30s" $f; $CT exec $B --env PYTHONPATH=/repo/src $S/mlip-mpnn.sif python -m pytest /repo/src/baselines/tests/$f.py -q -p no:cacheprovider 2>&1 | tail -n 1; done
+for f in test_addons_check_outputs test_addons_hparams test_addons_launch test_aggregate test_campaign test_campaign_scale test_caps test_charge_export test_check_outputs test_ckpt_guard test_contract test_dataset_loading test_dimers test_dissimilar_split test_docs_and_size test_e2_campaign test_env_manifest test_env_manifest_write test_eqfsa_conformance test_eqfsa_stub test_estimate test_evaluate test_ewald_mp test_experiments_registry test_experiments_run test_export test_export_cell test_freesolv_splits test_gaff_column test_gate test_gate_deviates test_gate_selftest test_hdnnp4g test_hdnnp4g_cuda test_hdnnp4g_naive test_hdnnp4g_wrapper test_ko_sets test_les test_longrange_cli test_longrange_export test_lr_kernels test_lr_kernels_naive test_mace_ewald test_mace_les test_mace_rsa test_mace_wrapper test_nequip_wrapper test_protocol_binding_curve test_protocol_cutoff_sweep test_protocol_dipeptide test_protocol_learning_curve test_protocol_schema test_protocol_sn2 test_protocols_cli test_provenance_block test_qm9_exclusion test_queue_campaign test_random_charges test_references test_report_cli test_report_e2_tables test_report_e4_tables test_report_figures test_report_reader test_repro_specs test_rsa test_run_eval test_run_eval_train_fraction test_run_local test_seeding test_slurm_launch test_sn2 test_solvation_allegro test_solvation_head test_solvation_mace test_solvation_nequip test_solvtum_splits test_spice_dipeptides test_spice_empty_groups test_splits test_standalone_docs test_standalone_launch test_standalone_registry test_standalone_wiring test_taskqueue_worker test_train_fraction test_tuning test_units test_vasp_mlab test_water; do printf "%-30s" $f; $CT exec $B --env PYTHONPATH=/repo/src $S/mlip-mpnn.sif python -m pytest /repo/src/baselines/tests/$f.py -q -p no:cacheprovider 2>&1 | tail -n 1; done
 ```
 
-mlip-legacy (11 files):
+mlip-legacy (15 files):
 ```bash
-for f in test_schnetpack_wrapper test_dataset_loaders test_split_gaps test_charge_embed test_painn_les test_painn_rsa test_painn_ewald test_solvation_schnet test_solvation_painn test_spk_database_cell test_train_fraction_runs; do printf "%-30s" $f; $CT exec $B --env PYTHONPATH=/repo/src $S/mlip-legacy.sif python -m pytest /repo/src/baselines/tests/$f.py -q -p no:cacheprovider 2>&1 | tail -n 1; done
+for f in test_schnetpack_wrapper test_dataset_qm9 test_dataset_rmd17 test_dataset_md22 test_dataset_ani1x test_dataset_units_check test_split_gaps test_charge_embed test_painn_les test_painn_rsa test_painn_ewald test_solvation_schnet test_solvation_painn test_spk_database_cell test_train_fraction_runs; do printf "%-30s" $f; $CT exec $B --env PYTHONPATH=/repo/src $S/mlip-legacy.sif python -m pytest /repo/src/baselines/tests/$f.py -q -p no:cacheprovider 2>&1 | tail -n 1; done
 ```
 
 mlip-transformer (2 files):
@@ -448,9 +448,9 @@ mlip-transformer (2 files):
 for f in test_fairchem_wrapper test_solvation_equiformer; do printf "%-30s" $f; $CT exec $B --env PYTHONPATH=/repo/src $S/mlip-transformer.sif python -m pytest /repo/src/baselines/tests/$f.py -q -p no:cacheprovider 2>&1 | tail -n 1; done
 ```
 
-mlip-classical (1 files):
+mlip-classical (2 files):
 ```bash
-for f in test_classical; do printf "%-30s" $f; $CT exec $B --env PYTHONPATH=/repo/src $S/mlip-classical.sif python -m pytest /repo/src/baselines/tests/$f.py -q -p no:cacheprovider 2>&1 | tail -n 1; done
+for f in test_classical test_classical_evaluate; do printf "%-30s" $f; $CT exec $B --env PYTHONPATH=/repo/src $S/mlip-classical.sif python -m pytest /repo/src/baselines/tests/$f.py -q -p no:cacheprovider 2>&1 | tail -n 1; done
 ```
 
 mlip-lode (3 files):
@@ -859,7 +859,7 @@ python3 -m baselines.experiments.run E2e --dry-run
 `--json` gives one record per task and `--list` prints all ids with their status. E2h and E2i are refused on purpose (dropped).
 
 ### 9.1 E2 and E2k (first priority)
-The campaign has one phase per E2 experiment (`docs/slurm_wave5b.md`). Each phase adds its tasks to the queue `$Q` (nothing is submitted) and writes `submit_workers_<phase>.sh`. Run the phases in this order, one command each. `$H` is optional (section 8); without tuning add `--epochs EP` instead.
+The campaign has one phase per E2 experiment (`docs/slurm_e2_phases.md`). Each phase adds its tasks to the queue `$Q` (nothing is submitted) and writes `submit_workers_<phase>.sh`. Run the phases in this order, one command each. `$H` is optional (section 8); without tuning add `--epochs EP` instead.
 
 **Image digest first.** A job binds `<image>.sif.sha256` (written by section 2) to `/opt/image_digest.txt` when the file exists and otherwise prints `WARNING: no digest sidecar` and records an empty digest. So the six `$S/mlip-*.sif.sha256` files must exist before the first real run. After the first finished run (any phase), check what the run recorded:
 ```bash
@@ -1131,7 +1131,7 @@ Save for any report: the last 60 lines of the log, the queue `status` line of se
 - figshare answers `wget`, `curl` and browser-like user agents with HTTP 403 or 202; Python's default `urllib` user agent works (section 3). GitHub raw files and Zenodo (`wget`, `urllib`) work.
 - Never read `SPICE.hdf5` over a network file system (about 1 MB/s); copy it to local scratch first.
 - The queue limits you to 4 submitted jobs; `campaign` never submits. A worker with an empty queue exits after 15 minutes, so add the next phase before the current one finishes.
-- Run test files one at a time; `test_seeding.py` hangs on macOS and the retired tier adapter tests are not scheduled.
+- Run test files one at a time.
 - Tests that read git provenance need a real checkout; a copied tree without `.git` makes them fail.
 - `schnetpack==2.0.4` on torch 2.5 needs the repo shim `ensure_schnetpack_importable()`; the wrappers call it, plain `import schnetpack` in your own shell fails with `T_co`.
 - Trained MACE add-on models pickle classes from `baselines`, so `baselines` must be importable (`PYTHONPATH=/repo/src` inside the container) whenever a model is loaded.
@@ -1164,7 +1164,7 @@ Save for any report: the last 60 lines of the log, the queue `status` line of se
 | 3 | fetch blocks of every E2 data set (dimers, SN2, random charges, NaCl, Ko sets, water, dipeptides) | partially | all checksums `OK` in an earlier session; this session only the manifest check below was repeated |
 | 3 | manifest check one-liner | yes | `bad: []` on the box files |
 | 3 | FreeSolv and Solv@TUM (download or clone at the pinned commit, both checksums) | yes | FreeSolv fetched to `src/stage_1/FreeSolv/`; the runbook's old path `src/FreeSolv/` was wrong (the loader reads `stage_1/FreeSolv`) and is fixed; `.git/info/exclude` step tried in a scratch git repo (status 1 line before, 0 after) |
-| 4 | per-image unit test loops | partially | files added in this revision ran on the box in the `mlip-mpnn` environment (`test_eqfsa_stub` 10 passed; `test_eqfsa_conformance` 38 passed, 1 skipped, 7 xfailed; `test_gate` 17; `test_gate_deviates` 13; `test_gate_selftest` 3; `test_longrange_cli` 14; `test_protocols_cli` 12; `test_report_cli` 4; `test_repro_specs` 6; `test_run_eval_train_fraction` 3; `test_wave5b_campaign` 30; `test_hdnnp4g_cuda` 13 passed on the second run; the first run failed its SIGKILL-resume test under load average 26); `mlip-classical` has no environment on the box; the stand-in for `apptainer` does not map `/repo` paths on the command line (the loops printed `no tests ran`), so the files were run with direct paths in the `mlip-mpnn` environment; the real images are untried |
+| 4 | per-image unit test loops | partially | files added in this revision ran on the box in the `mlip-mpnn` environment (`test_eqfsa_stub` 10 passed; `test_eqfsa_conformance` 38 passed, 1 skipped, 7 xfailed; `test_gate` 17; `test_gate_deviates` 13; `test_gate_selftest` 3; `test_longrange_cli` 14; `test_protocols_cli` 12; `test_report_cli` 4; `test_repro_specs` 6; `test_run_eval_train_fraction` 3; `test_e2_campaign` 30; `test_hdnnp4g_cuda` 13 passed on the second run; the first run failed its SIGKILL-resume test under load average 26); `mlip-classical` has no environment on the box; the stand-in for `apptainer` does not map `/repo` paths on the command line (the loops printed `no tests ran`), so the files were run with direct paths in the `mlip-mpnn` environment; the real images are untried |
 | 5.1 | `campaign --phase phase1_export` and worker run (rMD17) | partially | earlier session: 10 tasks done, `check_outputs` 10/10; not repeated |
 | 5.1 | exports of qm9, md22, ani1x, spice | no | rMD17 only; the export code is covered by unit tests |
 | 5.2 | `longrange_cli --list` and all 17 export names on the real data | yes | counts equal the table in section 5.2 |
@@ -1207,7 +1207,7 @@ Closed gaps stay in the table with what closed them; open ones name the module a
 | # | Step | Status | Where it stands |
 |---|---|---|---|
 | 1 | Export of the E2 data sets from the command line | closed | `baselines.export.longrange_cli` (commit c941395, `docs/export_longrange_cli.md`); also a queue phase (2b6809b) |
-| 2 | Queueing E2, E2k (and E3, E5) tasks | closed | campaign phases `phase5_e2*`, `slurm/e2_phases.py` (commit 2b6809b, `docs/slurm_wave5b.md`) |
+| 2 | Queueing E2, E2k (and E3, E5) tasks | closed | campaign phases `phase5_e2*`, `slurm/e2_phases.py` (commit 2b6809b, `docs/slurm_e2_phases.md`) |
 | 3 | Running the E2 evaluation protocols after training | closed | `baselines.experiments.protocols.cli` (c941395) and the post-steps of the train tasks and group phases (2b6809b) |
 | 4 | G3: evaluate the shipped cace-lr-fit checkpoint and retrain-versus-shipped comparison | closed on the test box | `repro/cace_eval.py` writes the stored evaluation and the calculator-path run file, the gate compares them (`docs/repro.md`); the retrain comparison for the dimers needs a LES run on `inter_energy` (the E2a export holds the total energy) |
 | 5 | E2 and E4 tables and figures from the command line | closed | `baselines.report.cli` (c941395, `docs/report.md`) |

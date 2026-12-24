@@ -11,7 +11,7 @@ if str(_SRC) not in sys.path:
 
 import pytest
 
-from baselines.slurm import campaign, check_outputs, output_rules, wave4
+from baselines.slurm import campaign, check_outputs, output_rules, addons
 from baselines.slurm.campaign import job_layout
 
 METRICS = {"val": {"energy_mae_meV": 1.0}, "test": {"energy_mae_meV": 2.0, "force_mae_meV_per_A": 3.0}}
@@ -24,8 +24,8 @@ def _write(path, text="x"):
 
 
 def _job(model):
-    if wave4.is_solvation(model):
-        return campaign.expand_phase(wave4.E4_PHASE, (0,), models=(model,), datasets=("freesolv",))[0]
+    if addons.is_solvation(model):
+        return campaign.expand_phase(addons.E4_PHASE, (0,), models=(model,), datasets=("freesolv",))[0]
     return campaign.expand_phase("phase2_train_calibration", (0,), models=(model,), datasets=("rmd17",))[0]
 
 
@@ -59,7 +59,7 @@ def test_names_agree_with_the_trainer_modules():
         assert output_rules.final_files(model) == [mw.final_model_path("", model)]
 
 
-@pytest.mark.parametrize("model", [*sorted(wave4.ADDON_SPECS), *sorted(wave4.SOLVATION_SPECS)])
+@pytest.mark.parametrize("model", [*sorted(addons.ADDON_SPECS), *sorted(addons.SOLVATION_SPECS)])
 def test_complete_run_passes_and_each_missing_piece_is_named(model, tmp_path):
     scratch = str(tmp_path)
     job, run = _populate(model, scratch)
@@ -92,7 +92,7 @@ def test_cli_checks_the_e4_phase_and_the_addon_models(tmp_path, capsys):
     for model in ("painn_les", "solvation_nequip"):
         _populate(model, scratch)
     args = ["--scratch-root", scratch, "--seeds", "0", "--log-dir", str(tmp_path / "nologs")]
-    assert check_outputs.main(["--phase", wave4.E4_PHASE, "--models", "nequip", "--datasets", "freesolv", *args]) == 1
+    assert check_outputs.main(["--phase", addons.E4_PHASE, "--models", "nequip", "--datasets", "freesolv", *args]) == 1
     out = capsys.readouterr().out
     assert "OK   phase4_e4_heads/solvation_nequip_freesolv_random_s0" in out and "FAIL phase4_e4_heads/solvation_nequip_freesolv_scaffold_s0" in out
     assert check_outputs.main(["--phase", "phase2_train_calibration", "--models", "painn_les", "--datasets", "rmd17", "--only", "rmd17:aspirin", *args]) == 0

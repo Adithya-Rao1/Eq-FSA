@@ -38,4 +38,4 @@ From: python:3.10-slim-bookworm
     project's standing rule):
         singularity exec --nv --bind <repo>:/work --bind <image>.sif.sha256:/opt/image_digest.txt:ro \
             --pwd /work <image>.sif \
-            python -m baselines.adapters.tier1_mpnn --model {nequip,allegro,mace} ...
+            python -m baselines.trainers.mace_wrapper ... (nequip_wrapper for NequIP and Allegro)

@@ -1,4 +1,4 @@
-# Shared dataset dispatch for the tier 0/1 adapters: maps (--dataset, --split) onto the existing
+# Shared dataset dispatch: maps (--dataset, --split) onto the existing
 # per-dataset loaders in baselines.datasets. Every loader returns a (train, val, test) tuple.
 #
 # --dataset: "qm9" | "ani1x" | "spice" | "rmd17:<molecule>" | "md22:<molecule>"

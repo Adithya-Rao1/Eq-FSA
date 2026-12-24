@@ -1,4 +1,4 @@
-# Tests for src/baselines/adapters/dataset_loading.py
+# Tests for src/baselines/datasets/loading.py
 
 from __future__ import annotations
 
@@ -14,8 +14,8 @@ import pytest
 import torch
 from torch.utils.data import TensorDataset
 
-from baselines.adapters import dataset_loading
-from baselines.adapters.dataset_loading import _load_all, load_split
+from baselines.datasets import loading as dataset_loading
+from baselines.datasets.loading import _load_all, load_split
 
 WHICH_TO_INDEX = {"train": 0, "val": 1, "test": 2}
 DATA_ROOT = "/fake/root"

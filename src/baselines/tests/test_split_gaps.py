@@ -1,6 +1,6 @@
 # Tests for src/baselines/datasets/spice_adapter.py molecule-level splitting
 # reference: MACE-OFF23 (Kovacs et al., arXiv:2312.15211), molecule-level 95/5 train/test.
-# ANI-1x and qm9_fixed_permutation splits are covered in test_dataset_loaders.py.
+# ANI-1x and qm9_fixed_permutation splits are covered in test_dataset_ani1x.py and test_dataset_qm9.py.
 from __future__ import annotations
 
 import contextlib

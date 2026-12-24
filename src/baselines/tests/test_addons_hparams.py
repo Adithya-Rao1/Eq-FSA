@@ -19,9 +19,9 @@ SHORT_POINTS = {"les": 4, "rsa": 4, "ewald": 6}
 
 
 def test_addon_model_names_match_the_campaign_registry():
-    from baselines.slurm import wave4
+    from baselines.slurm import addons
 
-    assert set(ADDONS) == set(wave4.ADDON_SPECS) and len(ADDONS) == 6
+    assert set(ADDONS) == set(addons.ADDON_SPECS) and len(ADDONS) == 6
 
 
 @pytest.mark.parametrize("model", ADDONS)

@@ -61,7 +61,7 @@ def test_priority_runs_cheap_datasets_first_and_every_model_of_a_seed_before_the
 
 def test_e4_heads_rank_after_exports_tuning_and_classical_and_before_every_e1_training_job():
     heads = campaign.expand_phase("phase4_e4_heads", (0, 4))
-    assert heads and all(campaign.task_priority(h) == campaign.wave4.E4_PRIORITY + h.seed for h in heads)
+    assert heads and all(campaign.task_priority(h) == campaign.addons.E4_PRIORITY + h.seed for h in heads)
     e1 = campaign.expand_phase("phase2_train_calibration", datasets=("rmd17",), seeds=(0,))
     assert max(campaign.task_priority(h) for h in heads) < min(campaign.task_priority(j) for j in e1)
     assert min(campaign.task_priority(h) for h in heads) > max(campaign.task_priority(j) for j in campaign.expand_phase("phase3_classical"))

@@ -55,7 +55,7 @@ def load_export(data_dir: str) -> tuple[list, dict]:
 def predict_run(args, run_dir: str, record: dict, frames: list) -> tuple[np.ndarray, list]:
     from baselines.evaluation.evaluate import predict
     from baselines.evaluation.run_eval import build_calculator
-    from baselines.slurm.wave4 import backbone
+    from baselines.slurm.addons import backbone
 
     if args.calculator:
         import importlib

@@ -63,8 +63,8 @@ def q(value: object) -> str:
 
 
 def all_specs() -> dict[str, ModelSpec]:
-    from baselines.slurm.wave3 import STANDALONE_SPECS
-    from baselines.slurm.wave4 import ADDON_SPECS, NOCHARGE_SPECS, SOLVATION_SPECS
+    from baselines.slurm.standalone import STANDALONE_SPECS
+    from baselines.slurm.addons import ADDON_SPECS, NOCHARGE_SPECS, SOLVATION_SPECS
 
     return {**MODEL_SPECS, **ADDON_SPECS, **STANDALONE_SPECS, **NOCHARGE_SPECS, **SOLVATION_SPECS}
 
@@ -99,8 +99,8 @@ def _require_export(export_dir: str) -> str:
 
 def train_commands(model: str, export_dir: str, run_dir: str, seed: int, epochs: int, extra_args: str = "") -> list[str]:
     # Wrappers resume and exit at once when finished, so a re-run is safe; set -e keeps a failed training from reaching the evaluation.
-    from baselines.slurm.wave3 import STANDALONE_ARGS
-    from baselines.slurm.wave4 import NOCHARGE_ARGS, backbone
+    from baselines.slurm.standalone import STANDALONE_ARGS
+    from baselines.slurm.addons import NOCHARGE_ARGS, backbone
 
     spec = _check_model(model)
     train = ["sing", "python", "-m", spec.module]

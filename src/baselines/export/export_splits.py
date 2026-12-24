@@ -6,7 +6,7 @@ import os
 
 import numpy as np
 
-from baselines.adapters.dataset_loading import load_splits
+from baselines.datasets.loading import load_splits
 from baselines.export.extxyz import ENERGY_KEY, FORCES_KEY, write_extxyz
 from baselines.export.record import finish_record, new_seen, sha256_file, track
 
@@ -74,7 +74,7 @@ def export_splits(
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Export a dataset split to extended XYZ (eV, Angstrom) plus split.json.")
     p.add_argument("--dataset", required=True, help="qm9 | ani1x | spice | rmd17:<molecule> | md22:<molecule>")
-    p.add_argument("--split", required=True, help="split name understood by adapters/dataset_loading.py")
+    p.add_argument("--split", required=True, help="split name understood by datasets/loading.py")
     p.add_argument("--data-root", required=True)
     p.add_argument("--out-dir", required=True)
     p.add_argument("--max-train", type=int, default=None, help="seeded subsample cap (applied after the molecule/group-level split)")

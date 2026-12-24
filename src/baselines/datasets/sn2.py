@@ -7,7 +7,6 @@ from dataclasses import dataclass
 import numpy as np
 
 SN2_MD5 = "bc0f4c8a9736f6df30ae3d9214f05225"
-SN2_BYTES = 119254567
 SN2_KEYS = ("R", "Z", "E", "F", "N", "Q")
 
 

@@ -1,4 +1,4 @@
-# slurm_wave5b
+# slurm_e2_phases
 
 Campaign phases that queue the registry's E2 and E2k tasks (and the deferred E3 and E5 on request), the post-training protocol steps, the `--only` filter, the digest bind of queue-mode jobs, and the E2/E4 skips of `estimate` and `tuning`. A phase renders queue tasks (`--queue-dir`) or one sbatch script per task (no `--queue-dir`); nothing is submitted.
 
@@ -16,7 +16,7 @@ A train task is one script: export check, trainer, `run_eval` (`metrics.json`), 
 
 Queue priority (lower first): exports 0, tuning 10-19, E2 `16 + seed`, groups 40, classical 50, E4 `60 + seed`, E1 `100*family + seed`, deferred 1000. Task ids are the registry's `task_id`. `Task.requires_all` lists files that must all exist before a task is claimed.
 
-Interface assumed with `wave5b-b` (read from its branch, commit c941395):
+CLIs the E2 phases call:
 
 | Call | Used for |
 |---|---|
@@ -49,6 +49,6 @@ Image digest: a queue task binds `<image>.sif.sha256` to `/opt/image_digest.txt`
 | `apply_only` | `slurm/only_filter.py:36` | filtered job list, smoke tests kept |
 | `experiment_families` | `slurm/estimate.py:26` | estimate families of E2 and E4: runs per model and seed, models |
 | `skip_messages` | `slurm/tuning.py:55` | what a tuning request skips and why |
-| `expand_phase` | `slurm/campaign.py:155` | all phases, with `only`, `allow_deferred`, `all_images` (default on) |
+| `expand_phase` | `slurm/jobs.py:145` | all phases, with `only`, `allow_deferred`, `all_images` (default on) |
 
 Every container call, in the sbatch template and in `run_local` scripts, uses `--no-home --cleanenv`, so host `~/.local` packages cannot leak in; `OMP_NUM_THREADS`, `CUDA_VISIBLE_DEVICES` and (sbatch only) the Slurm job variables are forwarded explicitly.

@@ -10,10 +10,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
 MAX_LINES = 300
-OVERSIZED_EXEMPT = {
-    "slurm/campaign.py", "tests/test_dataset_loaders.py", "tests/test_seeding.py",
-    "tests/test_classical.py", "tests/test_env_manifest.py",
-}
+OVERSIZED_EXEMPT: set[str] = set()
 DOC_ROW = re.compile(r"`(?P<name>[A-Za-z_][\w.]*)`.*?(?P<file>[\w/]+\.py):(?P<line>\d+)")
 
 

@@ -5,7 +5,7 @@ import json
 import os
 from functools import lru_cache
 
-from baselines.slurm import wave3, wave4
+from baselines.slurm import standalone, addons
 from baselines.slurm.launch import EXPORT_IMAGE, all_specs, q, train_commands
 
 EXPORT_PHASE = "phase5_e2_export"
@@ -51,7 +51,7 @@ def _key_of(exp_id: str) -> dict[str, str]:
 
 
 def _partition(task, gpu_partition: str | None, pilot: bool) -> str:
-    from baselines.slurm.campaign import PARTITION
+    from baselines.slurm.jobs import PARTITION
 
     kind = "smoke" if pilot else "train_large" if task.resource == "gpu_large" or task.model == "equiformerv2" else "train"
     return gpu_partition or PARTITION[kind]
@@ -73,7 +73,7 @@ def _kept(task, key: str, models, datasets, seeds, exclude, only) -> bool:
 
 
 def _train_jobs(phase: str, exp_id: str, seeds, models, datasets, pilot, gpu_partition, exclude, only) -> list:
-    from baselines.slurm.campaign import NO_CAPS, Job
+    from baselines.slurm.jobs import NO_CAPS, Job
 
     keys = _key_of(exp_id)
     jobs = []
@@ -87,7 +87,7 @@ def _train_jobs(phase: str, exp_id: str, seeds, models, datasets, pilot, gpu_par
 
 
 def _export_jobs(seeds, models, datasets, exclude, only, cpu_partition: str) -> list:
-    from baselines.slurm.campaign import NO_CAPS, Job
+    from baselines.slurm.jobs import NO_CAPS, Job
     from baselines.experiments import registry
 
     by_name: dict[str, tuple[str, set]] = {}
@@ -102,7 +102,7 @@ def _export_jobs(seeds, models, datasets, exclude, only, cpu_partition: str) -> 
 
 
 def _group_jobs(phase: str, seeds, models, datasets, exclude, only, cpu_partition: str) -> list:
-    from baselines.slurm.campaign import NO_CAPS, Job
+    from baselines.slurm.jobs import NO_CAPS, Job
 
     exp_id, protocol = GROUP_PHASES[phase]
     keys = _key_of(exp_id)
@@ -133,7 +133,7 @@ def expand(phase: str, seeds: tuple[int, ...], models, datasets, pilot: bool, cp
 
 
 def resources_for(job, default: dict) -> dict:
-    return wave3.resources_for(job.model, wave4.resources_for(job.model, default)) if job.job_type == "train" else default
+    return standalone.resources_for(job.model, addons.resources_for(job.model, default)) if job.job_type == "train" else default
 
 
 def priority(job) -> int:
