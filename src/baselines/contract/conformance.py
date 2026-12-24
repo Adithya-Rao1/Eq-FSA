@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 import torch
 
-from baselines.contract.batch import Batch, Model, ModelOutput, collate
+from baselines.contract.batch import Batch, Model, collate
 
 TOLERANCE = {torch.float64: 1e-12, torch.float32: 1e-5}  # toy model measures 3e-16 and 2e-7
 

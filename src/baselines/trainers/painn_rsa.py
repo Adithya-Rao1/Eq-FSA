@@ -12,7 +12,6 @@ import sys
 from typing import Mapping
 
 import numpy as np
-import torch
 from torch import Tensor, nn
 
 from baselines.longrange.addons.charge_embed import CHARGE_INPUT, ChargeConditioned

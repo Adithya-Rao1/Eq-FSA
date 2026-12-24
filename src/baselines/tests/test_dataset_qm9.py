@@ -13,7 +13,7 @@ import pytest
 import torch
 
 from baselines.datasets import qm9
-from baselines.tests.dataset_fixtures import expected_permutation, HARTREE_EV, RTOL_F64_ENERGY, close
+from baselines.tests.dataset_fixtures import expected_permutation, HARTREE_EV, RTOL_F64_ENERGY
 
 QM9_ATOMS_METHANE_LIKE = [
     ("C", ("-0.0126981359", "1.0858041578", "0.0080009958")),

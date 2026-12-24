@@ -6,7 +6,7 @@ from collections.abc import Sequence
 
 import numpy as np
 
-from baselines.datasets.freesolv_splits import SEEDS, Split, SplitConfig, random_split, split_sizes  # noqa: F401
+from baselines.datasets.freesolv_splits import Split, SplitConfig, random_split, split_sizes  # noqa: F401
 
 KINDS = ("random", "solute", "solvent")
 WATER_SMILES = "O"

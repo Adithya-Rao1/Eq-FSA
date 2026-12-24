@@ -1,7 +1,6 @@
 """PaiNN + LES glue: L1 invariances, L2 forces, L5 gate, L6 reach, L10 overfit, and the SchNetPack experiment wiring."""
 from __future__ import annotations
 
-import copy
 import os
 
 import numpy as np

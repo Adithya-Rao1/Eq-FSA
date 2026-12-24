@@ -14,9 +14,8 @@ import torch
 pytest.importorskip("ase")
 
 from baselines.contract.batch import collate  # noqa: E402
-from baselines.longrange.standalone.hdnnp4g import build_hdnnp4g  # noqa: E402
 from baselines.longrange.standalone.hdnnp4g_calc import load_model, save_model  # noqa: E402
-from baselines.longrange.standalone.hdnnp4g_data import load_frames, make_batch  # noqa: E402
+from baselines.longrange.standalone.hdnnp4g_data import make_batch  # noqa: E402
 from baselines.longrange.standalone.hdnnp4g_train import TrainConfig, train  # noqa: E402
 from baselines.tests.hdnnp4g_fixtures import small_model, structures, teacher_frames, write_export  # noqa: E402
 from baselines.trainers import hdnnp4g_wrapper as w  # noqa: E402
@@ -26,6 +25,10 @@ SRC = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 QUIET = lambda *_: None  # noqa: E731
 
 # GPU noise <= 8e-16 after 12 Adam steps; a wrong restart moves parameters ~1e-3, so 1e-13 separates
+GPU_RESUME_TOL = 1e-13
+
+
+def _trained(frames, device, epochs, run_dir, init_seed=3, **kw):
     model = small_model(init_seed).to(device)
     train(model, frames, [], run_dir, TrainConfig(epochs=epochs, batch_size=3, lr=5e-3, seed=0, **kw), log=QUIET)
     return model

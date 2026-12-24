@@ -1,13 +1,11 @@
 """L1, L2, L7 checks and a tiny overfit for the 4G-HDNNP; measured errors are printed."""
 from __future__ import annotations
 
-import numpy as np
 import pytest
 import torch
 
 pytest.importorskip("ase")
 
-from baselines.contract.batch import Batch  # noqa: E402
 from baselines.contract.conformance import assert_conforms  # noqa: E402
 from baselines.contract.registry import build, names  # noqa: E402
 from baselines.longrange.standalone import hdnnp4g  # noqa: E402,F401
@@ -128,8 +126,6 @@ def test_resume_restores_step_and_optimizer_bit_exactly(tmp_path):
 
 
 def test_docs_rows_match_the_source_lines():
-    from pathlib import Path
-
     from baselines.tests.test_docs_and_size import ROOT, documented_rows, public_functions
 
     rows = documented_rows(ROOT / "docs" / "hdnnp4g.md")

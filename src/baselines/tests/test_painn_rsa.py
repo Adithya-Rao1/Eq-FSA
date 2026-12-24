@@ -102,7 +102,7 @@ def _transform(a, rot=None, shift=None, perm=None, lattice=None):
 def test_gate_off_equals_the_base_model_bit_for_bit_and_gate_on_differs():
     base, rsa = _models()
     atoms = [_periodic(), _molecule()]
-    (e0, f0), (e1, f1) = run(base, atoms), run(rsa, atoms)
+    (e0, f0), (e1, _) = run(base, atoms), run(rsa, atoms)
     assert not torch.equal(e0, e1)
     rsa.representation.set_gate(False)
     e2, f2 = run(rsa, atoms)

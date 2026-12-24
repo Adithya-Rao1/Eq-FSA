@@ -4,7 +4,6 @@ from __future__ import annotations
 import subprocess
 import sys
 import textwrap
-import time
 from pathlib import Path
 
 _SRC_ROOT = Path(__file__).resolve().parents[2]

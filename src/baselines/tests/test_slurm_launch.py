@@ -39,6 +39,8 @@ def test_multiline_commands_appear_once_and_never_in_the_header_comment():
 
 def test_binds_use_the_canonical_scratch_path_when_scratch_is_a_symlink(tmp_path):
     # $HOME/scratch may be a symlink the container lacks: bind the resolved directory, home mount off
+    real = tmp_path / "real"
+    (real / "Eq-FSA").mkdir(parents=True)
     (real / "mlip-mpnn.sif").write_text("")
     link = tmp_path / "home" / "scratch"
     link.parent.mkdir()

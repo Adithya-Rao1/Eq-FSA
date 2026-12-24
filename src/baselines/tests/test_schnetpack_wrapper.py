@@ -162,6 +162,5 @@ def test_restart_passes_last_checkpoint_as_ckpt_path(tmp_path, monkeypatch):
 def test_loss_weights_reach_the_experiment():
     summary = {"db": "d.db", "split": "s.npz", "n_train": 1, "n_val": 1, "n_test": 1, "has_forces": True, "fixed_composition": True}
     exp = sw.build_experiment(summary, "R", 0, energy_weight=0.5, forces_weight=2.0)
-    weights = {o["name"] if "name" in o else str(o): o for o in exp["task"]["outputs"]}
     text = str(exp["task"]["outputs"])
     assert "0.5" in text and "2.0" in text
