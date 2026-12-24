@@ -1,0 +1,63 @@
+{
+ "model": "cace_les",
+ "dataset": "ko_nacl",
+ "split": "random_90_10",
+ "seed": null,
+ "export_dir": "$HOME/scratch/exports/ko_nacl",
+ "test": {
+  "n_structures": 500,
+  "energy_mae_meV": 2.6800136793171987,
+  "energy_rmse_meV": 3.508015669985572,
+  "energy_mae_meV_per_atom": 0.16144073340910836,
+  "energy_rmse_meV_per_atom": 0.21036987630799334,
+  "energy_mae_meV_by_charge": {
+   "+1": 2.6800136793171987
+  },
+  "force_mae_meV_per_A": 6.387845164641023,
+  "force_rmse_meV_per_A": 9.784147624479283,
+  "force_mae_meV_per_A_by_charge": {
+   "+1": 6.387845164641023
+  },
+  "n_force_components": 24795
+ },
+ "held_out": {
+  "n_train_source": 4500,
+  "n_held_out": 500,
+  "held_out_in_export_split": {
+   "train": 404,
+   "test": 51,
+   "val": 45
+  },
+  "held_out_rule": "validation part of the shipped fit (valid_fraction=0.1, seed=1)"
+ },
+ "cace_validation_metrics": {
+  "energy_mae_meV_per_atom": 0.16144073742907494,
+  "force_mae_meV_per_A": 6.387845613062382
+ },
+ "environment": {
+  "host": "box",
+  "device": "cuda",
+  "versions": {
+   "torch": "2.5.0+cu124",
+   "ase": "3.22.1"
+  },
+  "gpu": "NVIDIA A100-SXM4-40GB"
+ },
+ "provenance": {
+  "git_sha": "db386ac3d93c7d8abee82c4a15c2a05b141517e7",
+  "git_dirty": false,
+  "image_digest": null,
+  "data_checksum": "f2521c7d7e7b5c13536eaa31d47302ef197664e83f706a4543229d1143d0ffd9",
+  "config": {
+   "checkpoint": "fit-4hdnnp-NaCl/best_model.pth",
+   "checkpoint_sha256": "9b6fe4fd6b34a8bf77d1008f796309d28ee7f94b9c66fa51c6529875bfc6efc3",
+   "cace_commit": "f6f6afde572f3ea6749a023f8722b666ad43fd06",
+   "cace_dirty": false,
+   "cace_lr_fit_commit": "c009da6edf720b9302b7eadfe2a00b6694dfd70c",
+   "recipe": "nacl",
+   "energy_key": "energy",
+   "batch_size": 1,
+   "path": "EvaluateTask"
+  }
+ }
+}

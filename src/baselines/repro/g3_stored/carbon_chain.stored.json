@@ -1,0 +1,62 @@
+{
+ "model": "cace_les",
+ "dataset": "ko_c10",
+ "split": "random_90_10",
+ "seed": null,
+ "export_dir": "$HOME/scratch/exports/ko_c10",
+ "test": {
+  "n_structures": 1001,
+  "energy_mae_meV": 6.027483912272349,
+  "energy_rmse_meV": 9.247881210288218,
+  "energy_mae_meV_per_atom": 0.46938123740664756,
+  "energy_rmse_meV_per_atom": 0.7133160951382151,
+  "energy_mae_meV_by_charge": {
+   "+0": 1.899277609887449,
+   "+1": 9.696135173448365
+  },
+  "force_mae_meV_per_A": 22.244269055288687,
+  "force_rmse_meV_per_A": 36.93578938920907,
+  "force_mae_meV_per_A_by_charge": {
+   "+0": 8.648033257472557,
+   "+1": 33.397523732974726
+  },
+  "n_force_components": 37626
+ },
+ "held_out": {
+  "n_train_source": 9018,
+  "n_held_out": 1001,
+  "held_out_in_export_split": {
+   "train": 803,
+   "val": 86,
+   "test": 112
+  },
+  "held_out_rule": "validation part of the shipped fit (valid_fraction=0.1, seed=1)"
+ },
+ "cace_validation_metrics": null,
+ "environment": {
+  "host": "box",
+  "device": "cuda",
+  "versions": {
+   "torch": "2.5.0+cu124",
+   "ase": "3.22.1"
+  },
+  "gpu": "NVIDIA A100-SXM4-40GB"
+ },
+ "provenance": {
+  "git_sha": "db386ac3d93c7d8abee82c4a15c2a05b141517e7",
+  "git_dirty": false,
+  "image_digest": null,
+  "data_checksum": "05736fa7ad07645fbeaeadc1e9b8d3a0a2d307a6e60f2d69bd45149e05ad8d55",
+  "config": {
+   "checkpoint": "fit-4hdnnp-carbon-chain/best_model.pth",
+   "checkpoint_sha256": "524f949cf226b27cc5e2d076280ddbf73148776078487db5f5202d7d8d633885",
+   "cace_commit": "f6f6afde572f3ea6749a023f8722b666ad43fd06",
+   "cace_dirty": false,
+   "cace_lr_fit_commit": "c009da6edf720b9302b7eadfe2a00b6694dfd70c",
+   "recipe": "carbon_chain",
+   "energy_key": "energy",
+   "batch_size": 1,
+   "path": "EvaluateTask"
+  }
+ }
+}

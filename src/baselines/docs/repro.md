@@ -187,6 +187,60 @@ Tolerance precedence is the `--tolerances` file (source user), a `tolerance` fie
 | `blocks_production` | `repro/checks/report.py:14` | true for FAIL and integrity refusals, false for DEVIATES, PASS and refusals about the reference or tolerance |
 | `deviates` | `repro/checks/rules.py:68` | check record with status DEVIATES and the `describe` fields |
 | `resolve_g4_dirs` | `repro/gate.py:29` | (LR dir, SR dir) from `--sr-run-dir` or from a `--run-dir` holding `lr/` and `sr/` |
+| `valid_indices` | `repro/cace_eval.py:48` | validation indices of CACE's `random_train_valid_split` (numpy generator, same shuffle) |
+| `FrameIndex.find` | `repro/cace_eval.py:64` | stored frame with the same elements and positions within 1e-6 A, or None |
+| `source_forces` | `repro/cace_eval.py:73` | forces of a cace-lr-fit frame, whether ASE put them in the arrays or in a calculator |
+| `sha256_file` | `repro/cace_eval.py:81` | checksum of the evaluated checkpoint |
+| `git_head` | `repro/cace_eval.py:89` | commit and dirty flag of a checkout (the CACE source), None outside git |
+| `held_out_frames` | `repro/cace_eval.py:99` | frames the shipped fit did not train on, matched to the export, with the shipped energy key; raises if one is a training frame or is missing |
+| `load_cace` | `repro/cace_eval.py:140` | imports CACE (optionally from `--cace-src`) or stops with a clear message |
+| `cace_predictions` | `repro/cace_eval.py:154` | energies and forces from CACE's `EvaluateTask` (the stored-evaluation path) |
+| `source_energy` | `repro/cace_eval.py:77` | energy of a cace-lr-fit frame under the shipped fit's energy key (`energy` or `inter_energy`) |
+| `reference_energies` | `repro/cace_eval.py:150` | per-frame sum of the per-element reference energies of the shipped fit, in float64 |
+| `WithReferenceEnergies.calculate` | `repro/cace_eval.py:172` | CACE calculator output with the reference energies added back in float64 (CACE's own add rounds to float32) |
+| `cace_metrics` | `repro/cace_eval.py:180` | CACE's own validation metrics (`Metrics` on a `load_data_loader` loader), in meV, as the cross-check |
+| `metrics_block` | `repro/cace_eval.py:205` | metrics.json dictionary with test scores, environment and provenance (checkpoint sha256, CACE commit) |
+| `write_json` | `repro/cace_eval.py:210` | JSON file, directories created |
+| `build_parser` | `repro/cace_eval.py:216` | CLI flags of the evaluator |
+| `main` | `repro/cace_eval.py:231` | CLI: stored file from `EvaluateTask`, run file from `CACECalculator` and the shared ASE evaluator |
+
+## G3 stored evaluation
+
+`repro/cace_eval.py` evaluates a shipped cace-lr-fit CACE checkpoint on the frames its own fit held out, taken from our export, and writes the stored `metrics.json` that gate G3 reads. CACE is CC BY-NC (academic use only), runs in its own environment and is never added to an image or committed.
+
+Command (one dimer class; `--calculator-out` is the run file of the `--mode eval` check):
+
+```
+python -m baselines.repro.cace_eval --recipe dimer_CC --lr-fit-dir $S/cace-lr-fit --data-dir $S/exports/dimer_CC_fixed_train_test --cace-src $S/cace-459e226 --out $S/gates/G3/dimer_CC.stored.json --calculator-out $S/gates/G3/dimer_CC.run/metrics.json --device cpu
+```
+
+```
+python -m baselines.repro.gate G3 --run-dir $S/gates/G3/dimer_CC.run --reference-metrics $S/gates/G3/dimer_CC.stored.json --mode eval
+```
+
+The two files score the same frames by two code paths: `EvaluateTask` for the stored file, `CACECalculator` through `baselines.evaluation.evaluate` for the run file. The stored file also carries `cace_validation_metrics` (CACE's own `Metrics` class), which agrees to float32 rounding (about 1e-7 relative). Both CACE entry points (`EvaluateTask` and `CACECalculator`) add the per-element reference energies to the model output in float32: on NaCl, where |E| is about 1.4e5 eV, that rounds every energy to about 0.016 eV and inflated the energy MAE roughly two- to threefold in the first run, with a different value on each path. The evaluator therefore asks CACE for the model output only and adds the reference energies in float64 (`WithReferenceEnergies` for the calculator path). On CUDA the evaluator switches on deterministic algorithms: with the default scatter-add two repeats of the same evaluation differ in the sixth digit (energy and force MAE by about 2e-6 relative), which would break the 1e-6 check without any bug in the evaluation. The tests (`tests/test_cace_eval.py`) run with a stub and skip the CACE-specific check when `cace` is not installed. The stored and run files produced on the test box are in `repro/g3_stored/` (`<recipe>.stored.json`, `<recipe>.run.json`; only metrics, no checkpoints or data); `tests/test_g3_stored.py` runs the exact gate on each pair.
+
+| Recipe | Checkpoint | Held-out frames | Energy target |
+|---|---|---|---|
+| `dimer_<CC,CA,PA,CP,PP,AA>`, `_sr` | `fit-lode/fit-lode-<class>-r5[-sr]/model.pth` | the shipped `test-id<N>.xyz` (3 frames); the fit's validation set was the same file | `inter_energy` (the export holds the total energy; the evaluator substitutes it) |
+| `nacl` | `fit-4hdnnp-NaCl/best_model.pth` | the 500 validation frames of the shipped fit (`valid_fraction=0.1`, `seed=1`) | `energy` minus the script's per-element averages, added back |
+| `carbon_chain`, `aumgo`, `aumgo_sr` | `fit-4hdnnp-carbon-chain`, `fit-4hdnnp-Au2-MgO-Al/{lr,sr}` | validation part of the same split rule (the Au-MgO file is zipped in the clone: unzip it and pass `--source-xyz`) | as `nacl` |
+
+The shipped Ko fits have no test set, so the held-out frames are their validation frames (used for model selection, never for gradient steps). Those frames are spread over the export's train, val and test files (the export draws its own random 90/10 split); the counts are in `held_out` of each metrics file.
+
+### Which CACE commit
+
+The pickled checkpoints hold the attributes each module had when it was saved, so the commit is found by comparing them with the `__init__` of each CACE commit and then by evaluating the checkpoint at each candidate. Probe: 3 to 6 frames, `EvaluateTask`, batch size 1, float32.
+
+| Question | Evidence | Result |
+|---|---|---|
+| Dimer fits (`fit-lode`) | `Cace` has `forward_features` and `Atomwise` takes a list `feature_key` (first in `459e226`, 2024-08-28; at the commit before, `b147e15`, the checkpoint fails with `TypeError: unhashable type: 'list'`); `EwaldPotential` lacks `external_field` (added in `f4bbc6b`, 2024-09-19) | `459e226` is the only pushed state in that window |
+| Same, by date | the checkpoints were uploaded on 2024-08-15, 13 days before `459e226` was pushed | the fits came from an unpushed working copy with the same attributes; this is why the commit is "attribute-identical", not date-proven |
+| Ko-set fits (`fit-4hdnnp-NaCl` and siblings) | `EwaldPotential` has `compute_field` (added in `f09c648`, 2024-10-17) and lacks `charge_neutral_lambda` (added in `89d8d09`, 2024-11-26) | window `f09c648` to `f6f6afd`; the files were uploaded on 2024-12-17 |
+| Which commits evaluate alike | NaCl, 6 frames: energies bit-identical and forces within 1.3e-5 eV/A (GPU nondeterminism) for every commit from `f4bbc6b` to `04a68f5`; `459e226` differs by 6.4e-3 eV. Dimer CC, 3 frames: forces identical, energies within 3.6e-7 eV from `459e226` to `04a68f5` | `ad93b84` evaluates both groups to float noise |
+| Current CACE `main` (`3f1a665`) | `EvaluateTask` with batch size 1 writes to `xyz_output=None` and raises `TypeError` | not used; unrelated to the checkpoints |
+
+Confidence: high for "this commit loads the checkpoints and evaluates them identically to any other plausible commit"; medium for "this is the commit the author trained with", because the history does not date the dimer fits.
 
 ## G7 baselines
 

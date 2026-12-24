@@ -88,7 +88,7 @@ gates:
     references:
       - id: G3-les-shipped-checkpoints
         model: LES (CACE)
-        dataset: cace-lr-fit fit-4hdnnp-NaCl and charged-dimer folders
+        dataset: cace-lr-fit fit-4hdnnp-NaCl, carbon-chain, Au2-MgO-Al and fit-lode dimer folders
         quantity: test energy and force MAE of the shipped best_model.pth
         value: null
         value_kind: computed
@@ -98,7 +98,11 @@ gates:
           table: "none; reference is the shipped checkpoint evaluated by the cluster gate"
           link: https://github.com/BingqingCheng/cace-lr-fit
         verified: true
-        notes: "Verified here: the repository tree contains fit-4hdnnp-NaCl/NaCl.xyz, best_model.pth and fit-cace-nnp.py. No literature number is used; the collaborator records the evaluated value."
+        source_commit:
+          cace_lr_fit: c009da6edf720b9302b7eadfe2a00b6694dfd70c
+          cace_dimers: 459e226
+          cace_ko_sets: f6f6afd
+        notes: "Verified here: the repository tree contains fit-4hdnnp-NaCl/NaCl.xyz, best_model.pth and fit-cace-nnp.py. No literature number is used; the stored evaluation is written by repro/cace_eval.py. source_commit: the CACE commits that load and evaluate the shipped checkpoints, found from the attribute sets pickled in the checkpoints (see licenses.CACE)."
 
   G4:
     description: RSA random charges and liquid NaCl, short-range vs long-range MACE at equal receptive field
@@ -283,7 +287,11 @@ licenses:
     license: CC-BY-NC-4.0
     source_url: https://github.com/BingqingCheng/cace
     verified: true
-    notes: "LICENSE file text."
+    source_commit:
+      dimers: 459e226
+      ko_sets: f6f6afd
+      common: ad93b84
+    notes: "LICENSE file text. The repository changed its license on 2026-02-09 (commit 19ae23c); every commit is treated as academic use only. source_commit: dimers = fit-lode checkpoints (first commit whose Atomwise takes a list feature_key and whose EwaldPotential has no external_field; the fits were uploaded on 2024-08-15, before that commit was pushed, so they came from an unpushed working copy); ko_sets = fit-4hdnnp-NaCl and sibling checkpoints (EwaldPotential has compute_field, added 2024-10-17, and lacks charge_neutral_lambda, added 2024-11-26; f6f6afd is the last commit before it); common = one commit that evaluates both groups to float noise. Evidence and probe numbers: docs/repro.md."
   RSA repo:
     kind: code
     license: MIT
