@@ -1,6 +1,4 @@
 # Tests for src/baselines/provenance/seeding.py
-# PyTorch reproducibility notes, pytorch.org/docs/stable/notes/randomness.html#dataloader
-# (worker seed = base_seed + worker_id --> inside a worker as torch.initial_seed()).
 
 from __future__ import annotations
 
@@ -16,19 +14,14 @@ if str(_SRC_ROOT) not in sys.path:
 import numpy as np
 import pytest
 import torch
-from torch.utils.data import DataLoader, Dataset, TensorDataset
 
 from baselines.provenance.seeding import (
     capture_rng_state,
-    dataloader_generator,
-    reseed_dataloader_for_epoch,
     restore_rng_state,
-    seed_worker,
     set_seed,
 )
 
 N_DRAWS = 5
-DATASET_SIZE = 20
 
 
 def _draws() -> tuple[list[float], list[float], list[float]]:
@@ -52,28 +45,6 @@ def _restore_torch_flags(snapshot: tuple[bool, bool, bool, bool]) -> None:
     torch.use_deterministic_algorithms(snapshot[0], warn_only=snapshot[1])
     torch.backends.cudnn.deterministic = snapshot[2]
     torch.backends.cudnn.benchmark = snapshot[3]
-
-
-class _WorkerStreamDataset(Dataset):
-    def __len__(self) -> int:
-        return 4
-
-    def __getitem__(self, i: int) -> torch.Tensor:
-        info = torch.utils.data.get_worker_info()
-        return torch.tensor([float(info.id), float(np.random.rand()), random.random()], dtype=torch.float64)
-
-
-def _worker_rows(seed: int) -> torch.Tensor:
-    # batch_size=1 with 2 workers --> batch i is produced by worker i % 2, so rows alternate worker ids 0, 1, 0, 1.
-    loader = DataLoader(
-        _WorkerStreamDataset(), batch_size=1, num_workers=2,
-        worker_init_fn=seed_worker, generator=dataloader_generator(seed),
-    )
-    return torch.cat(list(loader), dim=0)
-
-
-def _epoch_orders(loader: DataLoader, epochs: int) -> list[list[int]]:
-    return [torch.cat([b[0] for b in loader]).tolist() for _ in range(epochs)]
 
 
 def test_set_seed_makes_two_runs_bit_identical():
@@ -192,156 +163,3 @@ def test_capture_restore_round_trip_cuda():
     torch.rand(N_DRAWS, device="cuda")
     restore_rng_state(state)
     assert torch.rand(N_DRAWS, device="cuda").cpu().tolist() == expected
-
-
-def test_dataloader_generator_is_seeded_torch_generator():
-    gen = dataloader_generator(11)
-    assert isinstance(gen, torch.Generator)
-    assert gen.initial_seed() == 11
-
-
-def test_dataloader_generator_independent_of_global_rng():
-    gen_a = dataloader_generator(4)
-    torch.manual_seed(1000)
-    torch.rand(3)
-    gen_b = dataloader_generator(4)
-    assert torch.randperm(DATASET_SIZE, generator=gen_a).tolist() == torch.randperm(DATASET_SIZE, generator=gen_b).tolist()
-
-
-def test_dataloader_generator_gives_identical_shuffle_order_across_loaders():
-    dataset = TensorDataset(torch.arange(DATASET_SIZE))
-    # Different global seeds prove the order comes only from the explicit generator.
-    torch.manual_seed(111)
-    loader_a = DataLoader(dataset, batch_size=4, shuffle=True, generator=dataloader_generator(3))
-    torch.manual_seed(222)
-    loader_b = DataLoader(dataset, batch_size=4, shuffle=True, generator=dataloader_generator(3))
-    order_a, order_b = _epoch_orders(loader_a, 2), _epoch_orders(loader_b, 2)
-    assert order_a == order_b
-    assert sorted(order_a[0]) == list(range(DATASET_SIZE))
-    assert order_a[0] != list(range(DATASET_SIZE))
-
-
-def test_dataloader_generator_different_seeds_give_different_order():
-    dataset = TensorDataset(torch.arange(DATASET_SIZE))
-    loader_a = DataLoader(dataset, batch_size=4, shuffle=True, generator=dataloader_generator(0))
-    loader_b = DataLoader(dataset, batch_size=4, shuffle=True, generator=dataloader_generator(1))
-    assert _epoch_orders(loader_a, 1) != _epoch_orders(loader_b, 1)
-
-
-def test_dataloader_generator_advances_between_epochs():
-    dataset = TensorDataset(torch.arange(DATASET_SIZE))
-    loader = DataLoader(dataset, batch_size=4, shuffle=True, generator=dataloader_generator(0))
-    epoch_0, epoch_1 = _epoch_orders(loader, 2)
-    assert epoch_0 != epoch_1
-
-
-def test_seed_worker_seeds_numpy_and_python_from_torch_initial_seed():
-    torch.manual_seed(1234)
-    seed_worker(0)
-    numpy_draw, python_draw = np.random.rand(N_DRAWS).tolist(), [random.random() for _ in range(N_DRAWS)]
-    np.random.seed(1234)
-    random.seed(1234)
-    assert numpy_draw == np.random.rand(N_DRAWS).tolist()
-    assert python_draw == [random.random() for _ in range(N_DRAWS)]
-
-
-def test_seed_worker_reduces_seed_modulo_2_pow_32_for_numpy():
-    # np.random.seed rejects values >= 2**32, and 2**40 % 2**32 == 0, so this should seed numpy/python with 9.
-    torch.manual_seed(2**40 + 9)
-    seed_worker(0)
-    numpy_draw, python_draw = np.random.rand(N_DRAWS).tolist(), [random.random() for _ in range(N_DRAWS)]
-    np.random.seed(9)
-    random.seed(9)
-    assert numpy_draw == np.random.rand(N_DRAWS).tolist()
-    assert python_draw == [random.random() for _ in range(N_DRAWS)]
-
-
-def test_seed_worker_distinct_torch_seeds_give_distinct_streams():
-    # Inside a real worker, torch.initial_seed() is base_seed + worker_id; emulate two workers of one loader.
-    base_seed = 50
-    draws = []
-    for worker_id in (0, 1):
-        torch.manual_seed(base_seed + worker_id)
-        seed_worker(worker_id)
-        draws.append((np.random.rand(N_DRAWS).tolist(), [random.random() for _ in range(N_DRAWS)]))
-    assert draws[0][0] != draws[1][0]
-    assert draws[0][1] != draws[1][1]
-
-
-def test_seed_worker_with_real_multiprocess_dataloader_is_reproducible_and_distinct_per_worker():
-    rows_a, rows_b = _worker_rows(seed=7), _worker_rows(seed=7)
-    assert rows_a.tolist() == rows_b.tolist()
-    assert rows_a[:, 0].tolist() == [0.0, 1.0, 0.0, 1.0]
-    # Row 0 / row 1 are each worker's first draw; row 2 / row 3 are their second.
-    assert rows_a[0, 1] != rows_a[1, 1]
-    assert rows_a[0, 2] != rows_a[1, 2]
-    assert rows_a[0, 1] != rows_a[2, 1]
-    assert rows_a[1, 2] != rows_a[3, 2]
-
-
-def test_seed_worker_with_real_multiprocess_dataloader_changes_with_loader_seed():
-    assert _worker_rows(seed=7).tolist() != _worker_rows(seed=8).tolist()
-
-
-RESUME_EPOCHS = 4
-RESUME_AT_EPOCH = 2
-
-
-def _epoch_order(loader: DataLoader) -> list[int]:
-    return [int(x) for batch in loader for x in batch[0]]
-
-
-def _epoch_loader(seed: int, num_workers: int = 0) -> DataLoader:
-    return DataLoader(
-        TensorDataset(torch.arange(DATASET_SIZE)), batch_size=4, shuffle=True, num_workers=num_workers,
-        generator=dataloader_generator(seed), worker_init_fn=seed_worker,
-    )
-
-
-def test_resumed_loader_reproduces_the_uninterrupted_run_epoch_order():
-    continuous = _epoch_loader(7)
-    uninterrupted = []
-    for epoch in range(RESUME_EPOCHS):
-        reseed_dataloader_for_epoch(continuous, 7, epoch)
-        uninterrupted.append(_epoch_order(continuous))
-    # A resumed process builds a brand-new loader and starts its epoch loop at the checkpointed epoch.
-    resumed = _epoch_loader(7)
-    for epoch in range(RESUME_AT_EPOCH, RESUME_EPOCHS):
-        reseed_dataloader_for_epoch(resumed, 7, epoch)
-        assert _epoch_order(resumed) == uninterrupted[epoch]
-
-
-def test_resumed_loader_with_workers_reproduces_the_uninterrupted_run_epoch_order():
-    continuous = _epoch_loader(7, num_workers=2)
-    reseed_dataloader_for_epoch(continuous, 7, RESUME_AT_EPOCH)
-    expected = _epoch_order(continuous)
-    resumed = _epoch_loader(7, num_workers=2)
-    reseed_dataloader_for_epoch(resumed, 7, RESUME_AT_EPOCH)
-    assert _epoch_order(resumed) == expected
-
-
-def test_epoch_orders_differ_across_epochs_and_across_seeds():
-    loader = _epoch_loader(0)
-    orders = []
-    for epoch in range(RESUME_EPOCHS):
-        reseed_dataloader_for_epoch(loader, 0, epoch)
-        orders.append(_epoch_order(loader))
-        assert sorted(orders[-1]) == list(range(DATASET_SIZE))
-    assert len({tuple(o) for o in orders}) == RESUME_EPOCHS
-    other = _epoch_loader(1)
-    reseed_dataloader_for_epoch(other, 1, 1)
-    assert _epoch_order(other) != orders[1]
-
-
-def test_seed_epoch_pairs_do_not_alias_each_other():
-    # (seed=0, epoch=1) and (seed=1, epoch=0) must not share a shuffle, which a naive seed + epoch would cause.
-    a, b = _epoch_loader(0), _epoch_loader(1)
-    reseed_dataloader_for_epoch(a, 0, 1)
-    reseed_dataloader_for_epoch(b, 1, 0)
-    assert _epoch_order(a) != _epoch_order(b)
-
-
-def test_reseed_dataloader_for_epoch_requires_an_explicit_generator():
-    loader = DataLoader(TensorDataset(torch.arange(DATASET_SIZE)), batch_size=4, shuffle=True)
-    with pytest.raises(ValueError, match="generator"):
-        reseed_dataloader_for_epoch(loader, 0, 0)

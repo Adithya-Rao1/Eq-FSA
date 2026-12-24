@@ -69,9 +69,4 @@ From: nvcr.io/nvidia/pytorch:24.08-py3
     EqFSA baseline container: MACE-MP-0/OFF + Orb (v2/v3) + UMA, inference/fine-tune only.
     No checkpoints are baked in -- MACE-OFF23 is Academic-Software-License-gated and must be
     fetched at job run time into the run directory, never at image build time.
-    Run via (never submitted automatically -- always a printed/handed-off command, per this
-    project's standing rule):
-        singularity exec --nv --bind <repo>:/work --bind <image>.sif.sha256:/opt/image_digest.txt:ro \
-            --pwd /work <image>.sif \
-            python -m baselines.adapters.tier3_foundation \
-                --model {mace_mp_0,mace_off23,orb_v2,orb_v3,uma} --mode {zero_shot,fine_tune} ...
+    Not built and not scheduled.

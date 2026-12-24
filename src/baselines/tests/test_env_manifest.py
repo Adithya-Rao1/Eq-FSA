@@ -16,7 +16,6 @@ if str(_SRC_ROOT) not in sys.path:
 
 import pytest
 
-from baselines.config.schema import RunPaths
 from baselines.provenance import env_manifest
 
 EXPECTED_KEYS = {
@@ -264,11 +263,11 @@ def test_slurm_context_partial_environment(monkeypatch):
     assert context["SLURM_NTASKS"] is None
 
 
-def test_write_creates_valid_json_at_runpaths_env_manifest_path(monkeypatch, tmp_path):
+def test_write_creates_valid_json_at_run_dir_env_manifest_json(monkeypatch, tmp_path):
     monkeypatch.setattr(env_manifest, "_run", _fake_run_factory({"rev-parse": FAKE_COMMIT, "status": ""}))
     run_dir = str(tmp_path / "run")
     returned = env_manifest.write(run_dir)
-    path = RunPaths(run_dir).env_manifest_path
+    path = os.path.join(run_dir, "env_manifest.json")
     assert os.path.isfile(path)
     with open(path) as f:
         on_disk = json.load(f)

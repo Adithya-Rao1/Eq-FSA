@@ -429,7 +429,7 @@ Expected: `OK`. `src/stage_1/solvatum` exists as an empty folder in a checkout w
 Liquid NaCl needs no converter (the loader reads the ML_AB file). Dipeptides (E2g) come from `SPICE.hdf5`; the cace-lr-fit dipeptide files in 3.6 are only a cross-check. Random charges (E2c) is the cace-lr-fit file; the classical energy function that generated it is used only by the unit test.
 
 ## 4. Unit tests (CPU, about 30 minutes in total)
-Run **one file at a time** inside the image whose libraries the file needs; the whole directory at once has hung before. Files for the retired tier adapters (`test_tier0_tier1_adapters`, `test_tier2_tier3_adapters`) and `test_seeding` (hangs on macOS) are skipped on purpose.
+Run **one file at a time** inside the image whose libraries the file needs; the whole directory at once has hung before.
 ```bash
 cd $S/Eq-FSA/src; B="--bind $S:$S --bind $S/Eq-FSA:/repo:ro"
 ```
@@ -1131,7 +1131,7 @@ Save for any report: the last 60 lines of the log, the queue `status` line of se
 - figshare answers `wget`, `curl` and browser-like user agents with HTTP 403 or 202; Python's default `urllib` user agent works (section 3). GitHub raw files and Zenodo (`wget`, `urllib`) work.
 - Never read `SPICE.hdf5` over a network file system (about 1 MB/s); copy it to local scratch first.
 - The queue limits you to 4 submitted jobs; `campaign` never submits. A worker with an empty queue exits after 15 minutes, so add the next phase before the current one finishes.
-- Run test files one at a time; `test_seeding.py` hangs on macOS and the retired tier adapter tests are not scheduled.
+- Run test files one at a time.
 - Tests that read git provenance need a real checkout; a copied tree without `.git` makes them fail.
 - `schnetpack==2.0.4` on torch 2.5 needs the repo shim `ensure_schnetpack_importable()`; the wrappers call it, plain `import schnetpack` in your own shell fails with `T_co`.
 - Trained MACE add-on models pickle classes from `baselines`, so `baselines` must be importable (`PYTHONPATH=/repo/src` inside the container) whenever a model is loaded.

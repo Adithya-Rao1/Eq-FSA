@@ -18,7 +18,6 @@ from baselines.datasets.units_check import to_ev_angstrom
 
 ANI1X_DEFAULT_ENERGY_KEY = "wb97x_dz.energy"
 ANI1X_DEFAULT_FORCES_KEY = "wb97x_dz.forces"
-ANI1CCX_ENERGY_KEY = "ccsd(t)_cbs.energy"  # ANI-1ccx: energy-only coupled-cluster resample of ~10% of ANI-1x
 
 ANI1X_TRAIN_FRAC = 0.8
 ANI1X_VAL_FRAC = 0.1

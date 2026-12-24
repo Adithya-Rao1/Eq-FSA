@@ -371,7 +371,7 @@ def test_load_rmd17_reads_the_published_rmd17_npz_key_names(tmp_path):
 
 
 def test_rmd17_val_suffix_carves_50_validation_frames_out_of_train_and_leaves_test_alone(tmp_path):
-    from baselines.adapters import dataset_loading
+    from baselines.datasets import loading as dataset_loading
 
     _write_rmd17_fixture(tmp_path)
     plain_train, _, plain_test = rmd17.load_rmd17(str(tmp_path), "aspirin")

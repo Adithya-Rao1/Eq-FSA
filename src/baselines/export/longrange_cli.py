@@ -8,7 +8,6 @@ from pathlib import Path
 from baselines.export import longrange_export as lx
 
 SPICE_FILE = "spice/SPICE.hdf5"
-DIMER_NAME = "dimer_{cls}_fixed_train_test"
 KO_NAMES = {"ko_c10": "ko_c10_random_90_10", "ko_ag3": "ko_ag3_random_90_10", "ko_nacl": "ko_nacl_random_90_10", "ko_aumgo": "ko_aumgo_random_90_10"}
 CROSSCHECK_NAME = "dipeptides_crosscheck"
 SN2_FILE, RANDOM_CHARGES_FILE = "longrange/e2b/sn2_reactions.npz", "longrange/e2c_random_charge/random_charge.xyz"
