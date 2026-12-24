@@ -4,10 +4,10 @@ import argparse
 import hashlib
 import json
 import os
-import socket
 import time
 
 from baselines.evaluation.evaluate import evaluate_file
+from baselines.provenance.host import host_label
 
 BASE_MODELS = ("schnet", "painn", "nequip", "allegro", "mace", "equiformerv2")
 ADDON_MODELS = tuple(f"{base}_{kind}" for base in ("mace", "painn") for kind in ("les", "rsa", "ewald"))
@@ -78,7 +78,7 @@ def read_train_time(run_dir: str) -> dict | None:
 
 
 def run_environment(device: str) -> dict:
-    info = {"host": socket.gethostname(), "device": device, "versions": _versions()}
+    info = {"host": host_label(), "device": device, "versions": _versions()}
     try:
         import torch
 

@@ -5,12 +5,13 @@ from __future__ import annotations
 import json
 import os
 import platform
-import socket
 import subprocess
 import sys
 from typing import Any
 
 import torch
+
+from baselines.provenance.host import host_label
 
 # Used in each Singularity image at build time (containers/build_and_verify.sh);
 # Absent when running outside a container (e.g. local dev).
@@ -72,7 +73,7 @@ def _pip_freeze() -> list[str]:
 
 def collect(repo_dir: str | None = None) -> dict[str, Any]:
     return {
-        "hostname": socket.gethostname(),
+        "hostname": host_label(),
         "python_version": platform.python_version(),
         "platform": platform.platform(),
         "cpu_count": os.cpu_count(),
