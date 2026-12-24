@@ -12,7 +12,7 @@ PyTorch 4G-HDNNP (Ko, Finkler, Goedecker, Behler, Nat. Commun. 12, 398 (2021), d
 | `HDNNP4G.forward` | hdnnp4g.py:111 | F = -dE/dr by autograd |
 | `HDNNP4G.fit_scaling` | hdnnp4g.py:115 | per-species mean/std input scaling |
 | `HDNNP4G.fit_reference_energies` | hdnnp4g.py:125 | least-squares per-species energy offsets |
-| `build_hdnnp4g` | hdnnp4g.py:131 | factory registered as `hdnnp4g` |
+| `build_hdnnp4g` | hdnnp4g.py:132 | factory registered as `hdnnp4g` |
 | `save_model` | hdnnp4g_calc.py:14 | model.pt: config, state, meta |
 | `load_model` | hdnnp4g_calc.py:18 | rebuild and load model.pt |
 | `make_calculator` | hdnnp4g_calc.py:25 | ASE calculator: energy, forces, charges |
