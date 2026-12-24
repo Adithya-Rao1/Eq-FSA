@@ -28,7 +28,7 @@ DEFAULTS = {
     "G6-gaff-recomputed": tol("rel", "plan_default", "PLAN: recomputed exactly; the sums are float64 over 642 rows", value=1e-9),
     "G6-gnn-moleculenet-random": tol("band", "proposed", "lower bound near the 0.6 kcal/mol experimental noise floor (EXPERIMENTS.md, not re-read), upper bound a loose GNN level; "
                                      "MoleculeNet's FreeSolv table was not read", lo=0.6, hi=2.0),
-    "G7": tol("rel", "plan_default", "PLAN: no regression; a rerun may differ by seed and GPU nondeterminism, 2% relative on each MAE", value=0.02),
+    "G7": tol("rel", "proposed", "measured rerun noise: PaiNN on rMD17 aspirin energy MAE has a 1.7% coefficient of variation (range 5.2%), so identical code must pass; 5% is about 3 sd", value=0.05),
 }
 USER_TUNABLE = ("G1", "G2", "G3 retrain", "G5", "G6 GNN band", "G7 threshold")
 

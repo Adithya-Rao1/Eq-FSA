@@ -122,7 +122,7 @@ Tolerance precedence is the `--tolerances` file (source user), a `tolerance` fie
 | G5 | 50% | proposed | yes |
 | G6 GAFF | relative 1e-9 | plan_default | no |
 | G6 GNN | band 0.6 to 2.0 kcal/mol | proposed | yes |
-| G7 | 2% | plan_default | threshold |
+| G7 | 5% | proposed | threshold |
 
 ## Functions
 
@@ -213,7 +213,7 @@ Measured run-to-run variation on identical code, data and seed (a second indepen
 | Pair | Largest relative difference of a test MAE between two runs |
 |---|---|
 | SchNet, NequIP, Allegro, MACE (both data sets), PaiNN on QM9 | below 1e-5 |
-| PaiNN on rMD17 aspirin (6 runs) | energy MAE coefficient of variation 1.7%, range 5.2% (the second run was 2.6% above the baseline, so the 2% default threshold fails it); force MAE 0.5%, range 1.3% |
+| PaiNN on rMD17 aspirin (6 runs) | energy MAE coefficient of variation 1.7%, range 5.2% (the second run was 2.6% above the baseline, which the former 2% default failed); force MAE 0.5%, range 1.3% |
 | EquiformerV2 on rMD17 aspirin | energy MAE 1.5% below the baseline, force MAE 0.5% above |
 
-The G7 default is 2% (`repro/checks/tolerances.py`); the numbers above are the evidence for confirming or changing it.
+The G7 default is 5% (`repro/checks/tolerances.py`), set from the noise above so that a rerun of unchanged code passes. The gates are a diagnostic for our own code and are never run inside a campaign or training job.

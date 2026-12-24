@@ -141,7 +141,7 @@ def test_g6_gaff_run_numbers_are_compared_with_the_recomputation(tmp_path):
 def test_g7_no_regression_with_relative_threshold(tmp_path):
     base = write_run(str(tmp_path), "base", *ASPIRIN, {"energy_mae_meV": 10.0, "force_mae_meV_per_A": 20.0}, None)
     assert _verdict("G7", _g2(tmp_path, 9.0, 20.2), baseline_metrics=base) == PASS
-    failed = gate.run_gate("G7", _g2(tmp_path, 10.0, 21.0, "w"), baseline_metrics=base)
+    failed = gate.run_gate("G7", _g2(tmp_path, 10.0, 22.0, "w"), baseline_metrics=base)
     assert failed["verdict"] == FAIL and "force_mae_meV_per_A" in failed["checks"][0]["reasons"][0]
     assert _verdict("G7", _g1(tmp_path, 14.0, "q"), baseline_metrics=base) == REFUSED
     assert _verdict("G7", _g2(tmp_path, 10.0, 20.0, "n")) == REFUSED
