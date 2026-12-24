@@ -13,17 +13,17 @@ Pins used on the Lambda box (venv `~/eqfsa/venvs/mlip-lorem`, Python 3.12.16, CU
 
 | Function | Location | Implements |
 |---|---|---|
-| `final_model_path` | lorem_wrapper.py:27 | `<run_dir>/model.pt` |
-| `newest_checkpoint` | lorem_wrapper.py:31 | newest readable `model_<epoch>.ckpt`, truncated ones set aside |
-| `build_options` | lorem_wrapper.py:45 | metatrain options dict: model and trainer hypers, MSE loss on energy and force gradient, datasets |
-| `write_options` | lorem_wrapper.py:79 | `<run_dir>/options.yaml` |
-| `build_command` | lorem_wrapper.py:87 | metatrain `train` command line: options file, output `model.pt`, optional restart checkpoint |
-| `package_versions` | lorem_wrapper.py:92 | versions recorded in `wrapper.json` |
-| `split_has_forces` | lorem_wrapper.py:104 | forces present in train and val of split.json |
-| `run` | lorem_wrapper.py:110 | launch with auto restart, skip when `TRAIN_DONE` exists |
-| `load_calculator` | lorem_wrapper.py:131 | metatomic-ase calculator on `model.pt` |
-| `build_parser` | lorem_wrapper.py:143 | CLI flags |
-| `main` | lorem_wrapper.py:168 | CLI entry |
+| `final_model_path` | lorem_wrapper.py:29 | `<run_dir>/model.pt` |
+| `newest_checkpoint` | lorem_wrapper.py:33 | newest readable `model_<epoch>.ckpt`, truncated ones set aside |
+| `build_options` | lorem_wrapper.py:47 | metatrain options dict: model and trainer hypers, MSE loss on energy and force gradient, datasets |
+| `write_options` | lorem_wrapper.py:81 | `<run_dir>/options.yaml` |
+| `build_command` | lorem_wrapper.py:89 | metatrain `train` command line: options file, output `model.pt`, optional restart checkpoint |
+| `package_versions` | lorem_wrapper.py:94 | versions recorded in `wrapper.json` |
+| `split_has_forces` | lorem_wrapper.py:106 | forces present in train and val of split.json |
+| `run` | lorem_wrapper.py:112 | launch with auto restart, skip when `TRAIN_DONE` exists |
+| `load_calculator` | lorem_wrapper.py:137 | metatomic-ase calculator on `model.pt` |
+| `build_parser` | lorem_wrapper.py:149 | CLI flags |
+| `main` | lorem_wrapper.py:174 | CLI entry |
 | `pair_energy_forces` | lorem_fixture.py:18 | E = sum_{i<j} s Z_i Z_j exp(-r_ij), F = -dE/dx |
 | `make_frames` | lorem_fixture.py:27 | tiny mixed molecule and periodic frames |
 | `write_tiny_export` | lorem_fixture.py:41 | tiny export with split.json |

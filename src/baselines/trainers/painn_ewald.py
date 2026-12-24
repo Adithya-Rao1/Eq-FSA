@@ -13,6 +13,7 @@ from torch import Tensor, nn
 from baselines.longrange.addons.ewald_mp import EwaldMP, EwaldMPConfig
 from baselines.trainers import schnetpack_wrapper as sw
 from baselines.trainers import train_fraction as tf
+from baselines.trainers.batch_clamp import clamp_batch_size
 
 MODEL = "painn"
 MODEL_TARGET = "baselines.trainers.painn_ewald.build_ewald_nnp"
@@ -91,6 +92,7 @@ def run(data_dir: str, run_dir: str, seed: int, dry_run: bool = False, ewald: Ew
         return 0
     os.makedirs(run_dir, exist_ok=True)
     data_dir = tf.prepare_data_dir(data_dir, run_dir, train_fraction, seed)
+    clamp_batch_size(kw, 10, data_dir, run_dir)
     summary = sw.build_database(data_dir, os.path.join(run_dir, "spk_data"))
     exp = sw.build_experiment(summary, run_dir, seed, **kw)
     exp["model"]["_target_"] = MODEL_TARGET

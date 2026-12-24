@@ -13,6 +13,7 @@ import numpy as np
 import yaml
 
 from baselines.trainers import train_fraction as tf
+from baselines.trainers.batch_clamp import clamp_batch_size
 
 RUN_ID = "spk"
 TRAIN_DONE = "TRAIN_DONE"
@@ -45,19 +46,15 @@ def read_split_record(data_dir: str) -> dict:
 
 
 def fit_atomrefs(frames, zmax: int = 100) -> list[float]:
-    # Per-element reference energies (eV) by least squares on element counts; absent elements stay 0.
+    # Per-element reference energies (eV) by minimum-norm least squares on element counts; absent elements are 0.
     from baselines.export.extxyz import ENERGY_KEY
+    from baselines.trainers.reference_fit import min_norm_references
 
     counts = np.zeros((len(frames), zmax), dtype=np.float64)
     for i, a in enumerate(frames):
         for z in a.get_atomic_numbers():
             counts[i, z] += 1.0
-    energies = np.array([a.info[ENERGY_KEY] for a in frames], dtype=np.float64)
-    present = counts.any(axis=0)
-    solution, *_ = np.linalg.lstsq(counts[:, present], energies, rcond=None)  # minimum-norm if rank-deficient
-    refs = np.zeros(zmax)
-    refs[present] = solution
-    return refs.tolist()
+    return min_norm_references(counts, np.array([a.info[ENERGY_KEY] for a in frames])).tolist()
 
 
 def build_database(data_dir: str, out_dir: str, charge: str = "none") -> dict:
@@ -186,6 +183,7 @@ def run(model: str, data_dir: str, run_dir: str, seed: int, dry_run: bool = Fals
         raise ValueError(f"charge must be one of {CHARGE_MODES}, got {charge!r}")
     os.makedirs(run_dir, exist_ok=True)
     data_dir = tf.prepare_data_dir(data_dir, run_dir, train_fraction, seed)
+    clamp_batch_size(kw, 10, data_dir, run_dir)
     db_kw = {"charge": charge} if charge != "none" else {}  # the default path keeps the original call
     summary = build_database(data_dir, os.path.join(run_dir, "spk_data"), **db_kw)
     exp = build_experiment(summary, run_dir, seed, **kw)

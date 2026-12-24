@@ -11,6 +11,7 @@ import sys
 import yaml
 
 from baselines.trainers import train_fraction as tf
+from baselines.trainers.batch_clamp import clamp_batch_size
 
 RUN_NAME = "train"
 TRAIN_DONE = "TRAIN_DONE"
@@ -42,6 +43,19 @@ def read_split_record(data_dir: str) -> dict:
     if missing:
         raise KeyError(f"{data_dir}/split.json lacks {missing}; re-export with the current export_splits")
     return rec
+
+
+def _species_shifts(data_dir: str, rec: dict):
+    # The library's ridge fit cannot factor a composition matrix with an all-zero column, so a species missing from the train split gets explicit values.
+    from ase.data import atomic_numbers
+
+    from baselines.trainers.reference_fit import min_norm_references, scan_composition
+
+    zs = [atomic_numbers[s] for s in rec["species"]]
+    counts, energies = scan_composition(os.path.join(data_dir, rec["splits"]["train"]["file"]))
+    if counts[:, zs].any(axis=0).all():
+        return "dataset_per_species_total_energy_mean"
+    return [float(v) for v in min_norm_references(counts, energies)[zs]]
 
 
 def build_config(
@@ -79,7 +93,7 @@ def build_config(
     if not has_forces:
         cfg["global_rescale_scale"] = "dataset_total_energy_std"
     if not rec["fixed_composition"]:
-        cfg["per_species_rescale_shifts"] = "dataset_per_species_total_energy_mean"
+        cfg["per_species_rescale_shifts"] = _species_shifts(data_dir, rec)
         cfg["per_species_rescale_scales"] = None
     cfg.update(overrides or {})
     return cfg
@@ -102,6 +116,7 @@ def run(model: str, data_dir: str, run_dir: str, seed: int, dry_run: bool = Fals
         print(f"[{model}] deployed model exists in {run_dir}; nothing to do")
         return 0
     data_dir = tf.prepare_data_dir(data_dir, run_dir, train_fraction, seed)
+    clamp_batch_size(kw, 5, data_dir, run_dir)
     cfg_path = write_config(build_config(model, data_dir, run_dir, seed, **kw), run_dir)
     train = [sys.executable, "-m", "nequip.scripts.train", cfg_path]
     deploy = [sys.executable, "-m", "nequip.scripts.deploy", "build", "--train-dir", os.path.join(run_dir, RUN_NAME), deployed_path(run_dir)]

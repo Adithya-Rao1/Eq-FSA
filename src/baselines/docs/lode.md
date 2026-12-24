@@ -33,20 +33,20 @@ Environment: `~/eqfsa/venvs/mlip-lode` on the box: `torch==2.5.0+cu124 featomic=
 | `feature_dim` | lode_sr.py:22 | size of the short-range feature vector |
 | `density_coefficients` | lode_sr.py:27 | A_{i a n lm} = sum_j fc g_n Y_lm |
 | `power_spectrum` | lode_sr.py:41 | A_00 and p_l = sum_m A A / sqrt(2l+1) |
-| `checkpoint_path` | lode_wrapper.py:27 | last checkpoint file |
-| `model_path` | lode_wrapper.py:31 | final model file |
-| `load_split` | lode_wrapper.py:35 | exported split to frame dicts (cell, pbc, charge) |
-| `make_batch` | lode_wrapper.py:45 | frames to contract batch and targets |
-| `epoch_order` | lode_wrapper.py:54 | shuffle from sha256(seed:epoch) |
-| `loss_terms` | lode_wrapper.py:60 | per-atom energy MSE and force MSE |
-| `total_loss` | lode_wrapper.py:70 | weighted sum |
-| `validation_loss` | lode_wrapper.py:74 | validation loss over a split |
-| `train_epoch` | lode_wrapper.py:86 | one Adam epoch |
-| `save_atomic` | lode_wrapper.py:98 | write then rename |
-| `config_from_args` | lode_wrapper.py:105 | CLI flags to `LodeConfig` |
-| `run` | lode_wrapper.py:113 | train with resume, final model, TRAIN_DONE, metrics.json |
-| `load_model` | lode_wrapper.py:162 | model from `lode.pt` |
-| `load_calculator` | lode_wrapper.py:169 | ASE calculator |
-| `evaluate` | lode_wrapper.py:189 | shared `run_eval.evaluate_run` with the LODE calculator |
-| `build_parser` | lode_wrapper.py:200 | CLI |
-| `main` | lode_wrapper.py:227 | entry point of the `baselines.trainers.lode_wrapper` module |
+| `checkpoint_path` | lode_wrapper.py:28 | last checkpoint file |
+| `model_path` | lode_wrapper.py:32 | final model file |
+| `load_split` | lode_wrapper.py:36 | exported split to frame dicts (cell, pbc, charge) |
+| `make_batch` | lode_wrapper.py:46 | frames to contract batch and targets |
+| `epoch_order` | lode_wrapper.py:55 | shuffle from sha256(seed:epoch) |
+| `loss_terms` | lode_wrapper.py:61 | per-atom energy MSE and force MSE |
+| `total_loss` | lode_wrapper.py:71 | weighted sum |
+| `validation_loss` | lode_wrapper.py:75 | validation loss over a split |
+| `train_epoch` | lode_wrapper.py:87 | one Adam epoch |
+| `save_atomic` | lode_wrapper.py:99 | write then rename |
+| `config_from_args` | lode_wrapper.py:106 | CLI flags to `LodeConfig` |
+| `run` | lode_wrapper.py:114 | train with resume, final model, TRAIN_DONE, metrics.json |
+| `load_model` | lode_wrapper.py:164 | model from `lode.pt` |
+| `load_calculator` | lode_wrapper.py:171 | ASE calculator |
+| `evaluate` | lode_wrapper.py:191 | shared `run_eval.evaluate_run` with the LODE calculator |
+| `build_parser` | lode_wrapper.py:202 | CLI |
+| `main` | lode_wrapper.py:229 | entry point of the `baselines.trainers.lode_wrapper` module |

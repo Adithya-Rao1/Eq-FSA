@@ -17,6 +17,7 @@ from mace.modules.utils import get_outputs
 from baselines.longrange.addons.les import LatentEwald, LesConfig
 from baselines.trainers import mace_wrapper
 from baselines.trainers import train_fraction as tf
+from baselines.trainers.batch_clamp import clamp_batch_size
 from baselines.trainers.ckpt_guard import drop_unreadable
 
 MODEL_NAME = "mace_les"
@@ -121,6 +122,7 @@ def run(data_dir: str, run_dir: str, seed: int, dry_run: bool = False, les_confi
     os.makedirs(run_dir, exist_ok=True)
     drop_unreadable(os.path.join(run_dir, "checkpoints", "*.pt"))
     data_dir = tf.prepare_data_dir(data_dir, run_dir, train_fraction, seed)
+    clamp_batch_size(kw, 32, data_dir, run_dir)
     cmd = build_command(data_dir, run_dir, seed, les_config, **kw)
     print("[mace_les] " + " ".join(cmd))
     return 0 if dry_run else subprocess.call(cmd)

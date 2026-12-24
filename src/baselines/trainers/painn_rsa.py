@@ -18,6 +18,7 @@ from baselines.longrange.addons.charge_embed import CHARGE_INPUT, ChargeConditio
 from baselines.longrange.addons.rsa import ReciprocalSpaceAttention, RSAConfig
 from baselines.trainers import schnetpack_wrapper as sw
 from baselines.trainers import train_fraction as tf
+from baselines.trainers.batch_clamp import clamp_batch_size
 
 RSA_MODEL_TARGET = "baselines.trainers.painn_rsa.build_rsa_nnp"
 MODEL = "painn"
@@ -153,6 +154,7 @@ def run(data_dir: str, run_dir: str, seed: int, dry_run: bool = False, charge: s
         raise ValueError(f"charge must be one of {sw.CHARGE_MODES}, got {charge!r}")
     os.makedirs(run_dir, exist_ok=True)
     data_dir = tf.prepare_data_dir(data_dir, run_dir, train_fraction, seed)
+    clamp_batch_size(kw, 10, data_dir, run_dir)
     summary = build_database(data_dir, os.path.join(run_dir, "spk_data"), charge=charge)
     exp = build_experiment(summary, run_dir, seed, rsa, **kw)
     last = sw.last_checkpoint_path(run_dir)
