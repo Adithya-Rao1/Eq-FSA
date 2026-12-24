@@ -9,6 +9,7 @@ import subprocess
 import sys
 
 import numpy as np
+from ase.calculators.calculator import Calculator, all_changes
 
 from baselines.evaluation.evaluate import evaluate_calculator, score
 from baselines.evaluation.run_eval import data_checksum, provenance, run_environment
@@ -73,6 +74,10 @@ def source_forces(atoms) -> np.ndarray:
     return atoms.arrays["forces"] if "forces" in atoms.arrays else atoms.get_forces()
 
 
+def source_energy(atoms, key: str) -> float:
+    return float(atoms.info[key]) if key in atoms.info else float(atoms.get_potential_energy())
+
+
 def sha256_file(path: str) -> str:
     digest = hashlib.sha256()
     with open(path, "rb") as f:
@@ -124,7 +129,7 @@ def held_out_frames(recipe: dict, source_xyz: str, train_xyz: str | None, export
         b, tag = hit[0].copy(), hit[1]
         if not np.allclose(b.arrays[FORCES_KEY], source_forces(a), atol=1e-6):
             raise ValueError("export forces differ from the source forces for a matched frame")
-        b.info[ENERGY_KEY] = float(a.info[recipe["energy_key"]])
+        b.info[ENERGY_KEY] = source_energy(a, recipe["energy_key"])
         export.append(b)
         counts[tag] = counts.get(tag, 0) + 1
     info = {"n_train_source": len(train), "n_held_out": len(source), "held_out_in_export_split": counts,
@@ -142,14 +147,34 @@ def load_cace(cace_src: str | None):
     return cace
 
 
+def reference_energies(frames: list, e0: dict | None) -> np.ndarray:
+    return np.array([sum(e0.get(int(z), 0.0) for z in a.numbers) if e0 else 0.0 for a in frames], dtype=np.float64)
+
+
 def cace_predictions(checkpoint: str, frames: list, e0: dict | None, device: str, batch_size: int) -> dict:
-    """The shipped path of the cace-lr-fit notebooks: EvaluateTask on a list of ASE frames."""
+    """EvaluateTask on ASE frames, the path of the cace-lr-fit notebooks; the per-element reference energies are added here in float64 (CACE adds them in float32)."""
     from cace.tasks import EvaluateTask
 
-    task = EvaluateTask(model_path=checkpoint, device=device, energy_key="CACE_energy", forces_key="CACE_forces", atomic_energies=e0)
+    task = EvaluateTask(model_path=checkpoint, device=device, energy_key="CACE_energy", forces_key="CACE_forces", atomic_energies=None)
     out = task([a.copy() for a in frames], batch_size=batch_size)
     forces = np.split(np.asarray(out["forces"], dtype=np.float64), np.cumsum([len(a) for a in frames])[:-1])
-    return {"energy": np.asarray(out["energy"], dtype=np.float64).reshape(len(frames)), "forces": forces}
+    return {"energy": np.asarray(out["energy"], dtype=np.float64).reshape(len(frames)) + reference_energies(frames, e0), "forces": forces}
+
+
+class WithReferenceEnergies(Calculator):
+    """Wraps a CACE calculator that returns the model energy (reference energies removed) and adds them back in float64."""
+    implemented_properties = ["energy", "forces"]
+
+    def __init__(self, inner, e0: dict | None):
+        super().__init__()
+        self.inner, self.e0 = inner, e0
+
+    def calculate(self, atoms=None, properties=None, system_changes=all_changes):
+        super().calculate(atoms, properties, system_changes)
+        self.inner.calculate(atoms)
+        res = self.inner.results
+        self.results = {"energy": float(np.sum(np.asarray(res["energy"], dtype=np.float64))) + float(reference_energies([atoms], self.e0)[0]),
+                        "forces": np.asarray(res["forces"], dtype=np.float64)}
 
 
 def cace_metrics(checkpoint: str, source: list, recipe: dict, device: str) -> dict:
@@ -225,7 +250,8 @@ def main(argv: list[str] | None = None) -> int:
     write_json(args.out, metrics_block(recipe["model"], record, stored, args.data_dir, {**config, "path": "EvaluateTask"}, extra))
     print(json.dumps({"stored": {k: stored[k] for k in ("n_structures", "energy_mae_meV_per_atom", "force_mae_meV_per_A")}, "cace_metrics": cross}, indent=1))
     if args.calculator_out:
-        calc = CACECalculator(model_path=ckpt, device=args.device, energy_key="CACE_energy", forces_key="CACE_forces", atomic_energies=recipe["e0"])
+        inner = CACECalculator(model_path=ckpt, device=args.device, energy_key="CACE_energy", forces_key="CACE_forces", atomic_energies=None)
+        calc = WithReferenceEnergies(inner, recipe["e0"])
         via_ase = evaluate_calculator(calc, frames)
         write_json(args.calculator_out, metrics_block(recipe["model"], record, via_ase, args.data_dir, {**config, "path": "CACECalculator"}, extra))
         print(json.dumps({"calculator": {k: via_ase[k] for k in ("energy_mae_meV_per_atom", "force_mae_meV_per_A")}}, indent=1))

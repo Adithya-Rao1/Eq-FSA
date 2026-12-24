@@ -20,9 +20,12 @@ from baselines.repro.checks.rules import FAIL, PASS  # noqa: E402
 RECIPE = cace_eval.RECIPES["dimer_CC"]
 
 
+E0 = {1: -0.5, 6: -4417.07609365649, 8: -12516.880649933015}
+
+
 def _frame(rng, i):
     atoms = Atoms("COH", positions=rng.uniform(0, 5, (3, 3)), cell=[30.0] * 3, pbc=True)
-    atoms.info.update(inter_energy=-1.0 - 0.1 * i, energy=-1000.0 - i, label="CC")
+    atoms.info.update(inter_energy=-1.0 - 0.1 * i, energy=sum(E0[z] for z in atoms.numbers) - 1.0 - 0.1 * i, label="CC")
     atoms.set_array("forces", rng.normal(0, 0.1, (3, 3)))
     return atoms
 
@@ -98,24 +101,28 @@ def test_a_frame_missing_from_the_export_is_rejected(tmp_path):
 class _Calc(Calculator):
     implemented_properties = ["energy", "forces"]
     energy_shift = 0.004
+    e0: dict | None = None
 
     def __init__(self, **kw):
         super().__init__()
 
     def calculate(self, atoms=None, properties=None, system_changes=all_changes):
         super().calculate(atoms, properties, system_changes)
-        self.results = {"energy": atoms.info["REF_energy"] + self.energy_shift, "forces": atoms.arrays["REF_forces"] + 0.01}
+        residual = atoms.info["REF_energy"] - float(cace_eval.reference_energies([atoms], self.e0)[0]) + self.energy_shift
+        self.results = {"energy": np.array([np.float32(residual)]), "forces": atoms.arrays["REF_forces"] + 0.01}
 
 
 class _Task:
-    def __init__(self, **kw):
-        pass
-
     truth: list = []
+    e0: dict | None = None
+
+    def __init__(self, atomic_energies=None, **kw):
+        assert atomic_energies is None, "the reference energies must be added by cace_eval in float64"
 
     def __call__(self, frames, batch_size=1):
-        forces = [next(f for p, f in self.truth if np.allclose(p, a.positions)) for a in frames]
-        return {"energy": np.array([a.info["inter_energy"] + 0.004 for a in frames]), "forces": np.vstack([f + 0.01 for f in forces])}
+        rows = [next(t for t in self.truth if np.allclose(t[0], a.positions)) for a in frames]
+        residual = np.array([e - cace_eval.reference_energies([a], self.e0)[0] + 0.004 for a, (_, _, e) in zip(frames, rows)], dtype=np.float32)
+        return {"energy": residual, "forces": np.vstack([f + 0.01 for _, f, _ in rows])}
 
 
 @pytest.fixture
@@ -130,13 +137,14 @@ def stub_cace(monkeypatch):
     monkeypatch.setenv("EQFSA_HOST_LABEL", "box")
 
 
-def _run(tmp_path):
+def _run(tmp_path, recipe="dimer_CC"):
     from ase.io import read
 
     root, export = _tree(tmp_path)
-    _Task.truth = [(a.positions.copy(), cace_eval.source_forces(a)) for a in read(root / RECIPE["source"], ":")]
+    key = cace_eval.RECIPES[recipe]["energy_key"]
+    _Task.truth = [(a.positions.copy(), cace_eval.source_forces(a), cace_eval.source_energy(a, key)) for a in read(root / RECIPE["source"], ":")]
     out, calc = tmp_path / "stored.json", tmp_path / "calc" / "metrics.json"
-    assert cace_eval.main(["--recipe", "dimer_CC", "--lr-fit-dir", str(root), "--data-dir", str(export), "--out", str(out), "--calculator-out", str(calc)]) == 0
+    assert cace_eval.main(["--recipe", recipe, "--lr-fit-dir", str(root), "--data-dir", str(export), "--out", str(out), "--calculator-out", str(calc)]) == 0
     return out, calc
 
 
@@ -144,13 +152,26 @@ def test_main_writes_stored_and_calculator_metrics_the_gate_accepts(tmp_path, st
     out, calc = _run(tmp_path)
     stored = json.loads(out.read_text())
     assert stored["model"] == "cace_les" and stored["dataset"] == "e2a_dimers" and stored["test"]["n_structures"] == 3
-    assert stored["test"]["energy_mae_meV_per_atom"] == pytest.approx(4.0 / 3)
-    assert stored["test"]["energy_mae_meV"] == pytest.approx(4.0) and stored["test"]["force_mae_meV_per_A"] == pytest.approx(10.0)
+    # the stub energies are float32 (the model output), so about 1e-4 meV of rounding is expected
+    assert stored["test"]["energy_mae_meV_per_atom"] == pytest.approx(4.0 / 3, abs=1e-3)
+    assert stored["test"]["energy_mae_meV"] == pytest.approx(4.0, abs=1e-3) and stored["test"]["force_mae_meV_per_A"] == pytest.approx(10.0)
     prov = stored["provenance"]
     assert prov["config"]["checkpoint_sha256"] and prov["config"]["path"] == "EvaluateTask" and prov["image_digest"] is None
     assert json.loads(calc.read_text())["provenance"]["config"]["path"] == "CACECalculator"
     report = gate.run_gate("G3", str(calc.parent), reference_metrics=str(out), allow_dirty=True)
     assert report["verdict"] == PASS
+
+
+def test_reference_energies_are_added_in_float64(tmp_path, stub_cace, monkeypatch):
+    # |E| near 3e4 eV: adding the reference energies in float32 would round each energy by up to 1 meV
+    recipe = {**RECIPE, "energy_key": "energy", "e0": E0}
+    monkeypatch.setitem(cace_eval.RECIPES, "dimer_CC", recipe)
+    monkeypatch.setattr(_Task, "e0", E0, raising=False)
+    monkeypatch.setattr(_Calc, "e0", E0, raising=False)
+    out, calc = _run(tmp_path)
+    assert json.loads(out.read_text())["test"]["energy_mae_meV"] == pytest.approx(4.0, abs=2e-3)
+    assert json.loads(calc.read_text())["test"]["energy_mae_meV"] == pytest.approx(4.0, abs=2e-3)
+    assert gate.run_gate("G3", str(calc.parent), reference_metrics=str(out), allow_dirty=True)["verdict"] == PASS
 
 
 def test_a_calculator_path_that_disagrees_with_the_stored_evaluation_fails_the_gate(tmp_path, stub_cace, monkeypatch):

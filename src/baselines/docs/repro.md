@@ -188,19 +188,22 @@ Tolerance precedence is the `--tolerances` file (source user), a `tolerance` fie
 | `blocks_production` | `repro/checks/report.py:14` | true for FAIL and integrity refusals, false for DEVIATES, PASS and refusals about the reference or tolerance |
 | `deviates` | `repro/checks/rules.py:68` | check record with status DEVIATES and the `describe` fields |
 | `resolve_g4_dirs` | `repro/gate.py:29` | (LR dir, SR dir) from `--sr-run-dir` or from a `--run-dir` holding `lr/` and `sr/` |
-| `valid_indices` | `repro/cace_eval.py:47` | validation indices of CACE's `random_train_valid_split` (numpy generator, same shuffle) |
-| `FrameIndex.find` | `repro/cace_eval.py:63` | stored frame with the same elements and positions within 1e-6 A, or None |
-| `source_forces` | `repro/cace_eval.py:72` | forces of a cace-lr-fit frame, whether ASE put them in the arrays or in a calculator |
-| `sha256_file` | `repro/cace_eval.py:76` | checksum of the evaluated checkpoint |
-| `git_head` | `repro/cace_eval.py:84` | commit and dirty flag of a checkout (the CACE source), None outside git |
-| `held_out_frames` | `repro/cace_eval.py:94` | frames the shipped fit did not train on, matched to the export, with the shipped energy key; raises if one is a training frame or is missing |
-| `load_cace` | `repro/cace_eval.py:135` | imports CACE (optionally from `--cace-src`) or stops with a clear message |
-| `cace_predictions` | `repro/cace_eval.py:145` | energies and forces from CACE's `EvaluateTask` (the stored-evaluation path) |
-| `cace_metrics` | `repro/cace_eval.py:155` | CACE's own validation metrics (`Metrics` on a `load_data_loader` loader), in meV, as the cross-check |
-| `metrics_block` | `repro/cace_eval.py:180` | metrics.json dictionary with test scores, environment and provenance (checkpoint sha256, CACE commit) |
-| `write_json` | `repro/cace_eval.py:185` | JSON file, directories created |
-| `build_parser` | `repro/cace_eval.py:191` | CLI flags of the evaluator |
-| `main` | `repro/cace_eval.py:205` | CLI: stored file from `EvaluateTask`, run file from `CACECalculator` and the shared ASE evaluator |
+| `valid_indices` | `repro/cace_eval.py:48` | validation indices of CACE's `random_train_valid_split` (numpy generator, same shuffle) |
+| `FrameIndex.find` | `repro/cace_eval.py:64` | stored frame with the same elements and positions within 1e-6 A, or None |
+| `source_forces` | `repro/cace_eval.py:73` | forces of a cace-lr-fit frame, whether ASE put them in the arrays or in a calculator |
+| `sha256_file` | `repro/cace_eval.py:81` | checksum of the evaluated checkpoint |
+| `git_head` | `repro/cace_eval.py:89` | commit and dirty flag of a checkout (the CACE source), None outside git |
+| `held_out_frames` | `repro/cace_eval.py:99` | frames the shipped fit did not train on, matched to the export, with the shipped energy key; raises if one is a training frame or is missing |
+| `load_cace` | `repro/cace_eval.py:140` | imports CACE (optionally from `--cace-src`) or stops with a clear message |
+| `cace_predictions` | `repro/cace_eval.py:154` | energies and forces from CACE's `EvaluateTask` (the stored-evaluation path) |
+| `source_energy` | `repro/cace_eval.py:77` | energy of a cace-lr-fit frame under the shipped fit's energy key (`energy` or `inter_energy`) |
+| `reference_energies` | `repro/cace_eval.py:150` | per-frame sum of the per-element reference energies of the shipped fit, in float64 |
+| `WithReferenceEnergies.calculate` | `repro/cace_eval.py:172` | CACE calculator output with the reference energies added back in float64 (CACE's own add rounds to float32) |
+| `cace_metrics` | `repro/cace_eval.py:180` | CACE's own validation metrics (`Metrics` on a `load_data_loader` loader), in meV, as the cross-check |
+| `metrics_block` | `repro/cace_eval.py:205` | metrics.json dictionary with test scores, environment and provenance (checkpoint sha256, CACE commit) |
+| `write_json` | `repro/cace_eval.py:210` | JSON file, directories created |
+| `build_parser` | `repro/cace_eval.py:216` | CLI flags of the evaluator |
+| `main` | `repro/cace_eval.py:230` | CLI: stored file from `EvaluateTask`, run file from `CACECalculator` and the shared ASE evaluator |
 
 ## G3 stored evaluation
 
@@ -216,7 +219,7 @@ python -m baselines.repro.cace_eval --recipe dimer_CC --lr-fit-dir $S/cace-lr-fi
 python -m baselines.repro.gate G3 --run-dir $S/gates/G3/dimer_CC.run --reference-metrics $S/gates/G3/dimer_CC.stored.json --mode eval
 ```
 
-The two files score the same frames by two code paths: `EvaluateTask` for the stored file, `CACECalculator` through `baselines.evaluation.evaluate` for the run file. The stored file also carries `cace_validation_metrics` (CACE's own `Metrics` class), which agrees to float32 rounding (about 1e-7 relative). The tests (`tests/test_cace_eval.py`) run with a stub and skip the CACE-specific check when `cace` is not installed.
+The two files score the same frames by two code paths: `EvaluateTask` for the stored file, `CACECalculator` through `baselines.evaluation.evaluate` for the run file. The stored file also carries `cace_validation_metrics` (CACE's own `Metrics` class), which agrees to float32 rounding (about 1e-7 relative). Both CACE entry points (`EvaluateTask` and `CACECalculator`) add the per-element reference energies to the model output in float32: on NaCl, where |E| is about 1.4e5 eV, that rounds every energy to about 0.016 eV and inflated the energy MAE roughly two- to threefold in the first run, with a different value on each path. The evaluator therefore asks CACE for the model output only and adds the reference energies in float64 (`WithReferenceEnergies` for the calculator path). The tests (`tests/test_cace_eval.py`) run with a stub and skip the CACE-specific check when `cace` is not installed.
 
 | Recipe | Checkpoint | Held-out frames | Energy target |
 |---|---|---|---|
