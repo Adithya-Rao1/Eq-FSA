@@ -94,7 +94,17 @@ Images do not carry the code; they bind the repo at run time, so updating the re
 
 ## 2. Build the container images (hours; unmeasured on this cluster)
 Six images are built: `mlip-legacy` (SchNet, PaiNN), `mlip-mpnn` (MACE, NequIP, Allegro, the add-ons, 4G-HDNNP), `mlip-transformer` (EquiformerV2), `mlip-classical` (GAFF2, OpenFF), `mlip-lode` and `mlip-lorem`. `mlip-foundation` is dropped (its `.def` stays in the tree but is not built).
-Riskiest steps, in order: (1) `mlip-transformer` compiles torch-scatter, torch-sparse and torch-cluster from source for the GPU architectures V100 (7.0), A100 (8.0) and A40 (8.6); if it fails, the `.def` comment says to fall back to the wheel index for torch 2.5.0 + cu124 (do not edit it yourself, **REPORT** the error). (2) `mlip-classical` needs a conda solve. (3) `mlip-lorem` installs torch 2.14.1 with CUDA 13 wheels and needs a driver that supports CUDA 13.
+The six images are built on the Lambda box (`docs/images.md` has sizes, sha256 and the license reading) and can be handed over as `.sif` files with their `.sif.sha256` sidecars. Put them in `$S`, then check each file against its sidecar:
+```bash
+for f in $S/mlip-*.sif; do [ "$(sha256sum $f | cut -d' ' -f1)" = "$(cat $f.sha256)" ] && echo "OK $f" || echo "MISMATCH $f"; done
+```
+Expected: six `OK` lines. A `MISMATCH` means a damaged copy: copy that file again. If the files are not available, build them with the commands below (rootless builds worked on the test box, 3 to 9 minutes per image).
+Run an image's checks from a directory outside `$HOME` with the flags below: Apptainer binds the current directory, so `~/.local` packages leak in otherwise. Without a home directory, set `TORCHINDUCTOR_CACHE_DIR` and `TRITON_CACHE_DIR` to a writable path for `mlip-lorem`.
+```bash
+cd /tmp && apptainer exec --nv --no-home --cleanenv $S/mlip-legacy.sif python3 -c "import torch; print(torch.cuda.is_available())"
+```
+Expected: `True`.
+
 
 Check the driver first, on a GPU node (a login node usually has no GPU):
 ```bash
@@ -537,7 +547,7 @@ Expected (train, val, test; measured on the test box with the real files):
 The solvation heads read FreeSolv and Solv@TUM directly (section 3.7); there is no export step.
 
 ## 6. Safety tests (about 1 hour; do NOT skip, a lost node would otherwise waste days)
-These prove that a killed run resumes instead of restarting, and that the walltime signal hands the runs back. Use a separate queue so nothing real is touched. Sections 5a and 5c of `RUNBOOK_FULL.md` are repeated here with the new model names; the walltime test (5b there, 6b here) has never been run anywhere and is the open verification.
+These prove that a killed run resumes instead of restarting, and that the walltime signal hands the runs back. Use a separate queue so nothing real is touched. Sections 5a and 5c of `RUNBOOK_FULL.md` are repeated here with the new model names; the walltime test (5b there, 6b here) ran against a simulated Slurm on the test box; real Slurm delivery is the open verification.
 ```bash
 QT=$S/queue_test
 ```
@@ -573,23 +583,31 @@ grep -inE "resum|restart|loading checkpoint|loaded|epoch" $QT/logs/nequip_*.log 
 ```
 Repeat with `mace_*`, `allegro_*`, `schnet_*`, `painn_*`, `equiformerv2_*`. PASS = the first epoch (or step) after the restart is NOT 0 or 1 (it continues). **REPORT per model PASS or FAIL plus the 20 lines.** Test box result (hard kill of the worker process tree on a single GPU, 40 epochs): MACE epoch 16 to 16, NequIP 7 to 7, Allegro 15 to 16 (PASS); SchNet and PaiNN restarted from epoch 4 to 8 and EquiformerV2 resumed at step 120 with its learning-rate schedule only after the fixes in `schnetpack_wrapper.py` and `trainers/fc_launch.py` (before the fixes both failed); the fixed versions are in this repo. If a model fails here, say so and do not try to fix it.
 
-### 6b. Walltime signal test (simulates the 10-minute warning before walltime): OPEN VERIFICATION
-Not runnable on the test box (its fake Slurm has no `scontrol`); it has never run anywhere. It needs real Slurm.
+The trainers write no checkpoint when they receive SIGTERM: a killed task resumes from its last per-epoch checkpoint, so up to one epoch of work is lost. SchNet and PaiNN also resume from EMA-averaged weights (SchNetPack behavior), so their final numbers after an interruption differ from an uninterrupted run (about 2% on force MAE, inside seed noise); NequIP reproduces the uninterrupted run to about 1e-6.
+
+### 6b. Walltime signal test (simulates the 10-minute warning before walltime): simulated on the test box, real Slurm is the open item
+On the test box a fake Slurm that delivers the pre-deadline signal, enforces the walltime and supports job requeue and job display exercised our handlers: the worker receives the signal, stops claiming, SIGTERMs its tasks, requeues itself, and the new incarnation resumes the tasks. That is not real Slurm delivery, so this step must still run on the cluster.
+A worker submitted with the default 5 days only stops claiming when it gets USR1 by hand; its tasks are SIGTERMed three minutes before the 5-day deadline, so the PASS criteria below cannot be met that way. Submit one worker of the test queue with a short allocation instead (`--time` on the command line overrides the script):
 ```bash
-scancel -s USR1 -b <one worker job id>
+ls $S/campaign_test/workers
 ```
 ```bash
-sleep 240; python3 -m baselines.slurm.taskqueue --queue $QT status; squeue -u $USER -o "%i %j %T"
+sbatch --parsable --time=00:14:00 $S/campaign_test/workers/<one gpu worker script>.sbatch
+```
+Keep the 40-epoch pilot of section 6 running (about 10 minutes of training per run). The signal arrives at minute 4 (the worker asks for a 10-minute warning) and the tasks are SIGTERMed at minute 11. After 15 minutes:
+```bash
+sleep 900; python3 -m baselines.slurm.taskqueue --queue $QT status; squeue -u $USER -o "%i %j %T"
 ```
 ```bash
-tail -n 30 $S/campaign_test/logs/eqfsa_worker_gpu_*_<job id>.out
+tail -n 40 $S/campaign_test/logs/eqfsa_worker_gpu_*_<job id>.out
 ```
-PASS = its runs are `pending` again (not stuck `running`), the job ended, and the log has the lines `stop requested: no new tasks; running ones are released before the deadline`, `stopping; queue now ...` and `task(s) left: scontrol requeue <id>`. If `squeue` shows the same job id again, requeue works.
-If the log says `requeue failed`, that is acceptable but **REPORT it**: then keep the 4 slots full with the `refill` loop in `tmux` (section 11). The test box exercised exactly this branch once (worker log: `2 task(s) left: scontrol requeue 95067`, then `requeue failed ... use slurm.refill to resubmit`), so the message format above is real; the success branch (a requeued job id coming back) is the part nobody has seen.
+PASS = the log has `stop requested: no new tasks; running ones are released before the deadline`, later `SIGTERM -> <task>` and `released ... (stopped at the deadline, exit -15)`, then `task(s) left: scontrol requeue <id>`; the same job id comes back with `SLURM_RESTART_COUNT` one higher; and the runs are `pending` again (not stuck `running`) and then resume from their checkpoints.
+If the log says `requeue failed (exit N: <scontrol message>); use slurm.refill to resubmit`, that is acceptable but **REPORT** it with the message: then keep the 4 slots full with the `refill` loop in `tmux` (section 11).
 ```bash
 scontrol show config | grep -i RequeueExit
 ```
 Report that line too: it says whether Slurm lets a user requeue their own batch job.
+**REPORT** the answer to each of these, which the simulation cannot settle: (1) the signal reaches the batch shell and the bash trap forwards it to the worker; (2) a job may requeue itself from inside the running job; (3) the requeued job keeps its id, `SLURM_RESTART_COUNT` goes up and `SLURM_JOB_END_TIME` (or the EndTime of the job display) is present; (4) a walltime kill takes every process of the job's cgroup; (5) a task that outlives SIGTERM is killed after the 120 s grace; (6) the queue shows no stale `running` entry after the requeue.
 
 ### 6c. New models (optional, 30 minutes; not run anywhere): resume of the add-ons and standalone models
 Same as 6a with `--models mace_les painn_rsa lode lorem hdnnp4g` on the same pilot. These trainers write their own checkpoints (`checkpoint_latest.pt` for 4G-HDNNP, metatrain `model_<epoch>.ckpt` for LOREM); their resume was verified on the test box by killing a single run but never through the queue.
@@ -1114,7 +1132,7 @@ Save for any report: the last 60 lines of the log, the queue `status` line of se
 | 0 | `sacctmgr`, `sinfo`, `squeue`, `scontrol`, `quota`, `nvidia-smi` on a real cluster | no | the box has no Slurm daemon (fake `squeue` only); `nvidia-smi` header and `torch.cuda` checked (CUDA 13.0 driver) |
 | 1 | `git bundle list-heads`, `git clone` from the bundle, `git checkout`, `git log -1` | yes | earlier session; the branch name in the document is `new/longrange` |
 | 1 | `git clone` from GitHub | no | not tried; the box used a bundle |
-| 2 | `build_and_verify.sh` (six `apptainer build` runs) | no | the box has no apptainer; riskiest steps (torch-scatter source build, conda solve) are untried |
+| 2 | `build_and_verify.sh` (six rootless `apptainer build` runs, Apptainer 1.6.0) | yes | all six built, imports and GPU compute checked with a clean environment and no home directory (`docs/images.md`); not built on the cluster |
 | 2 | image digest loop over `*.sif.sha256` | yes | on dummy sidecar files |
 | 2 | lorem driver check | partially | `nvidia-smi` and `torch.cuda.is_available()` in the lorem environment (13.0); not inside an image |
 | 2 | `campaign --phase phase0_smoke` (six scripts; four with `--base-images-only`), also in queue mode | partially | rendered and read: six `smoke_mlip-*.sbatch`, five of them print `cuda_available=`; not submitted or run (no real images) |
@@ -1128,7 +1146,7 @@ Save for any report: the last 60 lines of the log, the queue `status` line of se
 | 5.2 | `longrange_cli --list` and all 17 export names on the real data | yes | counts equal the table in section 5.2 |
 | 5.2 | the count listing loop | yes | 17 lines |
 | 6 | queue render of the safety test; worker run | yes | earlier session, hard kill and resume of MACE, NequIP, Allegro, EquiformerV2, SchNet, PaiNN (results in `RUNBOOK_FULL.md` 5a) |
-| 6 | walltime signal test and `scontrol requeue` | no | the box has no `scontrol`; the log line `requeue failed ... use slurm.refill` was seen |
+| 6 | walltime signal test and `scontrol requeue` | partially | simulated: the fake Slurm delivers the pre-deadline signal and the walltime, and has requeue and job display (box-only tools); SchNet, MACE, NequIP and EquiformerV2 were interrupted, requeued and resumed; real Slurm semantics untested |
 | 6 | safety test for add-ons and standalone models | no | |
 | 7 | `gate --selftest`, `--show-tolerances` | yes | `selftest: PASS (0 unexpected verdicts)` |
 | 7 | G4 with `--run-dir` holding `sr/` and `lr/` | partially | fixture runs written with the selftest helper: LR below SR exit 0 (PASS); LR above SR exit 4 (DEVIATES); no real G4 training this session (earlier session trained and evaluated both on 20% of random charges) |
@@ -1145,7 +1163,7 @@ Save for any report: the last 60 lines of the log, the queue `status` line of se
 | 9.1 | one export task script executed through the stand-in | yes | exit 0, `export already complete` |
 | 9.1 | the digest bind in the rendered scripts (sidecar present and absent) | partially | the script text was read; with the sidecar absent the warning is printed on execution; the bind itself needs a real container |
 | 9.1 | `check_outputs` per E2 phase | yes | export 16/16 complete (exit 0); train and group phases with no runs listed every run as FAIL (exit 1) |
-| 9.1 | E2 train tasks, E2f learning-curve groups and E2e queue runs through workers | no | no real image and the fake Slurm limit of four jobs is shared; a train script was read, not run |
+| 9.1 | E2 train tasks, E2f learning-curve groups and E2e queue runs through workers | yes (pilot scale) | E2f: `water_rpbe`, schnet and painn_les at 8 fractions, 2 epochs, 16/16 train tasks and 2/2 group tasks, `check_outputs` exit 0; E2e: schnet, painn_les and hdnnp4g (`--device cuda`) on the four Ko sets, 12/12, `check_outputs` exit 0; fake Slurm slots, no real image |
 | 9.4 | `campaign --phase phase5_e3 --allow-deferred`, and the refusal without the flag | yes | 480 tasks; `phase5_e5` renders nothing |
 | 9.2 | E4 head run (SchNet, FreeSolv, 2 epochs) | yes | earlier session: 75 s per split |
 | 9.3 | campaign renders for E1 (rMD17, QM9, MD22, ANI-1x, SPICE) | partially | earlier session; none of these were run to completion except a 1-epoch SchNet and PaiNN on rMD17 |
@@ -1173,15 +1191,18 @@ Closed gaps stay in the table with what closed them; open ones name the module a
 | 7 | Smoke test of `mlip-lode` and `mlip-lorem` | closed | `slurm/launch.py: SMOKE_IMAGES` now has six images (58453c3) |
 | 8 | Run one instance or one slice | closed | `campaign --only` and `check_outputs --only` (2b6809b) |
 | 9 | Estimate and tuning for E2 and E4 | closed as a skip | `slurm/estimate.py: experiment_families` takes E2 and E4 families with `--timing`; `slurm/tuning.py: skip_messages` says no grid exists (2b6809b); there are still no tuning grids for E2 or E4 |
-| 10 | Image digest never confirmed in a real container | OPEN | the first real run's `provenance.image_digest` must be a real digest (section 9.1); `repro/checks/runs.py: provenance_problems` accepts `UNVERIFIED-BUILD` as a digest even with `--require-image-digest` |
-| 11 | E2f learning-curve groups and E2e queue runs not run end to end | OPEN | only rendered and read here; first run needs the images |
+| 10 | Image digest in a real container | closed on the test box, open on the cluster | the container printed the sidecar digest for `mlip-legacy` and `mlip-transformer` (`tests/test_image_digest_real.py`, 5 passed each); the first cluster run must still show a real digest (section 9.1) |
+| 11 | E2f learning-curve groups and E2e queue runs | closed at pilot scale | section 14 row 9.1 |
 | 12 | E2 exports uncapped | OPEN | `export/longrange_cli.py: build_parser` has no cap flags (SN2 train 15,325 frames; other sets are small); decide whether a cap is wanted |
-| 13 | No image has been built | OPEN | section 2 |
-| 14 | Walltime signal and `scontrol requeue` untested | OPEN | section 6b |
+| 13 | Images on the cluster | OPEN | built on the test box; the cluster needs the six `.sif` files copied in or rebuilt (section 2) |
+| 14 | Walltime signal and `scontrol requeue` | OPEN, partially simulated | section 6b, including the six things only real Slurm can answer |
 | 15 | SPICE file on the box is 37,485,904,252 bytes, not the 37,479,271,148 of SPICE-2.0.1 | OPEN | section 3.5 md5 check |
 | 16 | NaCl export 730 / 203 / 81 instead of an 80/20 split | OPEN | `export/longrange_export.py: export_nacl` carves the test set from the training part; open item 14 |
-| 17 | Solv@TUM license: CC BY-SA 4.0 `LICENSE` file in the repo, `unknown` in `repro/references.yaml` | OPEN | needs a human decision |
+| 17 | Solv@TUM license | closed | `repro/references.yaml` records CC-BY-SA-4.0 with `verified: false`; share-alike applies to anything derived from it |
 | 18 | The commit of cace-lr-fit's CACE dependency is not recorded | OPEN | open item 9 |
 | 19 | `experiments/protocols/cli.py: build_parser` defaults `--device` to `cuda`, so a protocol step on a CPU-only machine needs `--device cpu` | OPEN | minor; the queue runs the steps on GPU nodes |
-| 20 | `report/aggregate.py: collect` reports every E2 and E4 run as `run name not recognized` | OPEN | cosmetic; the E2 and E4 tables come from `report.cli` |
-| 21 | `test_hdnnp4g_cuda.py::test_wrapper_sigkill_then_restart_on_cuda_resumes` failed once on the box under load (a kill-timing assertion) and passed on rerun | OPEN | timing-sensitive test; not a runbook command |
+| 20 | `report/aggregate.py: collect` and E2 and E4 runs | closed | they are listed under "Runs of other experiments" with the `report.cli` command that builds their tables |
+| 21 | Flaky resume tests | closed | LOREM `kill_then_rerun` polled for a checkpoint that was still being written (fixed in the test); the 4G-HDNNP kill test now kills at a deterministic marker, root cause of the one failure unproven |
+| 22 | The trainers write no checkpoint on SIGTERM; SchNet and PaiNN resume from EMA weights | OPEN | a killed task loses up to one epoch (section 6a); not a code bug |
+| 23 | `mlip-lorem` backward pass in the image | OPEN | one check reported `Failed to find C compiler`; a recheck passed without gcc; add gcc to the `.def` only if a real job reports it (`docs/images.md`) |
+| 24 | NVIDIA license open items for the images | OPEN | Triton's bundled `ptxas`, `cuobjdump` and `nvdisasm`; nvSHMEM and cuSPARSELt in `mlip-lorem` (`docs/images.md`) |
