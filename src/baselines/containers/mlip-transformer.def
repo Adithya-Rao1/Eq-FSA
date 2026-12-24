@@ -1,23 +1,12 @@
-# Singularity 3.7 definition file for the transformer-style MLIP family: fairchem
-# (Equiformer/EquiformerV2). Def-file syntax/sections:
-# https://docs.sylabs.io/guides/3.7/user-guide/definition_files.html
-# Build command: https://docs.sylabs.io/guides/3.7/user-guide/build_a_container.html
-#
-# CityUHK Burgundy facts baked into this file's design (see this project's Burgundy task brief):
-# no sudo anywhere on the cluster (build elsewhere with sudo, SFTP the .sif to $HOME/scratch/),
-# Singularity 3.7 at the fixed path /usr/bin/singularity on compute nodes, no outbound internet
-# from a running job. Code at src/baselines/codebases/fairchem is added as a git submodule by a
-# sibling agent on another branch -- not present in this worktree, referenced here only by the
-# path it is documented to land at.
+# Singularity definition of the transformer MLIP baseline image: fairchem-core (EquiformerV2) on torch 2.5.0 (cu124 wheel) with PyG prebuilt extension wheels; pins mirror the Lambda box venv mlip-transformer.
 
 Bootstrap: docker
-From: nvcr.io/nvidia/pytorch:24.08-py3
-# Same base-image pin as the other 3 images, same reason (don't fight the NGC image's own
-# CUDA-matched torch build) -- independently pinned/isolated from them otherwise; fairchem's
-# Equiformer/EquiformerV2 stack is the only thing that needs to be internally consistent here.
+From: python:3.10-slim-bookworm
 
 %post
     set -eu
+
+    pip install --no-cache-dir "torch==2.5.0+cu124" --index-url https://download.pytorch.org/whl/cu124 --extra-index-url https://pypi.org/simple
 
     pip install --no-cache-dir \
         numpy==1.26.4 \
@@ -29,24 +18,10 @@ From: nvcr.io/nvidia/pytorch:24.08-py3
         torch-geometric==2.6.1 \
         fairchem-core==1.2.0
 
-    # fairchem-core==1.2.0 imports packages it does not declare as dependencies. Found by installing it in a clean environment:
-    #  - torch_geometric        (listed above);
-    #  - torch_scatter, torch_sparse, torch_cluster: compiled PyG extensions, imported eagerly because fairchem's setup_imports loads
-    #    every model file (DimeNet++ needs torch_sparse, the non-periodic graph path needs torch_cluster);
-    #  - scipy<1.15: fairchem uses scipy.special.sph_harm, removed in newer SciPy (pinned above).
-    # The three extensions are built from source against THIS image's torch rather than installed from PyG's prebuilt wheels, because
-    # the NGC torch is a pre-release 2.5 build whose ABI the wheels were not built for. UNTESTED: this block has not been built (the
-    # local checks used the prebuilt CPU wheels against torch 2.5.1). TORCH_CUDA_ARCH_LIST covers the Burgundy GPUs: V100=7.0,
-    # A100=8.0, A40=8.6. If this step fails, fall back to the wheel index for torch 2.5.0 + cu124.
-    export FORCE_CUDA=1
-    export TORCH_CUDA_ARCH_LIST="7.0;8.0;8.6"
-    pip install --no-cache-dir --no-build-isolation torch-scatter torch-sparse torch-cluster
+    # fairchem-core 1.2.0 imports these without declaring them; PyG wheels built for torch 2.5.0+cu124
+    pip install --no-cache-dir torch-scatter==2.1.2 torch-sparse==0.6.18 torch-cluster==1.6.3 \
+        -f https://data.pyg.org/whl/torch-2.5.0+cu124.html
 
-    # ---- this project's own package (src/baselines) -------------------------------------------
-    # Not installed here -- see mlip-legacy.def's %post comment for the full rationale.
-
-    # ---- image digest: build-time placeholder only --------------------------------------------
-    # See mlip-legacy.def's %post comment for the full timing-order explanation.
     mkdir -p /opt
     echo "UNVERIFIED-BUILD" > /opt/image_digest.txt
 
@@ -59,10 +34,10 @@ From: nvcr.io/nvidia/pytorch:24.08-py3
 %labels
     Project EqFSA
     Family mlip-transformer
-    Contains fairchem-core-1.2.0
+    Contains fairchem-core-1.2.0 torch-2.5.0+cu124 torch-scatter-2.1.2 torch-sparse-0.6.18 torch-cluster-1.6.3
 
 %help
-    EqFSA baseline container: fairchem (Equiformer / EquiformerV2).
+    EqFSA baseline container: fairchem (EquiformerV2).
     Run via (never submitted automatically -- always a printed/handed-off command, per this
     project's standing rule):
         singularity exec --nv --bind <repo>:/work --bind <image>.sif.sha256:/opt/image_digest.txt:ro \
