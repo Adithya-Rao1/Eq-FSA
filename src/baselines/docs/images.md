@@ -55,10 +55,10 @@ Imports and a tiny real GPU pass per image:
 | mlip-mpnn | nequip, allegro, mace, baselines nequip and mace wrappers, export_splits | MACE (2 interactions) energy and forces on H2O on GPU, finite |
 | mlip-transformer | fairchem.core, baselines.trainers.fairchem_wrapper, torch_geometric, torch_scatter, torch_sparse, torch_cluster | torch_scatter, torch_cluster radius_graph and torch_sparse on GPU with backward; EquiformerV2Backbone imports |
 | mlip-lode | featomic.torch, torchpme, metatensor.torch, metatomic.torch, lode wrapper | torch-pme Ewald energy and gradient on GPU, finite |
-| mlip-lorem | metatrain lorem, torchpme, metatomic_ase, lorem wrapper | forward passes; backward FAILS, see below |
+| mlip-lorem | metatrain lorem, torchpme, metatomic_ase, lorem wrapper | forward passes; backward passes in a recheck, see below |
 | mlip-classical | openmm, openff.toolkit, openmmforcefields, rdkit, ase, baselines.classical.run | AM1-BCC charges for ethanol (antechamber, sqm) |
 
-`mlip-lorem` backward pass: torch 2.14 routes the backward of the Ewald test through a Triton kernel that needs a C compiler, and the slim base has no gcc (`RuntimeError: Failed to find C compiler`). The box venv works because the host has gcc. Not changed here; installing gcc into the image or setting `CC` is the decision for the LOREM owner.
+`mlip-lorem` backward pass: one earlier check failed with `Failed to find C compiler` (torch 2.14 routes some backward kernels through Triton). A recheck with `--nv --no-home --cleanenv` did not reproduce it: a `torch.compile` backward and a torch-pme Ewald backward both passed in the image without gcc. With `--no-home` torch cannot create its kernel and Inductor cache under the read-only home, so set `TORCHINDUCTOR_CACHE_DIR` and `TRITON_CACHE_DIR` to a writable path. If the first real LOREM job reports the compiler error, add `gcc` and `libc6-dev` to `mlip-lorem.def` and rebuild.
 
 `test_image_digest_real.py` with `EQFSA_REAL_SIF` set to `mlip-transformer.sif` and to `mlip-legacy.sif`: 5 passed each (the container prints the sidecar digest, not `UNVERIFIED-BUILD`).
 
