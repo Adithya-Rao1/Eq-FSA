@@ -17,7 +17,9 @@ Scope is `EXPERIMENTS.md` (experiments E1-E5, long-range baselines, charge handl
 
 ## 0. Start here (orchestrator briefing)
 
-**Project.** Eq-FSA is an equivariant ML interatomic potential with a global (reciprocal-space) channel. Before it is finished, we build a reproducible benchmark of baselines so the identical experiments can be rerun with Eq-FSA. The paper has no MD. This plan adds long-range and solvation baselines on top of the finished standard-benchmark baselines.
+**Project.** Eq-FSA is an equivariant ML interatomic potential with a global (reciprocal-space) channel. Before it is finished, we build a reproducible benchmark of baselines so the identical experiments can be rerun with Eq-FSA.
+
+The paper has no MD. This plan adds long-range and solvation baselines on top of the finished standard-benchmark baselines.
 
 **Repo and branch.** `https://github.com/Adithya-Rao1/Eq-FSA`, work under `src/baselines/`, base branch `new/baselines`, integration branch `new/longrange`. Never push; commit only on your own worktree branch.
 
@@ -114,7 +116,8 @@ Local, CPU, seconds (tiny synthetic tensors only, per CLAUDE.md):
 | L12 | docs lint: every public function appears in its module doc; no file above the size limit |
 
 Reproduction gates G1-G7 (run by the `baselines.repro.gate` module; collaborator on the cluster). A gate checks that our pipeline reproduces a reference; it is a diagnostic for our own code, is never run inside a campaign or training job, and never removes an experiment or a model.
-Reference values are in `repro/references.yaml` with a verified flag; an unverified reference is reported, not blocking. Tolerances are in `repro/checks/tolerances.py` (proposed unless marked plan default).
+- Reference values are in `repro/references.yaml` with a verified flag; an unverified reference is reported, not blocking.
+- Tolerances are in `repro/checks/tolerances.py` (proposed unless marked plan default).
 
 | Id | Reproduce | Reference | Pass rule and default tolerance |
 |---|---|---|---|
@@ -126,7 +129,14 @@ Reference values are in `repro/references.yaml` with a verified flag; an unverif
 | G6 | FreeSolv: bundled GAFF MAE and RMSE recomputed from the file; one standard GNN on the random split | file; MoleculeNet protocol | GAFF recomputed to 1e-9 relative (plan default, FAIL on a miss); GNN RMSE in the band 0.6 to 2.0 kcal/mol, proposed |
 | G7 | six baselines on QM9 and rMD17 aspirin, rerun after a refactor | `repro/g7_baselines/` (5-epoch seed-0 runs) | no test MAE more than 5% above the baseline (proposed from measured rerun noise); a miss is FAIL |
 
-Verdicts: PASS (exit 0); FAIL (exit 1: an integrity check broke, e.g. the evaluator disagrees with itself or a refactor regressed); DEVIATES (exit 4: a miss against a reference); REFUSED (exit 3: unusable input or an unverified reference); exit 2 is a usage error. A miss is investigated, not acted on automatically: the report lists possible reasons (recipe, split or structures, units, unpublished hyperparameters, a reference that is hard to reproduce) and a comparability class of the reference. A comparison that is clearly apples to oranges (4G-HDNNP on a random test split against the paper's DFT-optimized structures) is not a failure: the experiment runs as our own, stated as applied to this domain. A FAIL stops that model and data-set pair until the report has been read; it is never a reason to drop it.
+Verdicts:
+- PASS (exit 0).
+- FAIL (exit 1): an integrity check broke, e.g. the evaluator disagrees with itself or a refactor regressed.
+- DEVIATES (exit 4): a miss against a reference.
+- REFUSED (exit 3): unusable input or an unverified reference; exit 2 is a usage error.
+- A miss is investigated, not acted on automatically: the report lists possible reasons (recipe, split or structures, units, unpublished hyperparameters, a reference that is hard to reproduce) and a comparability class of the reference.
+- A clearly apples-to-oranges comparison (4G-HDNNP on a random test split against the paper's DFT-optimized structures) is not a failure: the experiment runs as our own, stated as applied to this domain.
+- A FAIL stops that model and data-set pair until the report has been read; it is never a reason to drop it.
 
 ## 6. Waves
 
@@ -222,11 +232,11 @@ Done when: <PASS when column>. Report PASS or FAIL per check with the command an
 
 ## 8. Open items
 
-A. Caps for MD22 and SPICE (provisional in `config/caps.yaml`).
-B. Epoch counts and hyperparameters per family (set by the tuning phase); the G1 published recipe is not coded.
-C. Gate tolerances marked proposed in section 5; the G6 GNN band is a proposal (MoleculeNet Table 8 read: GNN test RMSE 1.15 to 1.63 kcal/mol).
-D. Whether the ORCA 6 license exists (COSMO-RS and xtb stay deferred).
-E. Licenses not yet verified: MD22, rMD17, the SPICE data record, fairchem, RSA paper text.
-F. G3 needs an evaluator for the shipped CACE checkpoints.
+- A. Caps for MD22 and SPICE (provisional in `config/caps.yaml`).
+- B. Epoch counts and hyperparameters per family (set by the tuning phase); the G1 published recipe is not coded.
+- C. Gate tolerances marked proposed in section 5; the G6 GNN band is a proposal (MoleculeNet Table 8 read: GNN test RMSE 1.15 to 1.63 kcal/mol).
+- D. Whether the ORCA 6 license exists (COSMO-RS and xtb stay deferred).
+- E. Licenses not yet verified: MD22, rMD17, the SPICE data record, fairchem, RSA paper text.
+- F. G3 needs an evaluator for the shipped CACE checkpoints.
 G. Real-cluster checks: Slurm requeue and walltime signal, images, digest bind.
 H. E3 and E5 are deferred.

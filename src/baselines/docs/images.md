@@ -30,7 +30,8 @@ cd $SCRATCH_ROOT && apptainer exec --nv --no-home --cleanenv <image>.sif python 
 | mlip-mpnn | python:3.10-slim-bookworm | 3,252,518,912 | 171 s | 005faa13cadedc657589ac9f824431989fd13130129e5c8021345b6ce769a774 |
 | mlip-transformer | python:3.10-slim-bookworm | 3,414,654,976 | 213 s | 4e0504db19f9967f011042d714d7763998ab867630795afc6affaa8be07c4c21 |
 
-- Build time covers build, hashing and the import smoke test of `build_and_verify.sh`. Each `.sif.sha256` sidecar holds the bare hex digest; a job binds it over `/opt/image_digest.txt`. Total 17,915,125,760 bytes (16.7 GiB).
+- Build time covers build, hashing and the import smoke test of `build_and_verify.sh`. Each `.sif.sha256` sidecar holds the bare hex digest; a job binds it over `/opt/image_digest.txt`.
+- Total 17,915,125,760 bytes (16.7 GiB).
 - `mlip-legacy`, `mlip-mpnn` and `mlip-transformer` are built on `python:3.10-slim-bookworm` with `torch==2.5.0+cu124` wheels.
 - `mlip-transformer` takes torch-scatter 2.1.2, torch-sparse 0.6.18 and torch-cluster 1.6.3 from the PyG prebuilt wheel index for torch 2.5.0+cu124 instead of a source build.
 

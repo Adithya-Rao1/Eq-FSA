@@ -17,7 +17,8 @@ Verified and pending:
   - SPICE boron molecules: boron is outside the GAFF2 organic element set.
 - Need to run on Slurm cluster: the sbatch templates, the submit scripts and `--fakeroot` image builds. The built-in
   partition defaults (`gpu_a40-test`, `stingy`) do not exist or are reserved there, so always pass `--gpu-partition` and `--cpu-partition`. Need the `.err` files (see "Troubleshooting").
-- Failed on the first server: MACE and EquiformerV2 ran out of GPU memory on the 22 GiB A10 (24 GB card) for MD22 Ac-Ala3-NHMe and SPICE. The batch sizes that ran out of memory were the defaults, MACE 32 (train and validation) and EquiformerV2 8. Lower them with `--batch-size` through `--extra-adapter-args` if the same happens on cluster GPUs. The rMD17 aspirin test in step 5 was not affected.
+- Failed on the first server: MACE and EquiformerV2 ran out of GPU memory on the 22 GiB A10 (24 GB card) for MD22 Ac-Ala3-NHMe and SPICE, at the default batch sizes (MACE 32 for train and validation, EquiformerV2 8).
+- Lower them with `--batch-size` through `--extra-adapter-args` if the same happens on cluster GPUs; the rMD17 aspirin test in step 5 was not affected.
 - Hyperparameters, epochs and per-library loss weights are placeholders. The MACE model's energy did not learn beyond atom counts in one ANI-1x epoch, so we still need to tune these parameters prior to full benchmarks. 
 
 ## 1. Stage the repo
@@ -215,7 +216,7 @@ Notes for these pilot runs:
 ## Troubleshooting
 If something fails, save:
 - the failing job's `$O/logs/*.err` and `.out` (last 60 lines)
-- the output of `sinfo -s`
+- the Slurm partition summary (`sinfo` with the summary flag)
 - the output of the container tool's `--version` (`apptainer` or `singularity`)
 - the output of `check_outputs`.
 

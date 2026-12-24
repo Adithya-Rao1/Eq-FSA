@@ -50,8 +50,10 @@ Effort and risk: small (about 40 lines plus data plumbing); the risk is data plu
 
 Needed by: every E2 set (E2a to E2g) and E1 sets without SMILES. The model reads 55 RDKit descriptors `mol_props` (`utils/calc_props.py:37`, read at `model.py:341`) and an 8-channel bond tensor `edge_feats` (`spice_dataset.py:131-132`, read in `SRAttention`). The contract Batch carries neither.
 
-What exists: both inputs already have a fallback. `calc_rdkit_mol_props_smiles(None)` returns zeros (`calc_props.py:121`), and `build_rdkit_edge_features` sets the "unreliable" channel on every pair when it cannot parse (`spice_dataset.py:141-150`). The conformance adapter feeds exactly that, and the suite passes with it.
-Untested: whether the model trains well on the fallback, and whether a model trained with SMILES copes with it (the dependence is real: 2.2e-2 and 6.8e-4 eV at random initialization).
+What exists: both inputs already have a fallback.
+- `calc_rdkit_mol_props_smiles(None)` returns zeros (`calc_props.py:121`), and `build_rdkit_edge_features` sets the "unreliable" channel on every pair when it cannot parse (`spice_dataset.py:141-150`).
+- The conformance adapter feeds exactly that, and the suite passes with it.
+- Untested: whether the model trains well on the fallback, and whether a model trained with SMILES copes with it (the dependence is real: 2.2e-2 and 6.8e-4 eV at random initialization).
 
 - Smallest change: train and evaluate each benchmark set in the no-SMILES mode by default (same constants everywhere), and make the SMILES path an option, with "SMILES dropout" during SPICE training (replace descriptors and bonds by the fallback with probability about 0.2).
 - Do not build the bond graph from geometry for reactive sets: a covalent-radius graph changes discontinuously along an SN2 path (E2b), which makes the energy discontinuous. For non-reactive molecules a geometry graph is possible (ASE `natural_cutoffs`, breadth-first topological distance) but gives no bond order.
@@ -224,7 +226,6 @@ For the translation sweep (the check that caught the regression), run this in th
 import torch
 from baselines.contract.batch import collate
 from baselines.tests.eqfsa_adapter_stage1 import Stage1Adapter
-
 a = Stage1Adapter(torch.float64)
 g = torch.Generator().manual_seed(1)
 pos = 3.0 + torch.rand(6, 3, generator=g) * 3.0

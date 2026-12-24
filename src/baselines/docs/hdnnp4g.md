@@ -93,9 +93,9 @@ Data (cace-lr-fit c009da6, `fit-4hdnnp-*`): the xyz files carry `energy`, `force
 - NaCl `NaCl.xyz`: 5,000 frames, `charge`, 2,500 x 16 atoms Na8Cl8 and 2,500 x 17 atoms Na9Cl8, charges sum to +1.
 - Au2-MgO-Al `Au-MgO-Al.xyz`: 5,000 frames of 110 atoms, `charge`, pbc T T T, 9.05 x 9.05 x 26.46 A cell, charges sum to 0; the other three sets are non-periodic.
 - The paper counts Ag3 10,019 and organic 11,013 frames; the files have them the other way round (a likely swap in the paper, not resolved).
-Conversion is done by `datasets/ko_sets.py` and `export_ko_*` (see export_cell.md): `energy` to `REF_energy`, `forces` to `REF_forces`, the charge array to `REF_charges`, `total_charge` written, cell and pbc kept; the wrapper reads the export unchanged.
-Split (paper): 90% training, 10% independent test, random; no separate validation set is described (we carve a validation set from training, which the paper does not do; report it).
-Not stated in the paper: split seed, symmetry-function parameters (SI), epoch count, optimizer settings beyond RuNNer defaults.
+- Conversion is done by `datasets/ko_sets.py` and `export_ko_*` (see export_cell.md): `energy` to `REF_energy`, `forces` to `REF_forces`, the charge array to `REF_charges`, `total_charge` written, cell and pbc kept; the wrapper reads the export unchanged.
+- Split (paper): 90% training, 10% independent test, random; no separate validation set is described (we carve a validation set from training, which the paper does not do; report it).
+- Not stated in the paper: split seed, symmetry-function parameters (SI), epoch count, optimizer settings beyond RuNNer defaults.
 
 Numbers in the paper (arXiv 2009.06484, Table I and II; units as printed):
 
