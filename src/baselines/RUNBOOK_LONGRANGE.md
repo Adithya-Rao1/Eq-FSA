@@ -513,7 +513,7 @@ $E sn2_dissimilar_90_10
 $E random_charges_random_80_10_10
 ```
 ```bash
-$E nacl_liquid_mlab_80_20
+$E nacl_liquid_mlab_80_10_10
 ```
 ```bash
 for n in c10 ag3 nacl aumgo; do $E ko_${n}_random_90_10; done
@@ -536,7 +536,7 @@ Expected (train, val, test; measured on the test box with the real files):
 - the six `dimer_<class>_fixed_train_test` folders (CC, CA, PA, CP, PP, AA): 9 / 1 / 3 each
 - `dipeptides_glu_arg_test` and `dipeptides_crosscheck`: 495 / 55 / 50
 - `ko_ag3_random_90_10`: 8921 / 991 / 1101; `ko_aumgo_random_90_10`: 4050 / 450 / 500; `ko_c10_random_90_10`: 8115 / 902 / 1002; `ko_nacl_random_90_10`: 4050 / 450 / 500
-- `nacl_liquid_mlab_80_20`: 730 / 203 / 81 (see open item 14)
+- `nacl_liquid_mlab_80_10_10`: 811 / 101 / 102 (train / val / test of the 1,014 configurations)
 - `random_charges_random_80_10_10`: 800 / 100 / 100
 - `sn2_dissimilar_90_10`: 15325 / 1703 / 1997 (the split removes 975 more training structures that are too close to the test set and leaves 432,709 unused; `split.json` records the counts)
 - `water_random_80_10_10`: 1291 / 159 / 143; `water_rpbe_test_50`: 544 / 60 / 50
@@ -728,26 +728,26 @@ Evaluation against the stored evaluation must match to 1e-6 relative: a miss is 
 ### G4: RSA random charges and liquid NaCl, short range (SR) against long range (LR) at equal receptive field
 Qualitative (decision of 2026-12-23): PASS when the long-range model has the lower force MAE than the short-range model on both data sets. RSA's published numbers are context only (comparability: partly). The four runs are direct commands (6 A cutoff and two message-passing layers: mace-torch 0.3.9 cannot save a model with one layer, so RSA's one-layer setting cannot be matched). MACE is the short-range model and `mace_rsa` the long-range one; `EP` is Adithya's epoch count. Needs the exports of section 5.2.
 ```bash
-for d in random_charges_random_80_10_10 nacl_liquid_mlab_80_20; do srun -p $GPU_PART --gres=gpu:1 -c 8 --mem 40G -t 2-00:00:00 $SING $S/mlip-mpnn.sif python3 -m baselines.trainers.mace_wrapper --data-dir $S/exports/$d --run-dir $S/gates/G4/$d/sr --seed 0 --epochs EP --r-max 6 --num-interactions 2 --batch-size 4; done
+for d in random_charges_random_80_10_10 nacl_liquid_mlab_80_10_10; do srun -p $GPU_PART --gres=gpu:1 -c 8 --mem 40G -t 2-00:00:00 $SING $S/mlip-mpnn.sif python3 -m baselines.trainers.mace_wrapper --data-dir $S/exports/$d --run-dir $S/gates/G4/$d/sr --seed 0 --epochs EP --r-max 6 --num-interactions 2 --batch-size 4; done
 ```
 ```bash
-for d in random_charges_random_80_10_10 nacl_liquid_mlab_80_20; do srun -p $GPU_PART --gres=gpu:1 -c 8 --mem 40G -t 2-00:00:00 $SING $S/mlip-mpnn.sif python3 -m baselines.trainers.mace_rsa --data-dir $S/exports/$d --run-dir $S/gates/G4/$d/lr --seed 0 --epochs EP --r-max 6 --num-interactions 2 --batch-size 4; done
+for d in random_charges_random_80_10_10 nacl_liquid_mlab_80_10_10; do srun -p $GPU_PART --gres=gpu:1 -c 8 --mem 40G -t 2-00:00:00 $SING $S/mlip-mpnn.sif python3 -m baselines.trainers.mace_rsa --data-dir $S/exports/$d --run-dir $S/gates/G4/$d/lr --seed 0 --epochs EP --r-max 6 --num-interactions 2 --batch-size 4; done
 ```
 Evaluate (writes `metrics.json` next to each model):
 ```bash
-for d in random_charges_random_80_10_10 nacl_liquid_mlab_80_20; do $SING $S/mlip-mpnn.sif python3 -m baselines.evaluation.run_eval --model mace --data-dir $S/exports/$d --run-dir $S/gates/G4/$d/sr --out $S/gates/G4/$d/sr/metrics.json --seed 0; done
+for d in random_charges_random_80_10_10 nacl_liquid_mlab_80_10_10; do $SING $S/mlip-mpnn.sif python3 -m baselines.evaluation.run_eval --model mace --data-dir $S/exports/$d --run-dir $S/gates/G4/$d/sr --out $S/gates/G4/$d/sr/metrics.json --seed 0; done
 ```
 ```bash
-for d in random_charges_random_80_10_10 nacl_liquid_mlab_80_20; do $SING $S/mlip-mpnn.sif python3 -m baselines.slurm.addon_eval --model mace_rsa --data-dir $S/exports/$d --run-dir $S/gates/G4/$d/lr --out $S/gates/G4/$d/lr/metrics.json --seed 0; done
+for d in random_charges_random_80_10_10 nacl_liquid_mlab_80_10_10; do $SING $S/mlip-mpnn.sif python3 -m baselines.slurm.addon_eval --model mace_rsa --data-dir $S/exports/$d --run-dir $S/gates/G4/$d/lr --out $S/gates/G4/$d/lr/metrics.json --seed 0; done
 ```
 The gate takes the folder that holds `sr/` and `lr/`:
 ```bash
 python3 -m baselines.repro.gate G4 --run-dir $S/gates/G4/random_charges_random_80_10_10 --out $S/gates/G4_random_charges.json
 ```
 ```bash
-python3 -m baselines.repro.gate G4 --run-dir $S/gates/G4/nacl_liquid_mlab_80_20 --out $S/gates/G4_nacl.json
+python3 -m baselines.repro.gate G4 --run-dir $S/gates/G4/nacl_liquid_mlab_80_10_10 --out $S/gates/G4_nacl.json
 ```
-Expected: exit 0 with `LR` below `SR` force MAE in both reports. If LR is not below SR the exit is 4 (DEVIATES): read the possible reasons; it does not remove RSA from E2. The NaCl test set has about 81 frames, so its force MAE carries a sampling noise of several percent. RSA's own values (NaCl SR 175.1 and LR 141.9 meV/A) are in `references.yaml` for context only.
+Expected: exit 0 with `LR` below `SR` force MAE in both reports. If LR is not below SR the exit is 4 (DEVIATES): read the possible reasons; it does not remove RSA from E2. The NaCl test set has 102 frames, so its force MAE carries a sampling noise of several percent. RSA's own values (NaCl SR 175.1 and LR 141.9 meV/A) are in `references.yaml` for context only.
 
 ### G5: 4G-HDNNP on the Ko et al. set (apples to oranges; the references are unverified, so the gate is REFUSED and does not block)
 Needs `ko_c10_random_90_10` (section 5.2). The paper's errors are on DFT-optimized structures; ours are on a random 90/10 split of all frames, so a number far from the paper is not a failure: the experiment runs as our own, applied to this domain. The launcher passes `--device cuda` for queue runs (job class: 1 GPU, 8 CPUs, 32 GB, two days; all placeholders). A direct run passes it itself. The walltime of the GPU run is not measured: time this one run before queueing E2e (open item 8).
@@ -1097,7 +1097,7 @@ Save for any report: the last 60 lines of the log, the queue `status` line of se
 | 11 | E2h (phosphorene exfoliation) is dropped unless Adithya supplies the paper's source data; SN2 uses the whole data set including fragments and all halogens; G4 is qualitative | Adithya | nothing now |
 | 12 | Licenses unknown or unverified: MD22, rMD17, the SPICE data record, fairchem, Ewald-MP code (Hippocratic 3.0, nothing copied), RSA paper text; Solv@TUM carries a CC BY-SA 4.0 `LICENSE` file but `references.yaml` says unknown; ORCA 6 and openCOSMO-RS (deferred) | Adithya | section 3.0 stop lines |
 | 13 | SPICE and MD22 caps are provisional (`config/caps.yaml`); the E2 exports have no cap flags; the cost of scoring 20,000 test frames per model is unmeasured; the SPICE file on the test box (37,485,904,252 bytes) is not the size of `SPICE-2.0.1.hdf5` (37,479,271,148) | Adithya | section 3.5 md5 check |
-| 14 | Liquid NaCl: the registry names an 80/20 split, but the export gives 730 / 203 / 81 (train / val / test; the test set is carved from the training part) | Adithya | decide whether to keep it |
+| 14 | Liquid NaCl split | closed | 80/10/10 by decision of Adithya: 811 / 101 / 102, the same ratios as water and random charges |
 | 15 | Solv@TUM solvent holdout with seeds 3 and 4 picks the same test solvents (accepted; report it with E4) | Adithya | nothing now |
 | 16 | The walltime signal and the Slurm requeue have never run (section 6b); resume of the add-ons and standalone models through the queue has not run (6c) | collaborator | section 6; **REPORT PASS/FAIL** |
 | 17 | Same open items as `RUNBOOK_FULL.md` section 10 that still apply: per-partition limits, MACE energy weight, NequIP energy-only QM9 rescale, classical force fields on SPICE (not scheduled) | Adithya | nothing now |
@@ -1197,7 +1197,7 @@ Closed gaps stay in the table with what closed them; open ones name the module a
 | 13 | Images on the cluster | OPEN | built on the test box; the cluster needs the six `.sif` files copied in or rebuilt (section 2) |
 | 14 | Walltime signal and `scontrol requeue` | OPEN, partially simulated | section 6b, including the six things only real Slurm can answer |
 | 15 | SPICE file on the box is 37,485,904,252 bytes, not the 37,479,271,148 of SPICE-2.0.1 | OPEN | section 3.5 md5 check |
-| 16 | NaCl export 730 / 203 / 81 instead of an 80/20 split | OPEN | `export/longrange_export.py: export_nacl` carves the test set from the training part; open item 14 |
+| 16 | NaCl export 730 / 203 / 81 instead of an 80/10/10 split | closed | `datasets/vasp_mlab.py: MLAB_SPLIT` is now 101 validation and 102 test configurations; the export no longer carves anything from the training part |
 | 17 | Solv@TUM license | closed | `repro/references.yaml` records CC-BY-SA-4.0 with `verified: false`; share-alike applies to anything derived from it |
 | 18 | The commit of cace-lr-fit's CACE dependency is not recorded | OPEN | open item 9 |
 | 19 | `experiments/protocols/cli.py: build_parser` defaults `--device` to `cuda`, so a protocol step on a CPU-only machine needs `--device cpu` | OPEN | minor; the queue runs the steps on GPU nodes |

@@ -9,7 +9,7 @@ import numpy as np
 from baselines.datasets.water import SplitConfig, split_labeled, check_frame_count, checked_path
 
 MLAB_REL = "longrange/e2d/ML_AB_NaCl_liquid"
-MLAB_SPLIT = SplitConfig(n_val=203, n_test=0, seed=0)
+MLAB_SPLIT = SplitConfig(n_val=101, n_test=102, seed=0)
 CONFIG_MARK = "Configuration num."
 SECTION_RULE = "-" * 10
 BLOCK_RULES = ("=", "*")

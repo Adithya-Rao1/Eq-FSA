@@ -132,7 +132,7 @@ E2A_SETS = tuple(DatasetSpec(f"dimer_{cls}", "fixed_train_test", "gpu_small", "E
                  for i, cls in DIMER_CLASSES.items())
 E2B = DatasetSpec("sn2", "dissimilar_90_10", "gpu_large", "E2b", ("longrange/e2b/sn2_reactions.npz",), charge_varies=True)
 E2C = DatasetSpec("random_charges", "random_80_10_10", "gpu_medium", "E2c", ("longrange/e2c_random_charge/random_charge.xyz",))
-E2D = DatasetSpec("nacl_liquid", "mlab_80_20", "gpu_medium", "E2d", ("longrange/e2d/ML_AB_NaCl_liquid",), True)
+E2D = DatasetSpec("nacl_liquid", "mlab_80_10_10", "gpu_medium", "E2d", ("longrange/e2d/ML_AB_NaCl_liquid",), True)
 E2E_SETS = (*(DatasetSpec(k, "random_90_10", "gpu_medium", "E2e", (f"{_KO}/{f}",), False, varies, provides=(CHARGE_LABEL,)) for k, f, _, varies in KO_SETS),
             DatasetSpec("ko_aumgo", "random_90_10", "gpu_medium", "E2e", (f"{_KO}/Au-MgO-Al.xyz",), True, provides=(CHARGE_LABEL,)))
 E2F_SETS = (DatasetSpec("water", "random_80_10_10", "gpu_medium", "E2f", ("longrange/e2f_water/water.xyz",), True),

@@ -18,7 +18,7 @@ from baselines.export import longrange_export as lx  # noqa: E402
 
 EXPECTED = {
     "dimer_CC_fixed_train_test", "dimer_CA_fixed_train_test", "dimer_PA_fixed_train_test", "dimer_CP_fixed_train_test", "dimer_PP_fixed_train_test",
-    "dimer_AA_fixed_train_test", "sn2_dissimilar_90_10", "random_charges_random_80_10_10", "nacl_liquid_mlab_80_20", "ko_c10_random_90_10",
+    "dimer_AA_fixed_train_test", "sn2_dissimilar_90_10", "random_charges_random_80_10_10", "nacl_liquid_mlab_80_10_10", "ko_c10_random_90_10",
     "ko_ag3_random_90_10", "ko_nacl_random_90_10", "ko_aumgo_random_90_10", "water_random_80_10_10", "water_rpbe_test_50", "dipeptides_glu_arg_test",
     "dipeptides_crosscheck",
 }
@@ -51,7 +51,7 @@ def test_unknown_name_and_no_name_fail(tmp_path, capsys):
 @pytest.mark.parametrize("name, func, check", [
     ("sn2_dissimilar_90_10", "export_sn2", lambda a, k: a[0].endswith("longrange/e2b/sn2_reactions.npz")),
     ("random_charges_random_80_10_10", "export_random_charges", lambda a, k: a[0].endswith("longrange/e2c_random_charge/random_charge.xyz")),
-    ("nacl_liquid_mlab_80_20", "export_nacl", lambda a, k: True),
+    ("nacl_liquid_mlab_80_10_10", "export_nacl", lambda a, k: True),
     ("water_random_80_10_10", "export_water", lambda a, k: True),
     ("water_rpbe_test_50", "export_water_rpbe", lambda a, k: True),
     ("dipeptides_glu_arg_test", "export_dipeptides_spice", lambda a, k: True),
