@@ -6,7 +6,7 @@ Check before running:
 - Slurm
 - `apptainer` or `singularity` on the compute nodes.
 - For the partitions, use `gpu_v100s` for GPU jobs (5-day limit, one node idle) and `tiny` for CPU jobs (5-day limit, two idle nodes, and `batch` fully allocated). `gpu_a100` is the fallback. The commands below set these as the shell variables `GPU_PART` and `CPU_PART`, so change them there if you use other partitions.
-- Pass `--time` with `tiny` (the renderer uses default walltimes for the partitions in `campaign.py`).
+- Pass `--time` with `tiny` (the renderer uses default walltimes for the partitions in `jobs.py`).
 - All data, images or outputs stored inside `$HOME/scratch`.
 
 Verified and pending (2026-11-11):
@@ -56,7 +56,7 @@ cd $HOME/scratch/Eq-FSA/src
 CT=$(command -v apptainer || command -v singularity)
 B="--bind $HOME/scratch:$HOME/scratch --bind $HOME/scratch/Eq-FSA:/repo:ro"
 for spec in "mlip-mpnn:test_export.py test_evaluate.py test_run_eval.py test_mace_wrapper.py test_nequip_wrapper.py test_campaign.py test_slurm_launch.py test_check_outputs.py test_run_local.py test_units.py" \
-            "mlip-legacy:test_schnetpack_wrapper.py test_dataset_loaders.py test_split_gaps.py" "mlip-transformer:test_fairchem_wrapper.py" "mlip-classical:test_classical.py"; do
+            "mlip-legacy:test_schnetpack_wrapper.py test_dataset_qm9.py test_dataset_rmd17.py test_dataset_md22.py test_dataset_ani1x.py test_dataset_units_check.py test_split_gaps.py" "mlip-transformer:test_fairchem_wrapper.py" "mlip-classical:test_classical.py test_classical_evaluate.py"; do
   img=${spec%%:*}; files=${spec#*:}; paths=""; for f in $files; do paths="$paths baselines/tests/$f"; done
   echo "== $img"; $CT exec $B --env PYTHONPATH=/repo/src $HOME/scratch/$img.sif python -m pytest $paths -q -p no:cacheprovider 2>&1 | tail -3
 done

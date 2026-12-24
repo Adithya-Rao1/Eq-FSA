@@ -65,7 +65,7 @@ Same loop as `RUNBOOK.md` step 4, with the new test files. Run **one file at a t
 CT=$(command -v apptainer || command -v singularity)
 B="--bind $S:$S --bind $S/Eq-FSA:/repo:ro"
 for spec in "mlip-mpnn:test_export test_evaluate test_run_eval test_mace_wrapper test_nequip_wrapper test_campaign test_campaign_scale test_slurm_launch test_check_outputs test_run_local test_units test_taskqueue_worker test_queue_campaign test_aggregate test_tuning test_estimate test_ckpt_guard test_qm9_exclusion" \
-            "mlip-legacy:test_schnetpack_wrapper test_dataset_loaders test_split_gaps" "mlip-transformer:test_fairchem_wrapper" "mlip-classical:test_classical"; do
+            "mlip-legacy:test_schnetpack_wrapper test_dataset_qm9 test_dataset_rmd17 test_dataset_md22 test_dataset_ani1x test_dataset_units_check test_split_gaps" "mlip-transformer:test_fairchem_wrapper" "mlip-classical:test_classical test_classical_evaluate"; do
   img=${spec%%:*}; for f in ${spec#*:}; do
     printf "%-28s" $f; $CT exec $B --env PYTHONPATH=/repo/src $S/$img.sif python -m pytest /repo/src/baselines/tests/$f.py -q -p no:cacheprovider 2>&1 | tail -1
   done

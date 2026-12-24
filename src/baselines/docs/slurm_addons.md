@@ -19,7 +19,7 @@ The standalone baselines 4G-HDNNP, LODE and LOREM (`slurm/standalone.py`; images
 | `build_calculator` | `evaluation/run_eval.py:22` | calculator of a finished run, add-on models through their glue module's `load_calculator` |
 | `provenance` | `evaluation/run_eval.py:101` | provenance block from a data checksum and a config, shared by `run_eval` and the E4 heads |
 | `dataset_checksum` | `trainers/solvation_head.py:265` | sha256 of SMILES, targets and split indices of an E4 run |
-| `task_priority` | `slurm/campaign.py:301` | queue priority, E4 heads at `E4_PRIORITY + seed` |
+| `task_priority` | `slurm/campaign.py:72` | queue priority, E4 heads at `E4_PRIORITY + seed` |
 | `points` | `slurm/addon_grids.py:19` | one-at-a-time add-on grid points (LES sigma and dl, RSA k cutoff and hidden, Ewald n_rbf, k cutoff, n_shells; batch size in the full scope) |
 | `final_files` | `slurm/output_rules.py:15` | final model files of a finished add-on or head run |
 | `provenance_problems` | `slurm/output_rules.py:28` | missing keys of the provenance block |

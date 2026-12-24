@@ -433,14 +433,14 @@ Run **one file at a time** inside the image whose libraries the file needs; the 
 ```bash
 cd $S/Eq-FSA/src; B="--bind $S:$S --bind $S/Eq-FSA:/repo:ro"
 ```
-mlip-mpnn (91 files):
+mlip-mpnn (90 files):
 ```bash
-for f in test_adapter_checkpoint_rng test_aggregate test_campaign test_campaign_scale test_caps test_charge_export test_check_outputs test_ckpt_guard test_contract test_dataset_loading test_dimers test_dissimilar_split test_docs_and_size test_env_manifest test_eqfsa_conformance test_eqfsa_stub test_estimate test_evaluate test_ewald_mp test_experiments_registry test_experiments_run test_export test_export_cell test_freesolv_splits test_gaff_column test_gate test_gate_deviates test_gate_selftest test_hdnnp4g test_hdnnp4g_cuda test_hdnnp4g_naive test_hdnnp4g_wrapper test_ko_sets test_les test_longrange_cli test_longrange_export test_lr_kernels test_lr_kernels_naive test_mace_ewald test_mace_les test_mace_rsa test_mace_wrapper test_md_metrics test_nequip_wrapper test_protocol_binding_curve test_protocol_cutoff_sweep test_protocol_dipeptide test_protocol_learning_curve test_protocol_schema test_protocol_sn2 test_protocols_cli test_provenance_block test_qm9_exclusion test_queue_campaign test_random_charges test_references test_report_cli test_report_e2_tables test_report_e4_tables test_report_figures test_report_reader test_repro_specs test_rsa test_run_eval test_run_eval_train_fraction test_run_local test_schema test_slurm_launch test_sn2 test_solvation_allegro test_solvation_head test_solvation_mace test_solvation_nequip test_solvtum_splits test_spice_dipeptides test_spice_empty_groups test_splits test_standalone_docs test_taskqueue_worker test_train_fraction test_tuning test_units test_vasp_mlab test_water test_standalone_launch test_standalone_registry test_standalone_wiring test_addons_check_outputs test_addons_hparams test_addons_launch test_e2_campaign; do printf "%-30s" $f; $CT exec $B --env PYTHONPATH=/repo/src $S/mlip-mpnn.sif python -m pytest /repo/src/baselines/tests/$f.py -q -p no:cacheprovider 2>&1 | tail -n 1; done
+for f in test_addons_check_outputs test_addons_hparams test_addons_launch test_aggregate test_campaign test_campaign_scale test_caps test_charge_export test_check_outputs test_ckpt_guard test_contract test_dataset_loading test_dimers test_dissimilar_split test_docs_and_size test_e2_campaign test_env_manifest test_env_manifest_write test_eqfsa_conformance test_eqfsa_stub test_estimate test_evaluate test_ewald_mp test_experiments_registry test_experiments_run test_export test_export_cell test_freesolv_splits test_gaff_column test_gate test_gate_deviates test_gate_selftest test_hdnnp4g test_hdnnp4g_cuda test_hdnnp4g_naive test_hdnnp4g_wrapper test_ko_sets test_les test_longrange_cli test_longrange_export test_lr_kernels test_lr_kernels_naive test_mace_ewald test_mace_les test_mace_rsa test_mace_wrapper test_nequip_wrapper test_protocol_binding_curve test_protocol_cutoff_sweep test_protocol_dipeptide test_protocol_learning_curve test_protocol_schema test_protocol_sn2 test_protocols_cli test_provenance_block test_qm9_exclusion test_queue_campaign test_random_charges test_references test_report_cli test_report_e2_tables test_report_e4_tables test_report_figures test_report_reader test_repro_specs test_rsa test_run_eval test_run_eval_train_fraction test_run_local test_seeding test_slurm_launch test_sn2 test_solvation_allegro test_solvation_head test_solvation_mace test_solvation_nequip test_solvtum_splits test_spice_dipeptides test_spice_empty_groups test_splits test_standalone_docs test_standalone_launch test_standalone_registry test_standalone_wiring test_taskqueue_worker test_train_fraction test_tuning test_units test_vasp_mlab test_water; do printf "%-30s" $f; $CT exec $B --env PYTHONPATH=/repo/src $S/mlip-mpnn.sif python -m pytest /repo/src/baselines/tests/$f.py -q -p no:cacheprovider 2>&1 | tail -n 1; done
 ```
 
-mlip-legacy (11 files):
+mlip-legacy (15 files):
 ```bash
-for f in test_schnetpack_wrapper test_dataset_loaders test_split_gaps test_charge_embed test_painn_les test_painn_rsa test_painn_ewald test_solvation_schnet test_solvation_painn test_spk_database_cell test_train_fraction_runs; do printf "%-30s" $f; $CT exec $B --env PYTHONPATH=/repo/src $S/mlip-legacy.sif python -m pytest /repo/src/baselines/tests/$f.py -q -p no:cacheprovider 2>&1 | tail -n 1; done
+for f in test_schnetpack_wrapper test_dataset_qm9 test_dataset_rmd17 test_dataset_md22 test_dataset_ani1x test_dataset_units_check test_split_gaps test_charge_embed test_painn_les test_painn_rsa test_painn_ewald test_solvation_schnet test_solvation_painn test_spk_database_cell test_train_fraction_runs; do printf "%-30s" $f; $CT exec $B --env PYTHONPATH=/repo/src $S/mlip-legacy.sif python -m pytest /repo/src/baselines/tests/$f.py -q -p no:cacheprovider 2>&1 | tail -n 1; done
 ```
 
 mlip-transformer (2 files):
@@ -448,9 +448,9 @@ mlip-transformer (2 files):
 for f in test_fairchem_wrapper test_solvation_equiformer; do printf "%-30s" $f; $CT exec $B --env PYTHONPATH=/repo/src $S/mlip-transformer.sif python -m pytest /repo/src/baselines/tests/$f.py -q -p no:cacheprovider 2>&1 | tail -n 1; done
 ```
 
-mlip-classical (1 files):
+mlip-classical (2 files):
 ```bash
-for f in test_classical; do printf "%-30s" $f; $CT exec $B --env PYTHONPATH=/repo/src $S/mlip-classical.sif python -m pytest /repo/src/baselines/tests/$f.py -q -p no:cacheprovider 2>&1 | tail -n 1; done
+for f in test_classical test_classical_evaluate; do printf "%-30s" $f; $CT exec $B --env PYTHONPATH=/repo/src $S/mlip-classical.sif python -m pytest /repo/src/baselines/tests/$f.py -q -p no:cacheprovider 2>&1 | tail -n 1; done
 ```
 
 mlip-lode (3 files):

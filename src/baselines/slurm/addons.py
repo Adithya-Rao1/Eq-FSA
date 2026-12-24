@@ -63,7 +63,7 @@ def solvation_commands(model: str, run_dir: str, dataset: str, split_kind: str, 
 
 
 def expand_e4(seeds: tuple[int, ...], models: tuple[str, ...] | None, datasets: tuple[str, ...] | None, pilot: bool, gpu_partition: str | None):
-    from baselines.slurm.campaign import PARTITION, Job
+    from baselines.slurm.jobs import PARTITION, Job
 
     gpu = lambda kind: gpu_partition or PARTITION[kind]  # noqa: E731
     jobs = []

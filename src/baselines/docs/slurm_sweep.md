@@ -64,4 +64,4 @@ python3 -m baselines.slurm.campaign --phase phase5_e2c --scratch-root $S --out-d
 | `table` | `slurm/sweep_select.py:73` | markdown comparison table |
 | `select` | `slurm/sweep_select.py:85` | hparams files for every instance, aliases and inheriting add-ons, plus the report |
 | `main` | `slurm/tuning.py:110` | CLI: `--render`, `--budget`, selection |
-| `expand_phase` | `slurm/campaign.py:155` | `sweep` argument renders `phase1b_tune` from the sweep file |
+| `expand_phase` | `slurm/jobs.py:145` | `sweep` argument renders `phase1b_tune` from the sweep file |

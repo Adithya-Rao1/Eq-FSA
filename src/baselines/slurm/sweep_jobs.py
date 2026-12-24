@@ -40,8 +40,7 @@ def _registry_extra(model: str, key: str) -> tuple[str, str, str] | None:
 
 
 def expand(sweep: dict, models, datasets, pilot: bool, gpu_partition: str | None, spice_file: str, ani1x_file: str, caps, tune_epochs: int | None) -> list:
-    from baselines.slurm import campaign
-    from baselines.slurm.campaign import NO_CAPS, PARTITION, Job
+    from baselines.slurm.jobs import CAPS, NO_CAPS, PARTITION, Job, _dataset_specs, _note
 
     partition = gpu_partition or PARTITION["smoke" if pilot else "train"]
     jobs = []
@@ -56,9 +55,9 @@ def expand(sweep: dict, models, datasets, pilot: bool, gpu_partition: str | None
             for tag, flags, _ in sweeps.trials_labeled(sweep, model, group):
                 trial = args_to_cli(flags)
                 if group in E1:
-                    split, subpath = next((sp, sub) for d, sp, sub in campaign._dataset_specs(group, spice_file, ani1x_file) if d == rep)
-                    fam_caps = (caps if caps is not None else campaign.CAPS).get(group, NO_CAPS)
-                    jobs.append(Job("phase1b_tune", "train", image, model, rep, split, partition, 0, subpath, campaign._note(group), fam_caps, tag, trial, epochs))
+                    split, subpath = next((sp, sub) for d, sp, sub in _dataset_specs(group, spice_file, ani1x_file) if d == rep)
+                    fam_caps = (caps if caps is not None else CAPS).get(group, NO_CAPS)
+                    jobs.append(Job("phase1b_tune", "train", image, model, rep, split, partition, 0, subpath, _note(group), fam_caps, tag, trial, epochs))
                 elif group in E4:
                     dataset, _, split = rep.partition(":")
                     jobs.append(Job("phase1b_tune", "train", image, model, dataset, split, partition, 0, None, "", NO_CAPS, tag, f"{trial} --max-steps {g['steps']}", 0))
