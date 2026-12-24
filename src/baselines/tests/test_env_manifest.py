@@ -19,7 +19,7 @@ from baselines.provenance import env_manifest
 from baselines.tests.env_manifest_fixtures import EXPECTED_KEYS, EXPECTED_SLURM_KEYS, FAKE_COMMIT, fake_run_factory
 
 
-def test_collect_returns_json_serialisable_dict_with_expected_keys(monkeypatch):
+def test_collect_returns_json_serializable_dict_with_expected_keys(monkeypatch):
     monkeypatch.setattr(env_manifest, "_run", fake_run_factory({
         "rev-parse": FAKE_COMMIT, "status": "", "nvidia-smi": "550.54.15", "pip": "numpy==1.26.4\ntorch==2.3.0",
     }))
@@ -30,7 +30,7 @@ def test_collect_returns_json_serialisable_dict_with_expected_keys(monkeypatch):
 
 def test_collect_field_types():
     manifest = env_manifest.collect()
-    # platform.python_version() may append a build suffix (e.g. "3.12.3+"), so compare the numeric prefix.
+    # python_version() may append a build suffix ("3.12.3+"); compare the numeric prefix
     assert manifest["python_version"].startswith(".".join(str(v) for v in sys.version_info[:3]))
     assert isinstance(manifest["hostname"], str) and manifest["hostname"]
     assert isinstance(manifest["cuda_available"], bool)
@@ -51,7 +51,7 @@ def test_collect_reports_probe_results_from_run_helper(monkeypatch):
 
 
 def test_git_info_clean_tree_is_dirty_false(monkeypatch):
-    # `git status --porcelain` prints nothing for a clean tree; that is "known clean", not "unknown".
+    # a clean tree prints nothing: "known clean", not "unknown"
     monkeypatch.setattr(env_manifest, "_run", fake_run_factory({"rev-parse": FAKE_COMMIT, "status": ""}))
     assert env_manifest._git_info() == {"commit": FAKE_COMMIT, "dirty": False}
 

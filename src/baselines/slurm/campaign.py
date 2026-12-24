@@ -9,12 +9,12 @@ from dataclasses import asdict
 
 from baselines.slurm.hparams import DEFAULT_DIR as DEFAULT_HPARAMS_DIR, resolve as resolve_hparams
 from baselines.slurm import e2_phases, sweeps, tuning, standalone, addons
-from baselines.slurm.jobs import (  # noqa: F401  (re-exported: other modules and tests import these names from campaign)
+from baselines.slurm.jobs import (  # noqa: F401  (re-exports)
     ALL_PHASES, ANI1X_CAPS, ANI1X_FILENAME, ANI1X_SPLIT, CAPS, DATASET_FAMILIES, DEFAULT_SEEDS, MD22_MOLECULES, MD22_SPLIT, NO_CAPS, PARTITION, PHASES,
-    QM9_SPLIT, RMD17_SPLIT, SPICE_FILENAME, SPICE_SPLIT, SUBSET_SEED, TRAIN_MATRIX, TRAIN_PHASE_DATASETS, Caps, Job, _dataset_specs, _note, cap_suffix,
+    QM9_SPLIT, RMD17_SPLIT, SPICE_FILENAME, SPICE_SPLIT, SUBSET_SEED, TRAIN_MATRIX, TRAIN_PHASE_DATASETS, Job, cap_suffix,
     expand_phase, parse_caps,
 )
-from baselines.slurm.launch import (
+from baselines.slurm.launch import (  # noqa: F401
     SMOKE_IMAGES, classical_commands, export_commands, render_sbatch, render_worker_sbatch, smoke_commands, train_commands, write_script,
 )
 

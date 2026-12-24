@@ -17,7 +17,7 @@ needs_ambertools = pytest.mark.skipif(not have_antechamber(), reason="AmberTools
 
 
 def molecule(smiles: str, seed: int = 1):
-    # An embedded molecule with atom-map numbers (index + 1) on every atom, like SPICE, plus its coordinates.
+    # An embedded molecule with atom-map numbers (index + 1), like SPICE, plus coordinates.
     mol = Chem.AddHs(Chem.MolFromSmiles(smiles))
     assert AllChem.EmbedMolecule(mol, randomSeed=seed) == 0
     AllChem.MMFFOptimizeMolecule(mol)
@@ -28,14 +28,13 @@ def molecule(smiles: str, seed: int = 1):
 
 
 def jitter(positions, n, scale=0.03, seed=0):
-    # Rounded to the 10 decimals the extxyz writer keeps: reference forces must come from the stored coordinates. Otherwise the 5e-11 A
-    # rounding, amplified by stiff bonds (k ~ 30 eV/A^2), shows up as a ~1e-6 meV/A "force error" (measured 1.2e-6) that is a fixture artifact.
+    # Rounded to the 10 decimals extxyz keeps, so reference forces match the stored coordinates.
     g = np.random.default_rng(seed)
     return [np.round(positions + g.normal(scale=scale, size=positions.shape), 10) for _ in range(n)]
 
 
 def two_fragments(gap: float, perm_seed: int | None = None):
-    # Ethanol and ethylamine as two covalent fragments `gap` Angstrom apart (like the two strands of a base pair), optionally with the atom order shuffled.
+    # Ethanol and ethylamine as two covalent fragments `gap` A apart, optionally atom-shuffled.
     parts = []
     for smi, shift in (("CCO", 0.0), ("CCN", gap)):
         mol = Chem.AddHs(Chem.MolFromSmiles(smi))

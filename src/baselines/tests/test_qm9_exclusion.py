@@ -1,4 +1,4 @@
-# QM9 uncharacterized exclusion: real sizes checked arithmetically, the load path on a scaled-down copy via patched module constants.
+# QM9 uncharacterized exclusion: real sizes checked arithmetically, load path on a scaled-down copy.
 from __future__ import annotations
 
 from pathlib import Path
@@ -7,7 +7,7 @@ import pytest
 
 from baselines.datasets import qm9
 
-HARTREE_EV = 27.211386245988  # only used to decode which molecule a loaded energy belongs to; the loader's own conversion is tested elsewhere
+HARTREE_EV = 27.211386245988  # decodes which molecule an energy belongs to
 
 
 def _write_molecule(path: Path, u0_hartree: float) -> None:

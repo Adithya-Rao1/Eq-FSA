@@ -1,4 +1,4 @@
-# Files that ship to a public repo must not carry the box address, key names, Metis paths or real host labels.
+# Shipped files must not carry the box address, key names, Metis paths or real host labels.
 from __future__ import annotations
 
 import pathlib

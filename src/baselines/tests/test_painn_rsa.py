@@ -33,7 +33,7 @@ TINY = {"model.representation.n_atom_basis": 8, "model.representation.n_interact
 
 @contextlib.contextmanager
 def f64():
-    # SchNetPack builds float32 buffers, so models are built in float32, converted with .double(), and run under a float64 default (PaiNN allocates mu at the default dtype)
+    # SchNetPack builds float32 buffers: build in float32, convert with .double(), run under a float64 default
     torch.set_default_dtype(torch.float64)
     try:
         yield
@@ -102,7 +102,7 @@ def _transform(a, rot=None, shift=None, perm=None, lattice=None):
 def test_gate_off_equals_the_base_model_bit_for_bit_and_gate_on_differs():
     base, rsa = _models()
     atoms = [_periodic(), _molecule()]
-    (e0, f0), (e1, f1) = run(base, atoms), run(rsa, atoms)
+    (e0, f0), (e1, _) = run(base, atoms), run(rsa, atoms)
     assert not torch.equal(e0, e1)
     rsa.representation.set_gate(False)
     e2, f2 = run(rsa, atoms)

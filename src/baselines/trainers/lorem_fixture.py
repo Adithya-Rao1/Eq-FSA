@@ -25,7 +25,7 @@ def pair_energy_forces(numbers: np.ndarray, positions: np.ndarray) -> tuple[floa
 
 
 def make_frames(n: int, rng: np.random.Generator, periodic: bool | None = None) -> list[dict]:
-    # periodic=None alternates molecule and periodic frames; periodic frames carry a total charge so the exported tag is exercised
+    # periodic=None alternates molecule and periodic frames; periodic frames carry a total charge
     frames = []
     for i in range(n):
         pos = rng.normal(scale=0.9, size=(len(SPECIES), 3)) + np.arange(len(SPECIES))[:, None] * 0.7

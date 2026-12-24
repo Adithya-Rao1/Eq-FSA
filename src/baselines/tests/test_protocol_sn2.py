@@ -1,4 +1,4 @@
-# SN2 generalization protocol: all, six-atom and fragment subsets against hand-computed errors on a padded fixture.
+# SN2 generalization protocol: all, six-atom and fragment subsets against hand-computed errors.
 from __future__ import annotations
 
 import sys
@@ -47,8 +47,7 @@ def test_frames_are_trimmed_and_carry_charge():
 
 
 def test_subset_errors_match_hand_computation():
-    # energy errors 0.5 (six-atom), 0.25 and 0.125 (fragments): all 875/3 meV, six-atom 500 meV, fragments 187.5 meV
-    # force errors: six-atom 6 of 18 comps at 0.5 -> 1/6 eV/A; fragments (2x0.25 + 3x0.25) over (6 + 9) comps -> 1.25/15 eV/A
+    # energy errors 0.5, 0.25, 0.125 eV: all 875/3 meV; force errors 1/6 (six-atom), 1.25/15 eV/A (fragments)
     m = _run()[1].metrics
     assert m["all"]["energy_mae_meV"] == pytest.approx(875.0 / 3, rel=1e-12)
     assert m["six_atom"]["n_structures"] == 1 and m["six_atom"]["energy_mae_meV"] == pytest.approx(500.0, rel=1e-12)

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-# Needs the mlip-classical image (OpenMM + OpenFF + AmberTools); antechamber / sqm must be on PATH for AM1-BCC.
+# Needs the mlip-classical image; antechamber / sqm must be on PATH for AM1-BCC.
 
 import argparse
 import json
@@ -19,7 +19,7 @@ MAX_REPORTED_FAILURES = 20
 
 
 def topology_drift(calc: ClassicalCalculator, frames) -> dict:
-    # The graph of a geometry-built molecule comes from one frame; count how many sampled frames would give a different bond set.
+    # counts sampled frames whose bond set differs from the one graph
     checked = mismatched = 0
     by_key: dict[str, list] = {}
     for a in frames:
@@ -69,7 +69,7 @@ def evaluate_classical(
             kept.append(a)
         else:
             skipped[calc.key_for(a)] = reason
-    # When nothing can be parameterized the run still succeeds and records that: the skip counts and reasons are the result.
+    # nothing parameterizable still succeeds; the skip counts and reasons are the result
     metrics = evaluate_calculator(calc, kept, relative=True, group_key="smiles" if all(has_smiles) else None) if kept else {"n_structures": 0}
     metrics.update({
         "model": f"classical_{forcefield}", "forcefield": FORCEFIELDS[forcefield],

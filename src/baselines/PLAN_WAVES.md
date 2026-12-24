@@ -55,10 +55,10 @@ Scope is `EXPERIMENTS.md` (experiments E1-E5, long-range baselines, charge handl
 | Layout | new subpackages under `src/baselines`; about 300 lines per file; one concept per file |
 | Reproducibility | one command per experiment id, checksummed data fetch, pinned images, fixed seeds, provenance block in `metrics.json` |
 | Eq-FSA | model contract plus a stub that fails loudly; not in the queue until `docs/eqfsa_requirements.md` is met |
-| Sets | E2a-E2g; E2h phosphorene dropped (2026-12-23), OE62 dropped; 4G-HDNNP kept; all baselines run by us; 5 seeds; every number comes from our runs |
+| Sets | E2a-E2g; E2h phosphorene dropped, OE62 dropped; 4G-HDNNP kept; all baselines run by us; 5 seeds; every number comes from our runs |
 | Add-ons | LES, RSA, Ewald-MP on MACE and PaiNN first; LODE and LOREM standalone; SchNet add-ons only after the PaiNN versions work |
 | SN2 | all 452,709 frames, all halogens, fragments kept; 90/10 split with train and test kept dissimilar (section 4); no comparison to RSA's published numbers |
-| NaCl split | liquid NaCl 80/10/10: 811 / 101 / 102 (2026-12-24) |
+| NaCl split | liquid NaCl 80/10/10: 811 / 101 / 102 |
 | Solvation | E4 in scope; FreeSolv's bundled GAFF column only; no alchemical runs; COSMO-RS and xtb deferred until an ORCA 6 license is confirmed; MACE-OFF23 weights (ASL, non-commercial) approved; Solv@TUM is CC-BY-SA-4.0 |
 | Charge | charge embedding for SchNet and PaiNN (option 1 in `EXPERIMENTS.md`), plus a "no charge input" row |
 
@@ -113,7 +113,8 @@ Local, CPU, seconds (tiny synthetic tensors only, per CLAUDE.md):
 | L11 | vectorized kernel equals its naive loop reference |
 | L12 | docs lint: every public function appears in its module doc; no file above the size limit |
 
-Reproduction gates G1-G7 (`python -m baselines.repro.gate`; collaborator on the cluster). A gate checks that our pipeline reproduces a reference; it is a diagnostic for our own code, is never run inside a campaign or training job, and never removes an experiment or a model. Reference values are in `repro/references.yaml` with a verified flag; an unverified reference is reported, not blocking. Tolerances are in `repro/checks/tolerances.py` (proposed unless marked plan default).
+Reproduction gates G1-G7 (run by the `baselines.repro.gate` module; collaborator on the cluster). A gate checks that our pipeline reproduces a reference; it is a diagnostic for our own code, is never run inside a campaign or training job, and never removes an experiment or a model.
+Reference values are in `repro/references.yaml` with a verified flag; an unverified reference is reported, not blocking. Tolerances are in `repro/checks/tolerances.py` (proposed unless marked plan default).
 
 | Id | Reproduce | Reference | Pass rule and default tolerance |
 |---|---|---|---|

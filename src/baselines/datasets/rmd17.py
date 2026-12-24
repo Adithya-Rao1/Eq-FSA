@@ -1,6 +1,4 @@
-# rMD17 loader with the paper's fixed 1000/1000 per-molecule split.
-# Christensen & von Lilienfeld, Mach. Learn.: Sci. Technol. 1, 045018 (2020), arXiv:2007.09593
-# data: figshare.com/articles/dataset/Revised_MD17_dataset_rMD17_/12672038. 
+# rMD17 loader with the fixed 1000/1000 per-molecule split.
 from __future__ import annotations
 
 import os
@@ -51,7 +49,6 @@ def load_rmd17(root: str, molecule: str, split_index: int = 0) -> tuple[Dataset,
 
     npz_path = _rmd17_npz_path(root, molecule)
     if not os.path.exists(npz_path):
-        # TODO(real data): download the rMD17 release's per-molecule npz archive into `npz_path`
         raise NotImplementedError(
             f"rMD17 archive not found: {npz_path!r}. Download from "
             "figshare.com/articles/dataset/Revised_MD17_dataset_rMD17_/12672038 into "
@@ -69,7 +66,7 @@ def load_rmd17(root: str, molecule: str, split_index: int = 0) -> tuple[Dataset,
 
     train_idx, test_idx = rmd17_fixed_indices(molecule, split_index, root=root)
     train = RMD17Dataset(positions, atomic_numbers, energies, forces, train_idx)
-    # The paper's release ships only a fixed 1000/1000 train/test split per molecule --> no val split.
+    # no validation split in the release
     val = RMD17Dataset(positions, atomic_numbers, energies, forces, [])
     test = RMD17Dataset(positions, atomic_numbers, energies, forces, test_idx)
     return train, val, test

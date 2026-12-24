@@ -1,6 +1,7 @@
 # hdnnp4g
 
-PyTorch 4G-HDNNP (Ko, Finkler, Goedecker, Behler, Nat. Commun. 12, 398 (2021), doi 10.1038/s41467-020-20427-2): element networks on symmetry functions give electronegativities, charge equilibration of Gaussian charges gives q, and a second set of networks takes (G_i, q_i) for the short-range energy. Registered as `hdnnp4g` (contract model) with the native trainer `python -m baselines.trainers.hdnnp4g_wrapper`; equation numbers refer to the arXiv version 2009.06484.
+PyTorch 4G-HDNNP (Ko, Finkler, Goedecker, Behler, Nat. Commun. 12, 398 (2021), doi 10.1038/s41467-020-20427-2): element networks on symmetry functions give electronegativities, charge equilibration of Gaussian charges gives q, and a second set of networks takes (G_i, q_i) for the short-range energy.
+Registered as `hdnnp4g` (contract model) with the native trainer module `baselines.trainers.hdnnp4g_wrapper`; equation numbers refer to the arXiv version 2009.06484.
 
 | Function | Location | Implements |
 |---|---|---|
@@ -42,15 +43,15 @@ PyTorch 4G-HDNNP (Ko, Finkler, Goedecker, Behler, Nat. Commun. 12, 398 (2021), d
 | `weighted` | hdnnp4g_train.py:52 | weighted sum of the loss terms |
 | `set_charge_trainable` | hdnnp4g_train.py:58 | freeze or unfreeze chi network and hardness |
 | `train` | hdnnp4g_train.py:81 | epochs with checkpoint, exact resume and best-validation state |
-| `model_path` | trainers/hdnnp4g_wrapper.py:28 | model.pt location |
-| `resolve_configs` | trainers/hdnnp4g_wrapper.py:32 | CLI to model and training configs |
-| `resolve_device` | trainers/hdnnp4g_wrapper.py:44 | `auto` to cuda when available, else cpu; an unavailable cuda is an error |
-| `initialize` | trainers/hdnnp4g_wrapper.py:52 | input scaling and energy offsets from the training set |
-| `evaluate` | trainers/hdnnp4g_wrapper.py:65 | shared evaluator on val and test, writes metrics.json |
-| `load_calculator` | trainers/hdnnp4g_wrapper.py:88 | ASE calculator from a run directory |
-| `run` | trainers/hdnnp4g_wrapper.py:94 | train (on the `--train-fraction` subset when below 1) then evaluate on the full val and test files |
-| `build_parser` | trainers/hdnnp4g_wrapper.py:135 | CLI parser |
-| `main` | trainers/hdnnp4g_wrapper.py:160 | CLI entry |
+| `model_path` | trainers/hdnnp4g_wrapper.py:27 | model.pt location |
+| `resolve_configs` | trainers/hdnnp4g_wrapper.py:31 | CLI to model and training configs |
+| `resolve_device` | trainers/hdnnp4g_wrapper.py:43 | `auto` to cuda when available, else cpu; an unavailable cuda is an error |
+| `initialize` | trainers/hdnnp4g_wrapper.py:51 | input scaling and energy offsets from the training set |
+| `evaluate` | trainers/hdnnp4g_wrapper.py:64 | shared evaluator on val and test, writes metrics.json |
+| `load_calculator` | trainers/hdnnp4g_wrapper.py:87 | ASE calculator from a run directory |
+| `run` | trainers/hdnnp4g_wrapper.py:93 | train (on the `--train-fraction` subset when below 1) then evaluate on the full val and test files |
+| `build_parser` | trainers/hdnnp4g_wrapper.py:134 | CLI parser |
+| `main` | trainers/hdnnp4g_wrapper.py:159 | CLI entry |
 
 ## Sources (verified: true unless marked)
 
@@ -72,7 +73,10 @@ Nothing was copied from RuNNer; no numerical cross-check against it was done (no
 - Periodic cells: Gaussian charges via point-charge tin-foil Ewald (existing kernels' conventions) minus the real-space erfc(r/(sqrt2 gamma)) correction plus the Gaussian self term; the real-space cutoff is raised to s*2*sigma_max (s = sqrt(-ln eps)) so the Gaussian correction converges. Graphs with any pbc axis use the full cell as 3D periodic (as LES does); slabs need vacuum padding in the cell (the Au2-MgO file has 26 A in z). Net-charged cells use the point-charge background convention, a Q^2-dependent constant absorbed in training.
 - Loss: w_e mean((dE/N)^2) + w_f mean(dF^2) + w_q mean(dq^2) with Adam, joint end to end. Reference charges are an auxiliary loss when the extxyz has the per-atom array `REF_charges` (`--charge-key` selects another array); `--charge-stage-epochs k` reproduces the RuNNer-style order: first k epochs fit only chi networks and J on the reference charges, then they are frozen. Without charge labels the chi network is trained through energies and forces only (CENT-like).
 - Total charge: `total_charge` in the extxyz header, else the rounded sum of the reference charges, else 0; enters only through the QEq constraint.
-- Devices: `--device cpu` (default) | `cuda` | `auto` (cuda if available). Batches, targets and model live on the device; QEq (dense bordered solve, float64), Ewald and the symmetry functions run there, the least-squares energy offsets stay on the CPU. On CUDA the element networks run on all atoms and are selected by species (no boolean indexing). Checkpoints and `model.pt` are device independent (loaded with `map_location`, `model.pt` stored on the CPU), so a run started on one device resumes on the other. Float64 CPU vs CUDA agree to about 1e-15 (energy, forces, charges; tests print them). CUDA training is not bit-reproducible (atomics in the index backward, residual ~1e-16 per parameter over 12 steps even with `use_deterministic_algorithms`); the wrapper therefore keeps `set_seed(..., deterministic=False)`. About 11 host syncs per step remain, all from dynamic shapes (padded atom count, neighbor count, image and k-vector grids) or linalg error checks.
+- Devices: `--device cpu` (default), `cuda` or `auto` (cuda if available). Batches, targets and model live on the device; the least-squares energy offsets stay on the CPU.
+- QEq (dense bordered solve, float64), Ewald and the symmetry functions run on the device; on CUDA the element networks run on all atoms and are selected by species.
+- Checkpoints and `model.pt` are device independent, so a run started on one device resumes on the other. Float64 CPU and CUDA agree to about 1e-15.
+- CUDA training is not bit-reproducible (index-backward atomics), so the wrapper keeps `set_seed(..., deterministic=False)`. About 11 host syncs per step remain, from dynamic shapes or linalg error checks.
 - Resume: `checkpoint_latest.pt` every epoch (model, Adam state, step, RNG, best-validation state); epoch order depends only on (seed, epoch). Final model is the best-validation epoch (last epoch without validation data).
 
 ## Deviations from the paper (not implemented)
@@ -83,7 +87,12 @@ Nothing was copied from RuNNer; no numerical cross-check against it was done (no
 
 ## G5 spec: reproduction of Ko et al. on the cace-lr-fit sets
 
-Data (cace-lr-fit c009da6, `fit-4hdnnp-*`; xyz files carry `energy`, `forces` and a per-atom charge array under different names, no `total_charge` in three of four): carbon chains `both.xyz` (10,019 frames, `initial_charges`, charge 0 for 12-atom C10H2 and +1 for 13-atom C10H3+, summing to 0/+1), Ag3 `Ag-cluster.xyz` (11,013 frames, `initial_charges`, `tot_charge` -1.0 for 5,999 frames and +1.0 for 5,014), NaCl `NaCl.xyz` (5,000 frames, `charge`; 2,500 x 16 atoms Na8Cl8 and 2,500 x 17 atoms Na9Cl8, per-atom charges sum to +1), Au2-MgO-Al `Au-MgO-Al.xyz` (5,000 frames of 110 atoms, `charge`, pbc T T T, 9.05 x 9.05 x 26.46 A cell, charges sum to 0). All four are non-periodic except Au2-MgO. Paper counts say Ag3 10,019 and organic 11,013; the files have them the other way round (the paper's wording is the likely swap; recorded, not resolved).
+Data (cace-lr-fit c009da6, `fit-4hdnnp-*`): the xyz files carry `energy`, `forces` and a per-atom charge array under different names, and three of four have no `total_charge`.
+- Carbon chains `both.xyz`: 10,019 frames, `initial_charges`, charge 0 for 12-atom C10H2 and +1 for 13-atom C10H3+.
+- Ag3 `Ag-cluster.xyz`: 11,013 frames, `initial_charges`, `tot_charge` -1.0 for 5,999 frames and +1.0 for 5,014.
+- NaCl `NaCl.xyz`: 5,000 frames, `charge`, 2,500 x 16 atoms Na8Cl8 and 2,500 x 17 atoms Na9Cl8, charges sum to +1.
+- Au2-MgO-Al `Au-MgO-Al.xyz`: 5,000 frames of 110 atoms, `charge`, pbc T T T, 9.05 x 9.05 x 26.46 A cell, charges sum to 0; the other three sets are non-periodic.
+- The paper counts Ag3 10,019 and organic 11,013 frames; the files have them the other way round (a likely swap in the paper, not resolved).
 Conversion is done by `datasets/ko_sets.py` and `export_ko_*` (see export_cell.md): `energy` to `REF_energy`, `forces` to `REF_forces`, the charge array to `REF_charges`, `total_charge` written, cell and pbc kept; the wrapper reads the export unchanged.
 Split (paper): 90% training, 10% independent test, random; no separate validation set is described (we carve a validation set from training, which the paper does not do; report it).
 Not stated in the paper: split seed, symmetry-function parameters (SI), epoch count, optimizer settings beyond RuNNer defaults.

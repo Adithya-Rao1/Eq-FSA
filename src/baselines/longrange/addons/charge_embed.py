@@ -9,7 +9,7 @@ CHARGE_MODES = ("none", "embed")
 
 
 class ChargeEmbedding(nn.Module):
-    # e_Q,i = Q * softmax_i(a[Z_i, s]) * v[Z_i, s] over the atoms of one graph, s = sign(Q); exactly 0 at Q = 0.
+    # e_Q,i = Q * softmax_i(a[Z_i, s]) * v[Z_i, s] over one graph, s = sign(Q); 0 at Q = 0.
     def __init__(self, max_z: int, n_features: int):
         super().__init__()
         self.max_z = max_z
@@ -30,7 +30,7 @@ class ChargeEmbedding(nn.Module):
 
 
 class ChargedEmbedding(nn.Module):
-    # Drop-in for representation.embedding; set_context supplies the batch charges before the representation runs.
+    # Drop-in for representation.embedding; set_context supplies the batch charges.
     def __init__(self, base: nn.Embedding):
         super().__init__()
         self.base = base
@@ -72,7 +72,7 @@ class ChargeConditioned(nn.Module):
 
 
 def build_charged_nnp(charge_mode: str = "embed", **kwargs) -> nn.Module:
-    # model._target_ in the SchNetPack experiment config; kwargs are those of NeuralNetworkPotential.
+    # model._target_ of the SchNetPack config; kwargs of NeuralNetworkPotential.
     from schnetpack.model import NeuralNetworkPotential
 
     if charge_mode not in CHARGE_MODES:

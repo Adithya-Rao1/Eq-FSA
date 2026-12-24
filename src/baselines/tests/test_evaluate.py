@@ -14,7 +14,7 @@ from baselines.export.extxyz import ENERGY_KEY, FORCES_KEY, read_extxyz, write_e
 
 
 class OffsetCalc(Calculator):
-    # Returns reference energy + de_eV and reference forces + df_eV_A, looked up by the atoms' first coordinate.
+    # returns reference + de_eV and reference forces + df_eV_A, looked up by the first coordinate
     implemented_properties = ["energy", "forces"]
 
     def __init__(self, truth, de=0.0, df=0.0, **kw):

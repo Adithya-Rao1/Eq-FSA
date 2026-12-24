@@ -1,9 +1,6 @@
 from __future__ import annotations
 
-# metatrain 2026.5 `experimental.lorem`:
-#  - the model takes only species, positions, cell and pbc (no total-charge input); periodic systems use Ewald with a neutralizing background, non-periodic ones a direct 1/r sum over all pairs;
-#  - `mtt train` writes checkpoints to <cwd>/outputs/<date>/<time>/model_<epoch>.ckpt every `checkpoint_interval` epochs with optimizer, scheduler and epoch, and `--restart <ckpt>` restores them;
-#  - the exported TorchScript model is <cwd>/model.pt; the final evaluation of `mtt train` is switched off, the shared evaluator scores it.
+# metatrain 2026.5 `experimental.lorem` wrapper; library behavior notes are in docs/library_notes.md.
 
 import argparse
 import glob
@@ -32,7 +29,7 @@ def final_model_path(run_dir: str) -> str:
 
 
 def newest_checkpoint(run_dir: str) -> str | None:
-    # model_<epoch>.ckpt only: the final model.ckpt copy is written after training ends, and a half-written file is set aside first
+    # model_<epoch>.ckpt only; a half-written file is set aside first
     drop_unreadable(os.path.join(run_dir, "outputs", "*", "*", "model_*.ckpt"))
     found = glob.glob(os.path.join(run_dir, "outputs", "*", "*", "model_*.ckpt"))
     return max(found, key=os.path.getmtime) if found else None
@@ -134,7 +131,7 @@ def run(data_dir: str, run_dir: str, seed: int, dry_run: bool = False, train_fra
 def load_calculator(run_dir: str, device: str = "cpu"):
     from metatomic_ase import MetatomicCalculator
 
-    try:  # registers the installed sphericart ops; loading the exported copy as well would register them twice and abort the process
+    try:  # registers the sphericart ops once; a second load would abort the process
         import sphericart.torch  # noqa: F401
 
         extensions = None

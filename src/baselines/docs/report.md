@@ -4,9 +4,12 @@ Aggregation of benchmark results into Markdown and LaTeX tables and PNG/PDF figu
 
 Input is the `protocol_<name>[_<tag>].json` files of `experiments/protocols/schema.py` (validated; the reader adds nothing the schema lacks) plus plain `metrics.json` through `record_from_metrics_json`. The experiment id is the prefix before `__` of the nearest ancestor directory (registry task ids `<id>__<model>_<dataset><sweep>_s<seed>`); the dataset is `dataset_ids[0]`.
 
-Metric keys: nested metric blocks are flattened as `<key>_<block>` (`all` keeps the bare key), so the SN2 blocks give `force_mae_meV_per_A_six_atom` and `energy_mae_meV_per_atom_fragment`. `binding_tail_mae_meV` is the test-region (12-15 A) energy MAE in meV per frame, `learning_curve_slope` is `loglog_slope`. Curves come from `details`: `binding_curve` and `binding_curve_reference` from `points` (predicted and reference energy against the scan coordinate), `learning_curve` from `points` (n_train against the seed-mean error), `cutoff_sweep` from `mean_by_cutoff`. The reference series of a figure is the model `reference`.
+Metric keys: nested metric blocks are flattened as `<key>_<block>` (`all` keeps the bare key), so the SN2 blocks give `force_mae_meV_per_A_six_atom` and `energy_mae_meV_per_atom_fragment`. `binding_tail_mae_meV` is the test-region (12-15 A) energy MAE in meV per frame, and `learning_curve_slope` is `loglog_slope`.
+Curves come from `details`: `binding_curve` and `binding_curve_reference` from `points`, `learning_curve` from `points` (n_train against the seed-mean error), `cutoff_sweep` from `mean_by_cutoff`. The reference series of a figure is the model `reference`.
 
-Seedless files (seed null: `learning_curve`, and `cutoff_sweep` with model `all`) are pooled over seeds already and no seed is invented for them. A cutoff-sweep file becomes one seedless Record per swept model and is filed under the E2 table of its dataset (`random_charges` E2c, `nacl_liquid` E2d, `water*` E2f; other datasets keep the id of the run directory). A table cell takes the seeded values when there are any; otherwise the per-seed samples the file kept (cutoff sweep, so mean and std are exact and n is the number of seeds) or the pooled value with n set to the seeds it pooled (learning-curve slope, no std). A model with only seedless records is not flagged for missing seeds, only for missing metrics.
+- Seedless files (seed null: `learning_curve`, and `cutoff_sweep` with model `all`) are already pooled over seeds, and no seed is invented for them. A cutoff-sweep file becomes one seedless record per swept model, filed under the E2 table of its dataset (`random_charges` E2c, `nacl_liquid` E2d, `water*` E2f).
+- A table cell takes the seeded values when there are any; otherwise the per-seed samples the file kept (cutoff sweep) or the pooled value with n set to the seeds it pooled (learning-curve slope, no std).
+- A model with only seedless records is flagged for missing metrics, not for missing seeds.
 
 E4 metric names are `mae_kcal_per_mol`, `rmse_kcal_per_mol`, `mae_meV`, `rmse_meV`; the bundled GAFF column is model `gaff_column`.
 
@@ -58,7 +61,10 @@ python -m baselines.report.cli e4-tables --results-root DIR --out DIR [--strict]
 python -m baselines.report.cli figures --results-root DIR --out DIR [--strict]
 ```
 
-`e2-tables` reads every `protocol_*.json` under the root and writes `e2_tables.md` and `e2_tables.tex`. `e4-tables` builds the E4 records from the solvation-head `metrics.json` files (model `solvation_<backbone>` becomes `<backbone>`, `seed`, `dataset` and `split_kind` from the file, plus a `gaff_column` record when the file carries `gaff_column_test`; other `metrics.json` files are skipped) and writes `e4_tables.md` and `e4_tables.tex`. `figures` writes `<kind>_<id>_<dataset>.png` and `.pdf` for each curve kind (binding curve E2a and E2b, learning curve E2c and E2f, cutoff sweep E2c, E2d and E2f) that has records. Each prints `N records; M problems` and the written paths; unreadable files are listed on stderr and fail the run only with `--strict`; a missing root exits 2.
+- `e2-tables` reads every `protocol_*.json` under the root and writes `e2_tables.md` and `e2_tables.tex`.
+- `e4-tables` builds the E4 records from the solvation-head `metrics.json` files (model `solvation_<backbone>` becomes `<backbone>`; plus a `gaff_column` record when the file carries `gaff_column_test`; other files are skipped) and writes `e4_tables.md` and `e4_tables.tex`.
+- `figures` writes `<kind>_<id>_<dataset>.png` and `.pdf` for each curve kind that has records (binding curve E2a and E2b, learning curve E2c and E2f, cutoff sweep E2c, E2d and E2f).
+- Each prints `N records; M problems` and the written paths. Unreadable files are listed on stderr and fail the run only with `--strict`; a missing root exits 2.
 
 | Function | Location | Implements |
 |---|---|---|

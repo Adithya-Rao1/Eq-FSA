@@ -1,4 +1,4 @@
-# Standalone long-range baselines (4G-HDNNP, LODE, LOREM) in the campaign: specs, rendered scripts, queue tasks, output rules, grids, estimates; nothing is submitted or trained.
+# Standalone baselines in the campaign: specs, scripts, queue tasks, output rules, grids, estimates.
 from __future__ import annotations
 
 import json

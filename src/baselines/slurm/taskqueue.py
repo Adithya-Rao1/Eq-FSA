@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-# File-based task queue on the shared filesystem: moves are atomic os.rename, stale heartbeats are reclaimed. Stdlib only (runs outside the container).
+# File-based task queue on the shared filesystem: atomic renames, stale heartbeats reclaimed. Stdlib only.
 
 import json
 import os
@@ -18,7 +18,7 @@ class Task:
     run_name: str
     phase: str
     resource: str
-    script: str                        # bash script that performs the whole task and is safe to re-run (trainers resume, finished work is skipped)
+    script: str  # bash script for the whole task; safe to re-run
     log: str
     requires: Optional[str] = None
     marker: Optional[str] = None

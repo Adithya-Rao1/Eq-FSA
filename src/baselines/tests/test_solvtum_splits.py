@@ -1,4 +1,4 @@
-# L8 for Solv@TUM and the combined set: random pairs, held-out solutes and held-out solvents absent from train, farthest-point sampling.
+# Solv@TUM and combined splits: random pairs, held-out solutes and solvents, farthest-point sampling.
 from __future__ import annotations
 
 import sys

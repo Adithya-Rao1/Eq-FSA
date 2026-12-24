@@ -1,4 +1,4 @@
-# Tests for src/baselines/repro/references.yaml: every gate and license entry has its required fields.
+# repro/references.yaml: every gate and license entry has its required fields.
 from __future__ import annotations
 
 from pathlib import Path

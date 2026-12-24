@@ -35,7 +35,7 @@ def test_evaluate_classical_recovers_known_offsets_and_perfect_forces(tmp_path):
     m = crun.evaluate_classical(str(tmp_path / "test.xyz"), "gaff2", str(tmp_path / "m.json"), str(tmp_path / "q"))
     assert m["energy_mae_meV"] == pytest.approx(5000.0, abs=1e-5)  # +5 eV on every frame, exactly (energies stored to 17 digits)
     assert m["energy_relative_mae_meV"] == pytest.approx(0.0, abs=1e-5)
-    # Only the 10-decimal rounding of the stored reference forces remains: <= 5e-11 eV/A = 5e-8 meV/A per component.
+    # only the 10-decimal rounding of stored forces remains: <= 5e-11 eV/A
     assert m["force_mae_meV_per_A"] < 5e-8
     assert m["n_molecules_parameterized"] == 1 and m["n_structures_skipped"] == 0
     assert json.load(open(tmp_path / "m.json"))["forcefield"] == "gaff-2.11"

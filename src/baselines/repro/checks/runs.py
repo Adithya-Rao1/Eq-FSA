@@ -6,8 +6,6 @@ import math
 import os
 from dataclasses import dataclass, field
 
-SECTIONS = ("val", "test")
-
 
 class GateError(RuntimeError):
     """Input the gate cannot work with (missing file, unreadable JSON, unit that does not convert)."""

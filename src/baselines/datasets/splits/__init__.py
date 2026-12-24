@@ -4,7 +4,7 @@ import os
 import random
 from typing import TYPE_CHECKING, Hashable, Sequence
 
-if TYPE_CHECKING:  # torch stays out of the import path so slurm.campaign / run_local import this module on hosts without torch
+if TYPE_CHECKING:  # keeps torch off the import path
     from torch.utils.data import Dataset
 
 RMD17_MOLECULES: tuple[str, ...] = (
@@ -23,7 +23,7 @@ def molecule_level_split(
     if not (0.0 <= train_frac <= 1.0 and 0.0 <= val_frac <= 1.0 and train_frac + val_frac <= 1.0 + 1e-9):
         raise ValueError(f"train_frac={train_frac}, val_frac={val_frac} must each be in [0,1] and sum to <= 1")
 
-    # Sort by repr() first so the shuffle below is deterministic regardless of the caller input order or hash randomization of set/dict iteration order.
+    # sorted by repr() so the shuffle ignores input order and hash randomization
     unique_ids = sorted(set(molecule_ids), key=repr)
     random.Random(seed).shuffle(unique_ids)
 
@@ -79,7 +79,6 @@ def rmd17_fixed_indices(
     root = RMD17_DEFAULT_ROOT if root is None else root
     train_path, test_path = _rmd17_split_paths(root, split_index)
     if not (os.path.exists(train_path) and os.path.exists(test_path)):
-        # TODO(real data): download the rMD17 release's `splits/` directory into `root` 
         raise NotImplementedError(
             f"rMD17 fixed split files not found: {train_path!r}, {test_path!r}. Download the release "
             "from figshare.com/articles/dataset/Revised_MD17_dataset_rMD17_/12672038 into "

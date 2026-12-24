@@ -25,7 +25,7 @@ class KoSpec:
     name: str
     rel: str
     charge_array: str  # per-atom charge array of the file; ASE exposes `charge` as the calculator result `charges`
-    total_from: str  # "header" (tot_charge), "composition" (C10H2 / C10H3) or "sum" (rounded sum of the reference charges)
+    total_from: str  # "header" | "composition" | "sum" (rounded reference charges)
 
 
 KO_SPECS = {

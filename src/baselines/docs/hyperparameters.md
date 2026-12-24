@@ -180,7 +180,7 @@ Data-set groups: QM9 (U0 energy only), rMD17, MD22, ANI-1x subset, SPICE subset,
 
 Epochs are not swept: they are a budget decision. `config/hparam_sweeps.yaml` gives a trial budget per group, and the production epoch count follows from `mace-docs` (about 200,000 updates) or the early-stopping rules.
 
-Not swept because no wrapper flag exists, and kept fixed on purpose (user decision 2026-12-23): SchNet and PaiNN width and depth, NequIP and Allegro layers and features, RSA gate initialization, the weight decay of any model. Also fixed: EquiformerV2 batch size and cutoff (the OC20 values 64 and 12 do not fit our molecules or memory).
+Not swept because no wrapper flag exists, and kept fixed on purpose: SchNet and PaiNN width and depth, NequIP and Allegro layers and features, RSA gate initialization, the weight decay of any model. Also fixed: EquiformerV2 batch size and cutoff (the OC20 values 64 and 12 do not fit our molecules or memory).
 
 ## Sweep design
 
@@ -226,7 +226,7 @@ Arithmetic: trials of a (model, group) times epochs per trial times minutes per 
 
 153 GPU-hours is a lower bound: the 137 rows without a measured timing (every E2 group of every model, rMD17, NequIP, Allegro, EquiformerV2, the E4 heads) are not in it, and the E2 groups add 480 baseline trials to the first proposal's scope. Add measured minutes per epoch with `--timing MODEL:GROUP=MIN` as they come in; the 5-seed production runs are not part of this budget.
 
-## Decisions taken (2026-12-23)
+## Decisions taken
 
 1. The trial budget above is accepted in principle; compute is limited, so the sweep stays a small neighborhood of the literature defaults.
 2. Selection metric: validation force MAE (energy MAE for QM9, RMSE for E4).

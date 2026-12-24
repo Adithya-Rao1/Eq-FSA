@@ -1,4 +1,4 @@
-# MD22 (Chmiela et al., Sci. Adv. 9, eadf0873, 2023): paper training sizes drawn at random per molecule, the rest split 50/50 into val/test.
+# MD22 loader: paper training sizes drawn at random per molecule, the rest split 50/50 into val/test.
 from __future__ import annotations
 
 import os
@@ -84,7 +84,6 @@ def load_md22(root: str, molecule: str, seed: int = MD22_SPLIT_SEED) -> tuple[Da
 
     npz_path = _md22_npz_path(root, molecule)
     if not os.path.exists(npz_path):
-        # TODO(real data): download the real MD22 archive into `npz_path`
         raise NotImplementedError(
             f"MD22 archive not found: {npz_path!r}. Download md22_{molecule}.npz from sgdml.org/#datasets "
             f"into {root!r}."

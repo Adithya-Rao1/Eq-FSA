@@ -38,9 +38,7 @@ def test_multiline_commands_appear_once_and_never_in_the_header_comment():
 
 
 def test_binds_use_the_canonical_scratch_path_when_scratch_is_a_symlink(tmp_path):
-    # Regression (Burgundy CPU nodes): $HOME/scratch is a symlink into /gpfs1, which the container does not have there, so binding the symlink and
-    # letting the automatic home mount restore it made every scratch path fail inside. The bind source must be the resolved directory, mounted
-    # at the path the job commands use, and the home mount must be off.
+    # $HOME/scratch may be a symlink the container lacks: bind the resolved directory, home mount off
     real = tmp_path / "real"
     (real / "Eq-FSA").mkdir(parents=True)
     (real / "mlip-mpnn.sif").write_text("")

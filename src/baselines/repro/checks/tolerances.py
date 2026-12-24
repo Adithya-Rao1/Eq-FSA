@@ -30,7 +30,6 @@ DEFAULTS = {
                                      "MoleculeNet Table 8 gives random-split GNN test RMSE 1.15 to 1.63 kcal/mol, inside the band", lo=0.6, hi=2.0),
     "G7": tol("rel", "proposed", "measured rerun noise: PaiNN on rMD17 aspirin energy MAE has a 1.7% coefficient of variation (range 5.2%), so identical code must pass; 5% is about 3 sd", value=0.05),
 }
-USER_TUNABLE = ("G1", "G2", "G3 retrain", "G5", "G6 GNN band", "G7 threshold")
 
 
 def load_overrides(path: str | None) -> dict:

@@ -27,7 +27,9 @@ Passing and unchanged: shapes, dtype, rotation (3.7e-16 and 5.2e-17), permutatio
 
 ### The translation failure, in one paragraph
 
-The energy changes when a translation moves atoms across the wrap cut of `minimum_image`, because `EnergyLayer.forward` builds pair vectors as a difference of two individually wrapped positions (`model.py:175-178` and `model.py:187`), which is not the minimum-image vector, and the centers of mass are plain means of wrapped positions (`model.py:65-66`, `model.py:359-360`). Sweeping a 6-atom periodic structure over 49 shifts (0 to 12 A) gives |dE| up to 0.108 eV on 5 shifts and exactly 0 elsewhere; a 5-atom molecule in its PCA box fails on 4 of 121 shifts (max 0.102 eV), so a molecule far from the origin can break silently in training data too. Prototype fix in the scratch copy: pair vectors through `minimum_image` of the difference, and a center of mass taken around a circular-mean anchor. After it the sweeps give 8.9e-16 and 1.3e-15 and the contract checks pass (translation 3.7e-16 and 6.4e-17, float32 2.3e-7).
+- The energy changes when a translation moves atoms across the wrap cut of `minimum_image`: `EnergyLayer.forward` builds pair vectors as a difference of two individually wrapped positions (`model.py:175-178`, `model.py:187`), which is not the minimum-image vector, and the centers of mass are plain means of wrapped positions (`model.py:65-66`, `model.py:359-360`).
+- Sweeping a 6-atom periodic structure over 49 shifts (0 to 12 A) gives |dE| up to 0.108 eV on 5 shifts and exactly 0 elsewhere. A 5-atom molecule in its PCA box fails on 4 of 121 shifts (max 0.102 eV), so a molecule far from the origin can break silently in training data too.
+- Prototype fix: pair vectors through `minimum_image` of the difference, and a center of mass around a circular-mean anchor. The sweeps then give 8.9e-16 and 1.3e-15 and the contract checks pass (translation 3.7e-16 and 6.4e-17, float32 2.3e-7).
 
 ## 1. Total-charge input
 
@@ -35,7 +37,10 @@ Needed by: E2a charged classes (`dimer_charge`, docs/datasets_a.md), E2b SN2 (ch
 
 Status: absent (table above). The current model is exactly the "no charge input" row, so it can already enter E2 as that row once the other items are done; it cannot enter the charge-aware rows.
 
-Smallest change: a `total_charge` (B,) argument threaded through `SPICEEnergyForceModel.forward` (`train_spice.py:74`) and `EnergyModel.forward` (`model.py:326`), used in two places. First, a per-atom share of Q added to `f0_raw` at `model.py:338`: the same form as `ChargeEmbedding` in `baselines/longrange/addons/charge_embed.py:19` (a softmax over the atoms of one graph weights a learned per-element, per-sign vector, scaled by Q). It is a scalar per atom, so SE(3) invariance holds; the softmax is over a set, so permutation invariance holds; it is exactly zero at Q = 0, so every neutral dataset (all of E1, E4) is unchanged bit for bit. Second, a global term `charge_emb(Q)` added to `mol_ctx` at `model.py:341` (already broadcast over atoms), which reaches the seeds through `combined_scalar` (`model.py:344`) and the master token through `pooled` (`model.py:363`) because `agg_per_atom` is built from the seeded features. The master token is the long-range channel, so charge must reach it; if it does not train, add `charge_to_master(Q)` to `pooled` directly.
+- Smallest change: a `total_charge` (B,) argument threaded through `SPICEEnergyForceModel.forward` (`train_spice.py:74`) and `EnergyModel.forward` (`model.py:326`), used in two places.
+- First, a per-atom share of Q added to `f0_raw` at `model.py:338`, in the form of `ChargeEmbedding` (`baselines/longrange/addons/charge_embed.py:19`): a softmax over the atoms of one graph weights a learned per-element, per-sign vector, scaled by Q. It keeps SE(3) and permutation invariance and is exactly zero at Q = 0, so every neutral dataset (all of E1, E4) is unchanged bit for bit.
+- Second, a global term `charge_emb(Q)` added to `mol_ctx` at `model.py:341` (already broadcast over atoms), which reaches the seeds through `combined_scalar` (`model.py:344`) and the master token through `pooled` (`model.py:363`).
+- The master token is the long-range channel, so charge must reach it; if it does not train, add `charge_to_master(Q)` to `pooled` directly.
 
 Flips: `test_total_charge_changes_the_energy` (xfail to pass; do not zero-initialize the charge parameters, or the energy change stays 0 until trained). Remove its `xfail` marker or the strict xfail turns the pass into a failure.
 
@@ -45,9 +50,12 @@ Effort and risk: small (about 40 lines plus data plumbing); the risk is data plu
 
 Needed by: every E2 set (E2a to E2g) and E1 sets without SMILES. The model reads 55 RDKit descriptors `mol_props` (`utils/calc_props.py:37`, read at `model.py:341`) and an 8-channel bond tensor `edge_feats` (`spice_dataset.py:131-132`, read in `SRAttention`). The contract Batch carries neither.
 
-What exists: both inputs already have a fallback. `calc_rdkit_mol_props_smiles(None)` returns zeros (`calc_props.py:121`), and `build_rdkit_edge_features` sets the "unreliable" channel on every pair when it cannot parse (`spice_dataset.py:141-150`). The conformance adapter feeds exactly that, and the suite passes with it. What is untested is whether the model trains well on it, and whether a model trained with SMILES copes with it (the dependence is real: 2.2e-2 and 6.8e-4 eV at random initialization).
+What exists: both inputs already have a fallback. `calc_rdkit_mol_props_smiles(None)` returns zeros (`calc_props.py:121`), and `build_rdkit_edge_features` sets the "unreliable" channel on every pair when it cannot parse (`spice_dataset.py:141-150`). The conformance adapter feeds exactly that, and the suite passes with it.
+Untested: whether the model trains well on the fallback, and whether a model trained with SMILES copes with it (the dependence is real: 2.2e-2 and 6.8e-4 eV at random initialization).
 
-Smallest change: train and evaluate each benchmark set in the no-SMILES mode by default (same constants everywhere), and make the SMILES path an option, with "SMILES dropout" during SPICE training (replace descriptors and bonds by the fallback with probability about 0.2) so the model has seen both. Do not build the bond graph from geometry for reactive sets: a covalent-radius graph changes discontinuously along an SN2 path (E2b), which makes the energy discontinuous; constants avoid that. For non-reactive molecules a geometry graph is possible (ASE `natural_cutoffs`, topological distance by breadth-first search) but gives no bond order. Composition-only descriptors (molecular weight, heavy-atom count, valence electrons) can be filled from atomic numbers; the rest stay at `_MASK_VALUE` (`calc_props.py:41`). `mol_props` has no "missing" flag (zero is also a legal value); adding one changes `_MOL_FEAT_DIM` and breaks existing checkpoints.
+- Smallest change: train and evaluate each benchmark set in the no-SMILES mode by default (same constants everywhere), and make the SMILES path an option, with "SMILES dropout" during SPICE training (replace descriptors and bonds by the fallback with probability about 0.2).
+- Do not build the bond graph from geometry for reactive sets: a covalent-radius graph changes discontinuously along an SN2 path (E2b), which makes the energy discontinuous. For non-reactive molecules a geometry graph is possible (ASE `natural_cutoffs`, breadth-first topological distance) but gives no bond order.
+- Composition-only descriptors (molecular weight, heavy-atom count, valence electrons) can be filled from atomic numbers; the rest stay at `_MASK_VALUE` (`calc_props.py:41`). `mol_props` has no "missing" flag (zero is also legal), and adding one changes `_MOL_FEAT_DIM` and breaks existing checkpoints.
 
 How each dataset is served (measured on the box files):
 
@@ -91,11 +99,16 @@ Flips: `test_species_coverage[E2e_ko]` (xfail to pass); add `E2c_random_charge` 
 
 ## 4. Partial periodicity
 
-Needed by: the contract (`pbc` (B,3) bool, `cell` (B,3,3) with lattice vectors as columns, `contract/batch.py:16-18`) and `make_test_batch` (graph 2 is a slab T T F). No benchmark file actually has partial pbc: dimers, water, random charges, Au-MgO-Al (a 9.05 x 9.05 x 26.46 A cell with a 15.6 A slab and vacuum) are all T T T in the files; Ko clusters F F F; SN2 has no cell. E2h (phosphorene) was dropped. So partial periodicity is a contract requirement, not a data requirement today. ASE extxyz stores lattice vectors as rows; the adapter transposes (`eqfsa_adapter_stage1.py` calculator), and the model's `to_fractional` (`pw_bases.py:43`) already treats columns correctly.
+- Needed by: the contract (`pbc` (B,3) bool, `cell` (B,3,3) with lattice vectors as columns, `contract/batch.py:16-18`) and `make_test_batch` (graph 2 is a slab T T F).
+- No benchmark file has partial pbc: dimers, water, random charges and Au-MgO-Al (a 9.05 x 9.05 x 26.46 A cell with a 15.6 A slab and vacuum) are all T T T; Ko clusters are F F F; SN2 has no cell. So partial periodicity is a contract requirement, not a data requirement today.
+- ASE extxyz stores lattice vectors as rows; the adapter transposes (`eqfsa_adapter_stage1.py` calculator), and the model's `to_fractional` (`pw_bases.py:43`) already treats columns correctly.
 
 Status: one box per graph, `minimum_image` on all axes (`pw_bases.py:60-63`), 3-D k grid (`pw_bases.py:85`, used at `attention.py:241`), cutoff from all three heights (`model.py:47-54`). The adapter sends a slab to the molecular PCA box and ignores its cell, which is why the lattice-shift check fails.
 
-Smallest change (adapter only, no model edit): for a graph with pbc T T F, keep a1 and a2, replace a3 by the plane normal times (slab thickness + 2 x 12 A padding), and recenter the positions along the normal. Along the open axis the system then sees vacuum, exactly as molecules see their padded box. Prototype result in the scratch copy (with the translation fix from the status section): every contract check passes in float64 and float32, including the slab lattice shift (before: E 6.6e-2, F 1.0e-2). Two caveats: the thickness must be a fixed constant (not measured from the positions) or the box becomes a position-dependent function and re-creates the force inconsistency in section 5; and with a vacuum-padded axis the long-range term sees a slab-with-vacuum image sum, not a 2-D Ewald sum, which is an approximation to state in the paper.
+- Smallest change (adapter only, no model edit): for a graph with pbc T T F, keep a1 and a2, replace a3 by the plane normal times (slab thickness + 2 x 12 A padding), and recenter the positions along the normal. Along the open axis the system then sees vacuum, as molecules see their padded box.
+- Prototype result (with the translation fix from the status section): every contract check passes in float64 and float32, including the slab lattice shift (before: E 6.6e-2, F 1.0e-2).
+- The thickness must be a fixed constant (not measured from the positions), or the box becomes a position-dependent function and re-creates the force inconsistency in section 5.
+- With a vacuum-padded axis the long-range term sees a slab-with-vacuum image sum, not a 2-D Ewald sum; state this approximation in the paper.
 
 Model-level alternative (larger): thread a `pbc` mask into `minimum_image` (`ds - round(ds) * pbc`, `pw_bases.py:62`), into the cutoff heights (`model.py:47-54`, open-axis height set to infinity) and into `make_wavevectors` (`pw_bases.py:85`, which already returns a per-graph `mode_mask`, so zeroing modes with a nonzero Miller index on an open axis fits there). This drops the z-structure from the long-range channel, so it is a design decision, not a bug fix.
 
@@ -130,7 +143,9 @@ Measured on the A100 40 GB (float32, one periodic graph, density 0.1 atoms per A
 | 1024 | not measured | 0.99 s, 19.6 GB |
 | 3000 | 0.43 s, 21.1 GB (one repetition) | CUDA out of memory |
 
-Times are flat in N because they are launch-bound at this size; memory is the limit and grows about linearly over this range (about 7 MB per atom for a force evaluation, 19 MB per atom for a training step, so about 57 GB for 3000 atoms by extrapolation, which agrees with the out-of-memory result). The pair tensors are dense N x N (`model.py:175-178`) but are not what dominates at these sizes. Not measured: a production-size model (feature_dim 128 or more), batches of many graphs, the 3000-atom CPU run on `main` (the opt-in test, previously 22.8 GB and 56 s on the older model), mixed precision, multi-GPU. The `grad_checkpoint` option (`model.py:259`, used at `model.py:369`) and a sparse neighbor list in place of the dense pair tensors are the candidates for 3000-atom training; neither was tried.
+- Times are flat in N because they are launch-bound at this size; memory is the limit and grows about linearly (about 7 MB per atom for a force evaluation, 19 MB per atom for a training step, so about 57 GB for 3000 atoms by extrapolation, in line with the out-of-memory result). The pair tensors are dense N x N (`model.py:175-178`) but do not dominate at these sizes.
+- Not measured: a production-size model (feature_dim 128 or more), batches of many graphs, the 3000-atom CPU run on `main`, mixed precision, multi-GPU.
+- Candidates for 3000-atom training, neither tried: the `grad_checkpoint` option (`model.py:259`, used at `model.py:369`) and a sparse neighbor list in place of the dense pair tensors.
 
 Flips: none; `test_dense_pair_cost_at_scale[128]` passes (CPU 0.68 s, 1.26 GB).
 

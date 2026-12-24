@@ -1,4 +1,4 @@
-# QM9: Ramakrishnan et al., Sci. Data 1, 140022 (2014); standard 110,000/10,000/10,831 split from Gilmer et al., ICML 2017 (arXiv:1704.01212).
+# QM9 loader with the standard 110,000/10,000/10,831 split.
 from __future__ import annotations
 
 import glob
@@ -51,12 +51,12 @@ def parse_qm9_molecule_file(path: str) -> QM9Molecule:
     for line in lines[2 : 2 + n_atoms]:
         fields = line.split()
         element = fields[0]
-        # QM9's xyz files write small numbers in Fortran "D" exponent notation (e.g. "1.23*^-5") so shifting to Python's e convention
+        # xyz files write small numbers as "1.23*^-5"
         coords = [float(v.replace("*^", "e")) for v in fields[1:4]]
         atomic_numbers.append(_ELEMENT_TO_Z[element])
         positions.append(coords)
 
-    # QM9 has no forces --> dummy zero tensor is fed through so energy still goes through the project-wide convention instead of calling hartree_to_ev directly.
+    # no forces: a zero tensor keeps energies on the project-wide conversion path
     energy_ev, _ = to_ev_angstrom(torch.tensor(u0_hartree, dtype=torch.float64), torch.zeros(n_atoms, 3), "hartree_bohr")
 
     return QM9Molecule(

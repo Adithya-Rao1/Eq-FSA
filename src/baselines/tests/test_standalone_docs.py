@@ -1,4 +1,4 @@
-# docs/standalone.md lists every public function of longrange/standalone/ with its file:line (the lint of test_docs_and_size pairs docs with top-level package directories only).
+# docs/hdnnp4g.md and docs/lode.md list every public function of longrange/standalone/ with file:line.
 from __future__ import annotations
 
 import sys
@@ -11,22 +11,30 @@ if str(_SRC_ROOT) not in sys.path:
 from baselines.tests.test_docs_and_size import ROOT, documented_rows, public_functions
 
 PACKAGE = ROOT / "longrange" / "standalone"
-DOC = ROOT / "docs" / "standalone.md"
+DOCS = (ROOT / "docs" / "hdnnp4g.md", ROOT / "docs" / "lode.md")
+
+
+def rows():
+    files = {p.name for p in PACKAGE.rglob("*.py")}
+    found = {}
+    for doc in DOCS:
+        found.update({k: v for k, v in documented_rows(doc).items() if k[0] in files})
+    return found
 
 
 def test_every_public_function_of_the_standalone_package_is_documented_with_its_line():
-    rows = documented_rows(DOC)
+    rows_ = rows()
     problems = []
     for (fname, name), line in public_functions(PACKAGE).items():
-        if (fname, name) not in rows:
-            problems.append(f"{fname}: {name} (line {line}) missing from docs/standalone.md")
-        elif rows[(fname, name)] != line:
-            problems.append(f"{fname}: {name} documented at line {rows[(fname, name)]}, defined at {line}")
+        if (fname, name) not in rows_:
+            problems.append(f"{fname}: {name} (line {line}) missing from docs/hdnnp4g.md and docs/lode.md")
+        elif rows_[(fname, name)] != line:
+            problems.append(f"{fname}: {name} documented at line {rows_[(fname, name)]}, defined at {line}")
     assert not problems, "\n".join(problems)
 
 
 def test_the_doc_lists_nothing_that_no_longer_exists_and_the_per_model_docs_keep_their_prose():
-    stale = set(documented_rows(DOC)) - set(public_functions(PACKAGE))
+    stale = set(rows()) - set(public_functions(PACKAGE))
     assert not stale, sorted(stale)
     assert "G5 spec" in (ROOT / "docs" / "hdnnp4g.md").read_text() and "Environment:" in (ROOT / "docs" / "lode.md").read_text()
     assert "lorem_wrapper.py" in (ROOT / "docs" / "lorem.md").read_text()

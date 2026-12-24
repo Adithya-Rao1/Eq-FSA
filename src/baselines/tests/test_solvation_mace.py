@@ -1,4 +1,4 @@
-# MACE solvation head: invariance, overfit on 8 molecules, resume state, FreeSolv split and GAFF-column reuse through the CLI.
+# MACE solvation head: invariance, overfit, resume state, FreeSolv split and GAFF-column reuse.
 from __future__ import annotations
 
 import json

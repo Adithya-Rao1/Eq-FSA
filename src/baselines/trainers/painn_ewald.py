@@ -77,7 +77,7 @@ class EwaldConditioned(nn.Module):
 
 
 def build_ewald_nnp(ewald: dict | None = None, **kwargs) -> nn.Module:
-    # model._target_ in the SchNetPack experiment config; kwargs are those of NeuralNetworkPotential.
+    # model._target_ of the SchNetPack config; kwargs of NeuralNetworkPotential.
     from schnetpack.model import NeuralNetworkPotential
 
     kwargs["representation"] = EwaldConditioned(kwargs["representation"], EwaldMPConfig(**dict(ewald or {})))

@@ -1,4 +1,4 @@
-# G3 stored evaluation: held-out frame selection, matching to the export, the leak guard, and stored versus calculator metrics through the gate (stub CACE, no CACE install needed).
+# G3 stored evaluation: held-out selection, export matching, leak guard, stored vs calculator metrics.
 from __future__ import annotations
 
 import json
@@ -163,7 +163,7 @@ def test_main_writes_stored_and_calculator_metrics_the_gate_accepts(tmp_path, st
 
 
 def test_reference_energies_are_added_in_float64(tmp_path, stub_cace, monkeypatch):
-    # |E| near 3e4 eV: adding the reference energies in float32 would round each energy by up to 1 meV
+    # |E| near 3e4 eV: adding reference energies in float32 would lose up to 1 meV
     recipe = {**RECIPE, "energy_key": "energy", "e0": E0}
     monkeypatch.setitem(cace_eval.RECIPES, "dimer_CC", recipe)
     monkeypatch.setattr(_Task, "e0", E0, raising=False)

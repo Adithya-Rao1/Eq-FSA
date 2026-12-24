@@ -52,7 +52,7 @@ def _subset(graph_mask: Tensor, graph_index: Tensor) -> tuple[Tensor, Tensor]:
 
 
 def _reciprocal_energy(q: Tensor, positions: Tensor, graph_index: Tensor, cell: Tensor, ew: EwaldConfig) -> Tensor:
-    # the kernel grid is built without autograd, so k is rebuilt from the integer indices to keep d/d(cell) (stress)
+    # k rebuilt from integer indices so d/d(cell) (stress) is kept
     grid = kvector_grid(cell, ew.k_cutoff, ew.half_space)
     n = torch.round(torch.einsum("bij,bmi->bmj", cell.detach(), grid.kvecs) / (2.0 * math.pi))
     kvecs = torch.einsum("bij,bmj->bmi", reciprocal_lattice(cell), n)
@@ -87,7 +87,7 @@ def isolated_energy(q: Tensor, positions: Tensor, graph_index: Tensor, num_graph
 
 
 class LatentEwald(nn.Module):
-    # No charge labels, no neutrality constraint (k = 0 is dropped), total_charge is accepted and ignored. Graphs with any pbc axis use the 3D Ewald sum, others the direct sum.
+    # No charge labels or neutrality constraint; total_charge is ignored. Any pbc axis: Ewald, else direct sum.
     def __init__(self, n_features: int, cfg: LesConfig | None = None):
         super().__init__()
         self.cfg = cfg or LesConfig()

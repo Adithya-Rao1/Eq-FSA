@@ -1,4 +1,4 @@
-# The committed G3 stored evaluations: each stored file and its calculator-path run file pass the gate's exact check, are clean and carry the CACE commit and checkpoint hash.
+# Committed G3 stored evaluations pass the exact check and carry the CACE commit and checkpoint hash.
 from __future__ import annotations
 
 import json

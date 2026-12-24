@@ -1,4 +1,4 @@
-# Caps, --exclude, default seeds and hparams files of slurm/campaign.py and slurm/hparams.py; rendering only, nothing is submitted or trained.
+# Caps, --exclude, default seeds and hparams files of slurm/campaign.py; rendering only.
 from __future__ import annotations
 
 import json

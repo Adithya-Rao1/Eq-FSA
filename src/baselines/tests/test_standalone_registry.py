@@ -1,4 +1,4 @@
-# Registry membership and capability checks of the standalone baselines: LODE and LOREM on every E2 set, 4G-HDNNP only where per-atom charges exist.
+# Standalone registry membership: LODE and LOREM on every E2 set, 4G-HDNNP only with per-atom charges.
 from __future__ import annotations
 
 import re

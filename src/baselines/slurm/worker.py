@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-# One task per GPU from the queue; on SIGUSR1/deadline it stops claiming, SIGTERMs tasks (trainers resume from checkpoints), releases them without a failed attempt, and requeues. Stdlib only.
+# One task per GPU from the queue; on SIGUSR1 or the deadline it releases tasks and requeues. Stdlib only.
 
 import argparse
 import os

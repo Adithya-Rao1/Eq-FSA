@@ -1,4 +1,4 @@
-# Protocol CLI end to end on tiny synthetic exports and run directories with a constant-energy stub calculator.
+# Protocol CLI on tiny synthetic exports and run directories with a constant-energy stub calculator.
 from __future__ import annotations
 
 import json

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 
 def patch_resume(trainer_cls) -> None:
-    # fairchem-core 1.2.0 task.py calls load_checkpoint without inference_only; the None default then fails its `is False` test
+    # task.py calls load_checkpoint without inference_only; the None default fails its `is False` test
     orig = trainer_cls.load_checkpoint
     if getattr(orig, "_resume_patched", False):
         return

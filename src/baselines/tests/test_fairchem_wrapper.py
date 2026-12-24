@@ -35,7 +35,7 @@ def test_pad_cell_keeps_geometry_and_separates_periodic_images():
     np.testing.assert_allclose(b.get_all_distances(), a.get_all_distances(), atol=1e-12)  # rigid translation only
     extent = np.ptp(a.get_positions(), axis=0)
     np.testing.assert_allclose(np.diag(b.cell), extent + 2 * pad, atol=1e-12)
-    # Closest approach between an atom and any periodic image of any atom is >= 2*pad, so with pad = cutoff nothing interacts with an image.
+    # closest atom-to-image distance is >= 2*pad, so with pad = cutoff nothing sees an image
     d = b.get_all_distances(mic=True)
     images = [np.linalg.norm(b.get_positions()[:, None] - b.get_positions()[None] + np.array(s) @ b.cell.array, axis=-1)
               for s in [(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)]]
@@ -64,7 +64,7 @@ def test_database_matches_exported_files(tmp_path, monkeypatch):
 
     data, s = _summary(tmp_path, monkeypatch)
     assert s["has_forces"] and s["counts"] == {"train": 9, "val": 3, "test": 3}
-    assert s["avg_num_nodes"] == 3.0 and 0 < s["avg_degree"] <= 2.0  # 3 atoms: at most 2 neighbours each
+    assert s["avg_num_nodes"] == 3.0 and 0 < s["avg_degree"] <= 2.0  # 3 atoms: at most 2 neighbors each
     ref = read_extxyz(os.path.join(data, "test.xyz"))[1]
     row = list(ase.db.connect(s["paths"]["test"]).select())[1]
     atoms = row.toatoms(add_additional_information=False)

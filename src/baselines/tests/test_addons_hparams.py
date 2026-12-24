@@ -1,4 +1,4 @@
-# Tuning grids of the add-on models (LES, RSA, Ewald-MP) and their estimate entries; grid flags are checked against the real glue parsers where the library is installed.
+# Tuning grids and estimate entries of the add-ons; grid flags match the glue parsers where installed.
 from __future__ import annotations
 
 import json

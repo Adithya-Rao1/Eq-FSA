@@ -1,10 +1,6 @@
 from __future__ import annotations
 
-# mace-torch 0.3.9 source:
-#  - frames without REF_forces get forces_weight 0 (data/utils.py::config_from_atoms), so QM9 (energy only) needs no special flag;
-#  - `--restart_latest` is a no-op when no checkpoint exists, so it is always passed and a requeued job resumes by itself;
-#  - the final model is saved as <model_dir>/<name>.model; model_dir defaults to work_dir; checkpoints go to <work_dir>/checkpoints;
-#  - `--E0s average` fits per-element reference energies by least squares on the training set --> atomization-style referencing that ~1e4 eV totals need = the default here.
+# mace-torch 0.3.9 wrapper; library behavior notes are in docs/library_notes.md.
 
 import argparse
 import os

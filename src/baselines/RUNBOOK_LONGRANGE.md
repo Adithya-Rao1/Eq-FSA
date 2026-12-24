@@ -1,6 +1,7 @@
 # Runbook: long-range and solvation benchmark on the Slurm cluster (from an empty scratch to 5-seed production)
 
-This continues `RUNBOOK_FULL.md` (task queue, workers, safety tests) and adds the long-range baselines, the E2 data sets, the E4 solvation heads and the reproduction gates G1-G7. Follow the sections in order; each section ends only when its check prints what is written under **Expected**.
+This continues `RUNBOOK_FULL.md` (task queue, workers, safety tests) and adds the long-range baselines, the E2 data sets, the E4 solvation heads and the reproduction gates G1-G7.
+Follow the sections in order; each section ends only when its check prints what is written under **Expected**.
 Run every command from `$HOME/scratch/Eq-FSA/src` (after section 1) unless a step says otherwise. Copy the commands exactly. When a step says **REPORT**, paste the output back to Adithya. A step that says **STOP** means do not continue until Adithya answers.
 
 How to read the status of this document: every command was tried on a single Ubuntu box with a fake Slurm (`sbatch`, `squeue`, `scancel` stand-ins, no `scontrol`, no `sacctmgr`, no real `apptainer`) before it was written down. The table in section 14 says per command what was tried and what could not be; anything marked `no` or `partially` is the first place to look if it fails on the cluster. Section 15 lists the gaps (closed and open) and section 12 the open items.
@@ -60,7 +61,9 @@ git --version
 ```bash
 command -v wget unzip tmux
 ```
-Expected: each tool prints a version or a path. `wget`, `unzip` and `tmux` are needed in sections 3 and 11. **REPORT** all of it.
+Expected: each tool prints a version or a path.
+- `wget`, `unzip` and `tmux` are needed in sections 3 and 11.
+- **REPORT** all of it.
 Each worker asks for 2 GPUs, 12 CPUs and 80G of memory. If a `gpu_v100s` node shows `%m` below about 85000 (MB), add `--worker-mem-per-gpu 30G` to `COMMON`. If it shows fewer than 12 CPUs per 2 GPUs, add `--worker-gpus 1 --workers 4`.
 
 Space: the free space in `df -h $HOME/scratch` must cover what is measured below plus the unmeasured items. Measured: SPICE 37.5 GB, ANI-1x 5.6 GB, rMD17 tarball 1.1 GB, QM9 tarball 86 MB (133,885 small files once extracted), SN2 119 MB, the other E2 files under 0.3 GB in total. NOT measured: the six images, the MD22 files (DHA alone is 126 MB), the E1 exports (ANI-1x, SPICE and MD22 capped) and the training outputs. **STOP** and tell Adithya if free space is below 500 GB.
@@ -98,7 +101,8 @@ The six images are built on the Lambda box (`docs/images.md` has sizes, sha256 a
 ```bash
 for f in $S/mlip-*.sif; do [ "$(sha256sum $f | cut -d' ' -f1)" = "$(cat $f.sha256)" ] && echo "OK $f" || echo "MISMATCH $f"; done
 ```
-Expected: six `OK` lines. A `MISMATCH` means a damaged copy: copy that file again. If the files are not available, build them with the commands below (rootless builds worked on the test box, 3 to 9 minutes per image).
+Expected: six `OK` lines. A `MISMATCH` means a damaged copy: copy that file again.
+If the files are not available, build them with the commands below (rootless builds worked on the test box, 3 to 9 minutes per image).
 Run an image's checks from a directory outside `$HOME` with the flags below: Apptainer binds the current directory, so `~/.local` packages leak in otherwise. Without a home directory, set `TORCHINDUCTOR_CACHE_DIR` and `TRITON_CACHE_DIR` to a writable path for `mlip-lorem`.
 ```bash
 cd /tmp && apptainer exec --nv --no-home --cleanenv $S/mlip-legacy.sif python3 -c "import torch; print(torch.cuda.is_available())"
@@ -160,7 +164,7 @@ mkdir -p $S/data/qm9 $S/data/ani1x $S/data/md22 $S/data/spice $S/data/freesolv
 
 ### 3.0 License and approval gates (read before downloading)
 - cace-lr-fit and LES-BEC files (E2a, c, e, f, g) are CC BY-NC 4.0: academic research use only. If any use beyond academic research is planned, **STOP** and ask Adithya. The LES algorithm has a provisional patent with no restriction on academic use.
-- MACE-OFF23 weights (ASL, non-commercial) are optional for `solvation_mace`; the default backbone starts fresh. Their use is approved (2026-12-23).
+- MACE-OFF23 weights (ASL, non-commercial) are optional for `solvation_mace`; the default backbone starts fresh. Their use is approved.
 - Ewald message-passing: the reference code is under the Hippocratic License 3.0. We implemented from the paper and copied nothing; do not clone that repository into `$S`.
 - ORCA 6, openCOSMO-RS and xtb (COSMO-RS comparison) are deferred: do not install or run ORCA until Adithya confirms a license.
 - Licenses recorded as unknown in `repro/references.yaml` (MD22, rMD17, SPICE data record, fairchem): if a download page asks you to accept terms or register, **STOP** and report the wording instead of clicking through.
@@ -743,7 +747,9 @@ python3 -m baselines.repro.gate G3 --run-dir RUN/binding --reference-metrics $S/
 Expected: exit 0 or 4 (DEVIATES), energy errors in meV/atom of the binding energy and forces in meV/A, with the possible reasons (our target is the total energy, the shipped fit used `inter_energy`; hyperparameters differ). The gate refuses a dimer retrain whose `--run-dir` is not the binding file (exit 3). The binding-scale energy errors equal the total-energy errors of the run's own `metrics.json` frame by frame. A 2-epoch test run on the box (9 training frames, batch size 5 because MACE rejects a batch larger than the training set) gave 23.8 meV/atom and 17.4 meV/A against the shipped 0.66 and 4.63: DEVIATES, as expected for 4 optimizer steps. The retraining script of the shipped NaCl fit (`fit-4hdnnp-NaCl/fit-cace-nnp.py`) expects `../cace/` and `../NaCl.xyz` next to its folder and is hard-wired to `cuda`; run it only if Adithya asks.
 
 ### G4: RSA random charges and liquid NaCl, short range (SR) against long range (LR) at equal receptive field
-Qualitative (decision of 2026-12-23): PASS when the long-range model has the lower force MAE than the short-range model on both data sets. RSA's published numbers are context only (comparability: partly). The four runs are direct commands (6 A cutoff and two message-passing layers: mace-torch 0.3.9 cannot save a model with one layer, so RSA's one-layer setting cannot be matched). MACE is the short-range model and `mace_rsa` the long-range one; `EP` is Adithya's epoch count. Needs the exports of section 5.2.
+- Qualitative: PASS when the long-range model has the lower force MAE than the short-range model on both data sets; RSA's published numbers are context only (comparability: partly).
+- The four runs are direct commands with a 6 A cutoff and two message-passing layers (mace-torch 0.3.9 cannot save a one-layer model, so RSA's one-layer setting cannot be matched). MACE is the short-range model and `mace_rsa` the long-range one; `EP` is Adithya's epoch count.
+- Needs the exports of section 5.2.
 ```bash
 for d in random_charges_random_80_10_10 nacl_liquid_mlab_80_10_10; do srun -p $GPU_PART --gres=gpu:1 -c 8 --mem 40G -t 2-00:00:00 $SING $S/mlip-mpnn.sif python3 -m baselines.trainers.mace_wrapper --data-dir $S/exports/$d --run-dir $S/gates/G4/$d/sr --seed 0 --epochs EP --r-max 6 --num-interactions 2 --batch-size 4; done
 ```
@@ -767,7 +773,9 @@ python3 -m baselines.repro.gate G4 --run-dir $S/gates/G4/nacl_liquid_mlab_80_10_
 Expected: exit 0 with `LR` below `SR` force MAE in both reports. If LR is not below SR the exit is 4 (DEVIATES): read the possible reasons; it does not remove RSA from E2. The NaCl test set has 102 frames, so its force MAE carries a sampling noise of several percent. RSA's own values (NaCl SR 175.1 and LR 141.9 meV/A) are in `references.yaml` for context only.
 
 ### G5: 4G-HDNNP on the Ko et al. sets (Table 1 entries apples to oranges; RMSE entries partly comparable; all verified)
-Needs `ko_c10_random_90_10` (section 5.2); `ko_ag3`, `ko_nacl` and `ko_aumgo` use the same steps with their own export directory. The Table 1 errors are on DFT-optimized structures; the Supplementary Information RMSE entries (`G5-<set>-4g-rmse-energy` and `-force`, test RMSE over the whole data set) are the closer match to our random 90/10 split, but our split and our retraining without the paper's unpublished hyperparameters still differ. A number far from either is not a failure: the experiment runs as our own, applied to this domain. The launcher passes `--device cuda` for queue runs (job class: 1 GPU, 8 CPUs, 32 GB, two days; all placeholders). A direct run passes it itself. The walltime of the GPU run is not measured: time this one run before queueing E2e (open item 8).
+- Needs `ko_c10_random_90_10` (section 5.2); `ko_ag3`, `ko_nacl` and `ko_aumgo` use the same steps with their own export directory.
+- The Table 1 errors are on DFT-optimized structures; the Supplementary Information RMSE entries (`G5-<set>-4g-rmse-energy` and `-force`, test RMSE over the whole data set) are the closer match to our random 90/10 split. Our split and retraining without the paper's unpublished hyperparameters still differ, and a number far from either is not a failure: the experiment runs as our own, applied to this domain.
+- The launcher passes `--device cuda` for queue runs (job class: 1 GPU, 8 CPUs, 32 GB, two days; all placeholders); a direct run passes it itself. The walltime of the GPU run is not measured: time this one run before queueing E2e (open item 8).
 ```bash
 srun -p $GPU_PART --gres=gpu:1 -c 8 --mem 32G -t 2-00:00:00 $SING $S/mlip-mpnn.sif python3 -m baselines.trainers.hdnnp4g_wrapper --data-dir $S/exports/ko_c10_random_90_10 --run-dir $S/gates/G5/hdnnp4g_c10_s0 --seed 0 --epochs EP --device cuda
 ```
@@ -874,7 +882,7 @@ python3 -c "import json,glob; print(sorted({json.load(open(p)).get('provenance',
 ```
 Expected: only 64-character hex strings that appear in `$S/image_digests.txt`. A value that is empty, `None` or `UNVERIFIED-BUILD` means the bind did not reach the container: **REPORT** it and do not queue further phases. This has never been seen in a real container (the test box has no apptainer): it is the open verification (open item 7).
 
-The export phase first (16 CPU tasks, one per export name; `dipeptides_crosscheck` is not queued). If you did section 5.2 by hand the tasks finish at once (`export already complete`):
+The export phase first (16 CPU tasks, one per export name; `dipeptides_crosscheck` is not queued). If you did section 5.2 by hand the tasks finish at once (they log "export already complete"):
 ```bash
 python3 -m baselines.slurm.campaign --phase phase5_e2_export $COMMON
 ```
@@ -930,7 +938,9 @@ bash $O/submit_workers_phase5_e2f_curve.sh
 ```
 Expected for the two campaign lines: `(0 GPU task(s), 28 CPU task(s) ...)` and `(0 GPU task(s), 4 CPU task(s) ...)`.
 
-**Protocol steps.** A train task is one script: export check, trainer, evaluation (`metrics.json`), then for E2a, E2b and E2g the protocol step (`protocol_binding_curve.json`, `protocol_sn2_generalization.json`, `protocol_dipeptide.json` in the run directory). That file is the done-marker of the task; E2c, E2d, E2e, E2f and E2k runs finish on `metrics.json`. The group phases write `protocol_learning_curve.json` and `protocol_cutoff_sweep.json` into `$S/runs/phase5_e2f_curve/<group>` and `$S/runs/phase5_e2k_sweep/<group>`. Run directories of the E2 phases are `$S/runs/phase5_e2<x>/<task id>`.
+**Protocol steps.**
+- A train task is one script: export check, trainer, evaluation (`metrics.json`), then for E2a, E2b and E2g the protocol step (`protocol_binding_curve.json`, `protocol_sn2_generalization.json`, `protocol_dipeptide.json` in the run directory). That file is the done-marker of the task; E2c, E2d, E2e, E2f and E2k runs finish on `metrics.json`.
+- The group phases write `protocol_learning_curve.json` and `protocol_cutoff_sweep.json` into `$S/runs/phase5_e2f_curve/<group>` and `$S/runs/phase5_e2k_sweep/<group>`. Run directories of the E2 phases are `$S/runs/phase5_e2<x>/<task id>`.
 
 **One slice only.** `--only` keeps the named models, data set ids and experiment ids (alternatives within a kind, AND across kinds; smoke tests are kept); `check_outputs` takes the same flag:
 ```bash
@@ -1008,7 +1018,7 @@ E1 tables:
 ```bash
 python3 -m baselines.report.aggregate --runs-root $S/runs --out-dir $S/report --expected-seeds 5
 ```
-Expected: `[aggregate] N run(s), ... wrote $S/report`; `head -n 40 $S/report/report.md` shows a macro table per family and a `Missing seeds` list. The report covers E1 only: every E2 and E4 run under the same root is listed under `Unusable files` with `run name not recognized`; that is expected, not an error.
+Expected: `[aggregate] N run(s), ... wrote $S/report`; the first lines of `$S/report/report.md` show a macro table per family and a `Missing seeds` list. The report covers E1 only: every E2 and E4 run under the same root is listed under `Unusable files` with `run name not recognized`; that is expected, not an error.
 
 E2 tables (one per E2a-E2g, from every `protocol_*.json` under the root; missing models and seeds are listed as `MISSING`):
 ```bash
@@ -1118,7 +1128,7 @@ Save for any report: the last 60 lines of the log, the queue `status` line of se
 | 1 | Hyperparameters, epochs and loss weights are placeholders (`--epochs` defaults to 1; the E2 and E4 settings were never tuned) | Adithya | after section 8; send `EP` per family |
 | 2 | The six images are built and verified on the test box (`docs/images.md`), not on this cluster; `mlip-lorem` needs a CUDA 13 driver | collaborator | section 2; **REPORT** the driver line and each build result |
 | 3 | G1 "published recipe" (epochs, schedule, batch size for SchNet and PaiNN on QM9) is not coded; the wrappers run placeholder defaults | Adithya | give the recipe or accept the defaults for the gate |
-| 4 | Gate tolerances are proposals (section 7), not decisions; every reference a gate uses is verified (2026-12-24); only the G5 later-papers placeholder is not, and no gate reads it; G3 runs with `repro/cace_eval.py` (section 7) | Adithya | read the numbers the gates print, confirm or change the tolerances (`--tolerances`) |
+| 4 | Gate tolerances are proposals (section 7), not decisions; every reference a gate uses is verified; only the G5 later-papers placeholder is not, and no gate reads it; G3 runs with `repro/cace_eval.py` (section 7) | Adithya | read the numbers the gates print, confirm or change the tolerances (`--tolerances`) |
 | 5 | Closed: gate runner merged; the document uses its interface (`--run-dir`, `--reference-id`, `--out`, `--selftest`; G4 takes the folder with `sr/` and `lr/`) | | |
 | 6 | Closed: G7 threshold is 5% (proposed, from measured rerun noise) and the 12 reference files are in `repro/g7_baselines/` | | |
 | 7 | Image digest: queue and sbatch jobs now bind `<image>.sif.sha256` to `/opt/image_digest.txt`, but this was never seen in a real container; until then `provenance.image_digest` may still be empty or `UNVERIFIED-BUILD` | collaborator | section 9.1: check the digest after the first real run |
@@ -1126,9 +1136,9 @@ Save for any report: the last 60 lines of the log, the queue `status` line of se
 | 9 | CACE: commits found (`459e226` for the dimer fits, `f6f6afd` for the Ko-set fits, `ad93b84` for both; `repro/references.yaml`, `docs/repro.md`); CACE runs in its own virtual environment, not in an image (`numpy<2`, `ase==3.22.1`, `lightning==2.4.0`, torch 2.5.0) | collaborator | **REPORT** import errors when trying G3 on the cluster |
 | 10 | Tuning has no grids for E2 and E4 (the campaign says so and renders nothing); the estimate covers them only with `--timing` numbers | Adithya | after the first E2 timings |
 | 11 | E2h (phosphorene exfoliation) is dropped unless Adithya supplies the paper's source data; SN2 uses the whole data set including fragments and all halogens; G4 is qualitative | Adithya | nothing now |
-| 12 | Licenses unknown or unverified: MD22, rMD17, the SPICE data record, fairchem, Ewald-MP code (Hippocratic 3.0, nothing copied), RSA paper text; Solv@TUM is CC-BY-SA-4.0 (decided 2026-12-23; `references.yaml` keeps `verified: false`, share-alike applies to derived data); ORCA 6 and openCOSMO-RS (deferred) | Adithya | section 3.0 stop lines |
+| 12 | Licenses unknown or unverified: MD22, rMD17, the SPICE data record, fairchem, Ewald-MP code (Hippocratic 3.0, nothing copied), RSA paper text; Solv@TUM is CC-BY-SA-4.0 (`references.yaml` keeps `verified: false`, share-alike applies to derived data); ORCA 6 and openCOSMO-RS (deferred) | Adithya | section 3.0 stop lines |
 | 13 | SPICE and MD22 caps are provisional (`config/caps.yaml`); the E2 exports have no cap flags; the cost of scoring 20,000 test frames per model is unmeasured; the SPICE file on the test box (37,485,904,252 bytes) is not the size of `SPICE-2.0.1.hdf5` (37,479,271,148) | Adithya | section 3.5 md5 check |
-| 14 | Liquid NaCl split | closed | 80/10/10 (decided 2026-12-24): 811 / 101 / 102 of the 1,014 configurations, the same ratios as water and random charges |
+| 14 | Liquid NaCl split | closed | 80/10/10: 811 / 101 / 102 of the 1,014 configurations, the same ratios as water and random charges |
 | 15 | Solv@TUM solvent holdout with seeds 3 and 4 picks the same test solvents (accepted; report it with E4) | Adithya | nothing now |
 | 16 | The walltime signal and the Slurm requeue were simulated on the test box and have not run on real Slurm (section 6b); resume of the add-ons and standalone models through the queue has not run (6c) | collaborator | section 6; **REPORT PASS/FAIL** |
 | 17 | Same open items as `RUNBOOK_FULL.md` section 10 that still apply: per-partition limits, MACE energy weight, NequIP energy-only QM9 rescale, classical force fields on SPICE (not scheduled) | Adithya | nothing now |
@@ -1155,15 +1165,17 @@ Save for any report: the last 60 lines of the log, the queue `status` line of se
 - Each shell on the test box was fresh: if you use `tmux` on the cluster, paste the variable block of the top of this file into every new pane.
 
 ## 14. What was tried on the test box
-`yes` = run as written on the box with real code and the real files; `partially` = run with a substitute named in the note; `no` = could not run, reason given. The box has one A100, a fake Slurm (`sbatch`, `squeue`, `scancel`; no `srun`, `scontrol`, `sacctmgr`, `sinfo`, `quota`) and a stand-in for `apptainer` that runs the command in a per-image Python environment and does not bind the digest sidecar. The repo under test was `new/longrange` at commit `58453c3` plus this document. Where a command needs a trained model, a real image or a real Slurm it could not be run; the substitute is named.
+- `yes` = run as written on the box with real code and the real files; `partially` = run with a substitute named in the note; `no` = could not run, reason given.
+- The box has one A100, a fake Slurm (`sbatch`, `squeue`, `scancel`; no `srun`, `scontrol`, `sacctmgr`, `sinfo`, `quota`) and a stand-in for `apptainer` that runs the command in a per-image Python environment and does not bind the digest sidecar.
+- The repo under test was `new/longrange` at commit `58453c3` plus this document. Where a command needs a trained model, a real image or a real Slurm it could not be run; the substitute is named.
 
 | Section | Command | Tried on box | Note |
 |---|---|---|---|
-| 0 | `python3 --version`, `git --version`, `wget`, `unzip`, `tmux` present | yes | Python 3.10.12, git 2.34.1 |
+| 0 | tool versions (Python, git) and presence of `wget`, `unzip`, `tmux` | yes | Python 3.10.12, git 2.34.1 |
 | 0 | `sacctmgr`, `sinfo`, `squeue`, `scontrol`, `quota`, `nvidia-smi` on a real cluster | no | the box has no Slurm daemon (fake `squeue` only); `nvidia-smi` header and `torch.cuda` checked (CUDA 13.0 driver) |
-| 1 | `git bundle list-heads`, `git clone` from the bundle, `git checkout`, `git log -1` | yes | earlier session; the branch name in the document is `new/longrange` |
-| 1 | `git clone` from GitHub | no | not tried; the box used a bundle |
-| 2 | `build_and_verify.sh` (six rootless `apptainer build` runs, Apptainer 1.6.0) | yes | all six built, imports and GPU compute checked with a clean environment and no home directory (`docs/images.md`); not built on the cluster |
+| 1 | clone from the bundle, checkout, last commit | yes | earlier session; the branch name in the document is `new/longrange` |
+| 1 | clone from GitHub | no | not tried; the box used a bundle |
+| 2 | `build_and_verify.sh` (six rootless image builds, Apptainer 1.6.0) | yes | all six built, imports and GPU compute checked with a clean environment and no home directory (`docs/images.md`); not built on the cluster |
 | 2 | image digest loop over `*.sif.sha256` | yes | on dummy sidecar files |
 | 2 | lorem driver check | partially | `nvidia-smi` and `torch.cuda.is_available()` in the lorem environment (13.0); not inside an image |
 | 2 | `campaign --phase phase0_smoke` (six scripts; four with `--base-images-only`), also in queue mode | partially | rendered and read: six `smoke_mlip-*.sbatch`, five of them print `cuda_available=`; not submitted or run (no real images) |
@@ -1177,7 +1189,7 @@ Save for any report: the last 60 lines of the log, the queue `status` line of se
 | 5.2 | `longrange_cli --list` and all 17 export names on the real data | yes | counts equal the table in section 5.2 |
 | 5.2 | the count listing loop | yes | 17 lines |
 | 6 | queue render of the safety test; worker run | yes | earlier session, hard kill and resume of MACE, NequIP, Allegro, EquiformerV2, SchNet, PaiNN (results in `RUNBOOK_FULL.md` 5a) |
-| 6 | walltime signal test and `scontrol requeue` | partially | simulated: the fake Slurm delivers the pre-deadline signal and the walltime, and has requeue and job display (box-only tools); SchNet, MACE, NequIP and EquiformerV2 were interrupted, requeued and resumed; real Slurm semantics untested |
+| 6 | walltime signal test and job requeue | partially | simulated: the fake Slurm delivers the pre-deadline signal and the walltime, and has requeue and job display (box-only tools); SchNet, MACE, NequIP and EquiformerV2 were interrupted, requeued and resumed; real Slurm semantics untested |
 | 6 | safety test for add-ons and standalone models | no | |
 | 7 | `gate --selftest`, `--show-tolerances` | yes | `selftest: PASS (0 unexpected verdicts)` |
 | 7 | G4 with `--run-dir` holding `sr/` and `lr/` | partially | fixture runs written with the selftest helper: LR below SR exit 0 (PASS); LR above SR exit 4 (DEVIATES); no real G4 training this session (earlier session trained and evaluated both on 20% of random charges) |
@@ -1191,7 +1203,7 @@ Save for any report: the last 60 lines of the log, the queue `status` line of se
 | 8 | `campaign --phase phase1b_tune` render, `estimate`, `tuning` | yes | render (90 tasks; 80 for `mace_les lode`), `estimate` with E2 and E4 families and `--timing`, `tuning` with no runs; the skip message for E2 and E4 data sets; no tuning runs |
 | 9 | `experiments.run --list`, dry-run of every id, E3 and E5 lines | yes | |
 | 9.1 | campaign render of `phase5_e2_export`, `phase5_e2g`, `e2c`, `e2d`, `e2a`, `e2b`, `e2e`, `e2f`, `e2k`, `e2f_curve`, `e2k_sweep`, with `--queue-dir` | yes | every task count equals the table (16, 70, 70, 70, 420, 80, 320, 1120, 480, 28, 4); `--only mace_rsa` gives 1 task |
-| 9.1 | one export task script executed through the stand-in | yes | exit 0, `export already complete` |
+| 9.1 | one export task script executed through the stand-in | yes | exit 0, logs "export already complete" |
 | 9.1 | the digest bind in the rendered scripts (sidecar present and absent) | partially | the script text was read; with the sidecar absent the warning is printed on execution; the bind itself needs a real container |
 | 9.1 | `check_outputs` per E2 phase | yes | export 16/16 complete (exit 0); train and group phases with no runs listed every run as FAIL (exit 1) |
 | 9.1 | E2 train tasks, E2f learning-curve groups and E2e queue runs through workers | yes (pilot scale) | E2f: `water_rpbe`, schnet and painn_les at 8 fractions, 2 epochs, 16/16 train tasks and 2/2 group tasks, `check_outputs` exit 0; E2e: schnet, painn_les and hdnnp4g (`--device cuda`) on the four Ko sets, 12/12, `check_outputs` exit 0; fake Slurm slots, no real image |
@@ -1226,7 +1238,7 @@ Closed gaps stay in the table with what closed them; open ones name the module a
 | 11 | E2f learning-curve groups and E2e queue runs | closed at pilot scale | section 14 row 9.1 |
 | 12 | E2 exports uncapped | OPEN | `export/longrange_cli.py: build_parser` has no cap flags (SN2 train 15,325 frames; other sets are small); decide whether a cap is wanted |
 | 13 | Images on the cluster | OPEN | built on the test box; the cluster needs the six `.sif` files copied in or rebuilt (section 2) |
-| 14 | Walltime signal and `scontrol requeue` | OPEN, partially simulated | section 6b, including the six things only real Slurm can answer |
+| 14 | Walltime signal and job requeue | OPEN, partially simulated | section 6b, including the six things only real Slurm can answer |
 | 15 | SPICE file on the box is 37,485,904,252 bytes, not the 37,479,271,148 of SPICE-2.0.1 | OPEN | section 3.5 md5 check |
 | 16 | NaCl export split | closed | `datasets/vasp_mlab.py: MLAB_SPLIT` gives 811 / 101 / 102 (80/10/10); the export carves nothing from the training part |
 | 17 | Solv@TUM license | closed | `repro/references.yaml` records CC-BY-SA-4.0 with `verified: false`; share-alike applies to anything derived from it |

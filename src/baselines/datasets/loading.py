@@ -1,8 +1,4 @@
-# Shared dataset dispatch: maps (--dataset, --split) onto the existing
-# per-dataset loaders in baselines.datasets. Every loader returns a (train, val, test) tuple.
-#
-# --dataset: "qm9" | "ani1x" | "spice" | "rmd17:<molecule>" | "md22:<molecule>"
-# --data-root: dataset root dir (qm9/rmd17/md22) or file path (ani1x .h5, spice .hdf5)
+# Dataset dispatch: (--dataset, --split) -> (train, val, test) from the per-dataset loaders.
 from __future__ import annotations
 
 import re

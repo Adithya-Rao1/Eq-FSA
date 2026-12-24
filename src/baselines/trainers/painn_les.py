@@ -18,7 +18,7 @@ CHARGE_KEY = "total_charge"
 
 
 class LesOutput(nn.Module):
-    # Output module: inputs[energy_key] += E_lr(scalar_representation, R, cell, pbc); put it after Atomwise and before Forces.
+    # inputs[energy_key] += E_lr(scalar_representation, R, cell, pbc); goes after Atomwise, before Forces.
     def __init__(self, addon: LatentEwald, energy_key: str = sw.ENERGY):
         super().__init__()
         self.addon = addon
@@ -46,7 +46,7 @@ class LesOutput(nn.Module):
 
 
 def build_les_nnp(les: dict | None = None, les_mode: str = "les", **kwargs) -> nn.Module:
-    # model._target_ in the SchNetPack experiment config; kwargs are those of NeuralNetworkPotential.
+    # model._target_ of the SchNetPack config; kwargs of NeuralNetworkPotential.
     from schnetpack.model import NeuralNetworkPotential
 
     if les_mode not in LES_MODES:

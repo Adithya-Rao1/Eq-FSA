@@ -1,4 +1,4 @@
-# Queue and worker tests: real subprocesses running tiny bash scripts, so process-group signalling is exercised; no Slurm or GPU needed.
+# Queue and worker on real subprocesses running tiny bash scripts; no Slurm or GPU.
 from __future__ import annotations
 
 import os
@@ -11,8 +11,6 @@ from pathlib import Path
 _SRC_ROOT = Path(__file__).resolve().parents[2]
 if str(_SRC_ROOT) not in sys.path:
     sys.path.insert(0, str(_SRC_ROOT))
-
-import pytest
 
 from baselines.slurm.taskqueue import Task, TaskQueue
 from baselines.slurm.worker import Worker, worker_identity

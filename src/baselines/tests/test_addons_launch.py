@@ -1,4 +1,4 @@
-# Add-on (LES, RSA, Ewald-MP) and E4 solvation-head model names in the campaign: specs, rendered scripts, queue tasks; nothing is submitted or trained.
+# Add-on and E4 head model names in the campaign: specs, rendered scripts, queue tasks.
 from __future__ import annotations
 
 import os

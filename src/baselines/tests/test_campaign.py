@@ -167,7 +167,7 @@ def _commands(script: str) -> str:
 
 
 def _run_job_body(script: str, tmp_path: Path, fake_sing: str = 'sing() { echo "SING $*"; }') -> subprocess.CompletedProcess:
-    # Executes the rendered command list with the container call replaced by an echo, so the control flow is tested for real.
+    # executes the rendered commands with the container call replaced by echo
     body = script[script.index("sing() {"):]
     body = body[body.index("\n}\n") + 3:]  # everything after the sing() definition
     return subprocess.run(["bash", "-c", f"set -euo pipefail\n{fake_sing}\n{body}"], capture_output=True, text=True, cwd=tmp_path)

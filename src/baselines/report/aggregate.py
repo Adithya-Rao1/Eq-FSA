@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-# ML metrics.json carry model/dataset/seed; classical ones are flat with no dataset key, so family and instance come from the run directory name. Stdlib only.
+# Run-directory reader; classical runs lack a dataset key, so names come from the directory.
 
 import argparse
 import csv
@@ -17,7 +17,7 @@ CLASSICAL_MODELS = ("gaff2", "openff")
 FAMILIES = ("qm9", "rmd17", "md22", "ani1x", "spice")
 MODEL_LABEL = {"schnet": "SchNet", "painn": "PaiNN", "nequip": "NequIP", "allegro": "Allegro", "mace": "MACE", "equiformerv2": "EquiformerV2",
                "gaff2": "GAFF2", "openff": "OpenFF"}
-# (column, test key, classical key): a classical force field has an arbitrary energy zero, so it is scored offset-removed (energy_relative_*), marked † in tables.
+# (column, test key, classical key); classical rows are offset-removed (energy_relative_*), marked †
 METRICS = (
     ("energy_mae_meV", "energy_mae_meV", "energy_relative_mae_meV"),
     ("energy_mae_meV_per_atom", "energy_mae_meV_per_atom", None),

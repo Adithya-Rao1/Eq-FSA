@@ -1,5 +1,4 @@
-# Tests for src/baselines/config/units.py
-# references: CODATA 2018 (physics.nist.gov/cuu/Constants) -- E_h = 27.211386245988(52) eV, a_0 = 0.529177210903(80) Angstrom, alpha = 7.2973525693(11)e-3, m_e c^2 = 0.51099895000(15) MeV; exact SI-2019 defining constants h, c, e, N_A; thermochemical 1 kcal = 4184 J.
+# config/units.py against CODATA 2018 values, exact SI-2019 constants and 1 kcal = 4184 J.
 from __future__ import annotations
 
 import math
@@ -35,14 +34,13 @@ ELECTRON_REST_ENERGY_EV = 510998.95000
 KCAL_PER_MOL_EV_EXACT = KCAL_J / (AVOGADRO_PER_MOL * ELEMENTARY_CHARGE_C)
 HARTREE_PER_BOHR_EV_PER_ANGSTROM = HARTREE_EV_CODATA / BOHR_ANGSTROM_CODATA
 
-# float64: one multiply/divide rounds by <= 2^-53 ~ 1.1e-16 relative, and parsing a decimal literal adds one more;
+# float64: one multiply/divide rounds by <= 1.1e-16 relative, parsing a literal adds one more
 RTOL_F64 = 1e-15
-# Float32 (eps 1.19e-7, unit roundoff 6e-8): a single conversion = scalar cast to float32 + one product rounding <= 1.2e-7.
+# float32 single conversion: cast + product rounding <= 1.2e-7
 RTOL_F32_SINGLE = 2e-7
-# Float32 round trip = forward (cast + product) + inverse (cast or reciprocal + product) <= 4 x 6e-8 = 2.4e-7; 5e-7 gives ~2x margin.
+# float32 round trip <= 4 x 6e-8 = 2.4e-7; 5e-7 gives ~2x margin
 RTOL_F32_ROUND_TRIP = 5e-7
-# Reference values quoted to 6-7 significant figures: 0.0433641 vs true 0.04336410424 is off by 9.8e-8 relative,
-# 23.06055 vs true 23.0605478 is off by 9.5e-8 relative; 1e-6 is ~10x above both.
+# quoted 6-7 digit references are off by <= 9.8e-8 relative; 1e-6 is ~10x above
 RTOL_QUOTED_DIGITS = 1e-6
 
 SCALARS = [0.0, 1.0, -1.0, 0.3, -2.75, 1234.5678, 1e-9, -1e6]
@@ -63,11 +61,11 @@ def _assert_close(actual, expected, rtol: float) -> None:
 
 
 def test_reference_constants_agree_with_first_principles_derivation():
-    # E_h = alpha^2 m_e c^2 and a_0 = hbar c / (alpha m_e c^2) --> the CODATA literals must follow from the measured alpha and m_e c^2.
+    # E_h = alpha^2 m_e c^2, a_0 = hbar c / (alpha m_e c^2): the literals must follow from alpha and m_e c^2
     hartree_ev = FINE_STRUCTURE_ALPHA**2 * ELECTRON_REST_ENERGY_EV
     hbar_c_ev_m = PLANCK_J_S * LIGHT_M_S / (2 * math.pi * ELEMENTARY_CHARGE_C)
     bohr_angstrom = hbar_c_ev_m / (FINE_STRUCTURE_ALPHA * ELECTRON_REST_ENERGY_EV) * 1e10
-    # alpha is quoted to 11 significant digits (rounding <= 7e-12 relative, doubled by squaring), so 1e-10 is >5x above that.
+    # alpha has 11 significant digits (<= 7e-12, doubled by squaring), so 1e-10 is >5x above
     assert hartree_ev == pytest.approx(HARTREE_EV_CODATA, rel=1e-10, abs=0.0)
     assert bohr_angstrom == pytest.approx(BOHR_ANGSTROM_CODATA, rel=1e-10, abs=0.0)
 
@@ -109,7 +107,7 @@ def test_kcal_per_mol_constant_matches_exact_si_derivation():
 
 
 def test_hartree_per_bohr_force_factor_is_energy_over_length_factor():
-    # CODATA atomic unit of electric field, 5.14220674763e11 V/m = 51.4220674763 V/Angstrom, to 12 digits (rounding ~1e-12).
+    # CODATA atomic unit of electric field, 51.4220674763 V/Angstrom, to 12 digits
     assert units.hartree_per_bohr_to_ev_per_angstrom(1.0) == pytest.approx(51.4220674763, rel=1e-11, abs=0.0)
     for x in SCALARS:
         _assert_close(units.hartree_per_bohr_to_ev_per_angstrom(x), x * HARTREE_PER_BOHR_EV_PER_ANGSTROM, RTOL_F64)
@@ -128,7 +126,7 @@ def test_kcal_per_mol_per_angstrom_force_uses_energy_factor_only():
 
 
 def test_force_conversion_is_negative_gradient_of_converted_energy():
-    # Harmonic well E = k x^2 / 2 in Hartree/Bohr. The converted force must be -dE_eV/dx_Angstrom of the converted energy.
+    # harmonic well E = k x^2 / 2 in Hartree/Bohr; converted force = -dE_eV/dx_Angstrom
     k_hartree_bohr2, x_bohr = 0.3, 0.7
     x_angstrom = units.bohr_to_angstrom(x_bohr)
     h_angstrom = 1e-2
@@ -280,7 +278,7 @@ def test_to_ev_angstrom_error_lists_supported_conventions():
 
 
 def test_ev_to_kj_per_mol_is_exactly_avogadro_times_charge_over_1000():
-    # 1 eV per particle = e * N_A J/mol = the Faraday constant, 96485.33212... C/mol * 1 V; exact in SI-2019.
+    # 1 eV per particle = e * N_A J/mol = the Faraday constant times 1 V
     assert units.EV_TO_KJ_PER_MOL == pytest.approx(ELEMENTARY_CHARGE_C * AVOGADRO_PER_MOL / 1000.0, rel=RTOL_F64)
     assert units.EV_TO_KJ_PER_MOL == pytest.approx(96.48533212331, rel=1e-12)  # CODATA 2018 F = 96485.33212... C/mol
     assert units.EV_TO_KJ_PER_MOL / 4.184 == pytest.approx(1.0 / units.KCAL_PER_MOL_TO_EV, rel=RTOL_F64)  # same eV, kcal vs kJ

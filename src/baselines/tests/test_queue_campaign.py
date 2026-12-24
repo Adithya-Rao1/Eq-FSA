@@ -1,4 +1,4 @@
-# Queue mode of slurm/campaign.py, worker scripts, refill and status; a fake `apptainer` on PATH lets a rendered task run through a real worker.
+# Queue mode of slurm/campaign.py, worker scripts, refill and status, with a fake `apptainer` on PATH.
 from __future__ import annotations
 
 import os
@@ -9,8 +9,6 @@ from pathlib import Path
 _SRC_ROOT = Path(__file__).resolve().parents[2]
 if str(_SRC_ROOT) not in sys.path:
     sys.path.insert(0, str(_SRC_ROOT))
-
-import pytest
 
 from baselines.slurm import campaign, refill, taskqueue
 from baselines.slurm.taskqueue import TaskQueue
@@ -164,7 +162,7 @@ def test_refill_submits_only_the_missing_slots_up_to_the_limit(tmp_path):
     n = refill.refill_once(q, scripts, {"gpu_v100s": 4}, run=run, user="me", log=lambda m: None)
     submitted = [c[-1] for c in calls if c[0] == "sbatch"]
     assert n == 2 and sorted(os.path.basename(s) for s in submitted) == ["eqfsa_worker_gpu_gpu_v100s_2.sbatch", "eqfsa_worker_gpu_gpu_v100s_3.sbatch"]
-    # an unrelated job of the same user in the partition (a smoke test, an interactive shell) also counts toward the limit: 3 live -> only 1 slot left
+    # an unrelated job of the same user also counts toward the limit: 3 live -> 1 slot left
     calls.clear()
     live.append("smoke_test|gpu_v100s")
     n = refill.refill_once(q, scripts[2:], {"gpu_v100s": 4}, run=run, user="me", log=lambda m: None)

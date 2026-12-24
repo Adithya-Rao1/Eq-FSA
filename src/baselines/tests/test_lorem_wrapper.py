@@ -138,7 +138,7 @@ def test_kill_then_rerun_restores_optimizer_scheduler_and_epoch(data_dir, tmp_pa
     proc = subprocess.Popen(argv, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)})
     deadline = time.time() + 300
     try:
-        # metatrain writes model_<epoch>.ckpt in place, so the file exists before it is complete; a kill in that window leaves epoch 1 as the newest readable checkpoint
+        # metatrain writes model_<epoch>.ckpt in place; a kill mid-write leaves epoch 1 as newest readable
         while not any(is_readable(p) for p in glob.glob(os.path.join(run, "outputs", "*", "*", "model_2.ckpt"))):
             assert proc.poll() is None and time.time() < deadline, "run ended or timed out before the epoch-2 checkpoint"
             time.sleep(0.2)

@@ -29,5 +29,5 @@ Loaders for the E2 sets dimers (E2a), liquid NaCl (E2d), bulk water (E2f) and SP
 | `parse_config` | `vasp_mlab.py:38` | one ML_AB configuration to a structure dict |
 | `read_mlab` | `vasp_mlab.py:59` | all configurations of an ML_AB file |
 | `write_extxyz` | `vasp_mlab.py:66` | structure dicts to extended-XYZ |
-| `load_nacl` | `vasp_mlab.py:80` | E2d split 80/10/10 by `MLAB_SPLIT`: 811 / 101 / 102 of 1,014 configurations (decided 2026-12-24) |
+| `load_nacl` | `vasp_mlab.py:80` | E2d split 80/10/10 by `MLAB_SPLIT`: 811 / 101 / 102 of 1,014 configurations |
 | `main` | `vasp_mlab.py:88` | converter CLI: ML_AB path, extxyz path |

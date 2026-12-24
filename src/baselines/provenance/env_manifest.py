@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-# Hardware/software spec reporting follows "Enhancing the Quality and Reliability of MLIPs through Better Reporting Practices," arXiv:2401.02284.
+# Hardware and software spec for run provenance.
 
 import json
 import os

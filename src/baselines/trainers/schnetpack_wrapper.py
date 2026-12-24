@@ -19,7 +19,7 @@ TRAIN_DONE = "TRAIN_DONE"
 ENERGY, FORCES = "energy", "forces"
 REPRESENTATIONS = {"schnet": "schnet", "painn": "painn"}
 CHARGE_MODES = ("none", "embed")
-CHARGE_UNIT = "Ang/Ang"  # SchNetPack parses units through ase.units, which has no elementary charge; ratio 1.0 keeps e as is
+CHARGE_UNIT = "Ang/Ang"  # SchNetPack parses units through ase.units, which has no elementary charge
 CHARGED_MODEL_TARGET = "baselines.longrange.addons.charge_embed.build_charged_nnp"
 
 
@@ -45,7 +45,7 @@ def read_split_record(data_dir: str) -> dict:
 
 
 def fit_atomrefs(frames, zmax: int = 100) -> list[float]:
-    # Per-element reference energies (eV) by least squares of total energy on element counts; elements absent from the training set stay 0.
+    # Per-element reference energies (eV) by least squares on element counts; absent elements stay 0.
     from baselines.export.extxyz import ENERGY_KEY
 
     counts = np.zeros((len(frames), zmax), dtype=np.float64)
@@ -61,7 +61,7 @@ def fit_atomrefs(frames, zmax: int = 100) -> list[float]:
 
 
 def build_database(data_dir: str, out_dir: str, charge: str = "none") -> dict:
-    # Writes <out_dir>/data.db and <out_dir>/split.npz (train, then val, then test, in exported order). Returns a summary.
+    # Writes data.db and split.npz (train, val, test in exported order); returns a summary.
     from baselines.trainers.spk_launch import ensure_schnetpack_importable
 
     ensure_schnetpack_importable()  # must precede any schnetpack import in this process
@@ -191,7 +191,7 @@ def run(model: str, data_dir: str, run_dir: str, seed: int, dry_run: bool = Fals
     exp = build_experiment(summary, run_dir, seed, **kw)
     last = last_checkpoint_path(run_dir)
     if os.path.exists(last):
-        # last.ckpt (save_last) is rewritten every epoch; as run.ckpt_path it restores model, optimizer and epoch, so a kill loses at most one epoch.
+        # last.ckpt is rewritten every epoch; as run.ckpt_path it restores model, optimizer and epoch
         exp["run"]["ckpt_path"] = last
         print(f"[{model}] resuming from {last}")
     cfg_dir = write_experiment(exp, run_dir)

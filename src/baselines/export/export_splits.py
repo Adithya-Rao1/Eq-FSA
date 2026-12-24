@@ -21,7 +21,7 @@ def _subsample(n: int, max_n: int | None, seed: int) -> list[int]:
 
 
 def _frames(dataset, indices: list[int], seen: dict | None = None):
-    # seen (optional) accumulates the element set, compositions, charges and periodicity of what is actually written.
+    # seen (optional) collects elements, compositions, charges and periodicity of what is written.
     for i in indices:
         item = dataset[i]
         forces = item.get("forces")
@@ -29,7 +29,7 @@ def _frames(dataset, indices: list[int], seen: dict | None = None):
         charge = item.get("charge")
         cell, pbc = item.get("cell"), item.get("pbc")
         frame = {
-            # Datasets with a molecular graph (SPICE) carry an atom-mapped SMILES; the classical force-field baseline needs it per frame.
+            # atom-mapped SMILES (SPICE), needed per frame by the classical baseline
             "tags": {"smiles": smiles} if isinstance(smiles, str) else None,
             "atomic_numbers": item["atomic_numbers"].tolist(),
             "positions": item["x"].double().numpy(),

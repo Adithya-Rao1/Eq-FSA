@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-# Builds the command list per job type; every job renders through slurm/templates/job.sbatch.tmpl (string.Template).
+# Builds the command list per job type, rendered through slurm/templates/job.sbatch.tmpl.
 
 import argparse
 import os
@@ -89,7 +89,7 @@ def export_commands(dataset: str, split: str, data_root: str, out_dir: str, max_
     for flag, value in (("--max-train", max_train), ("--max-val", max_val), ("--max-test", max_test)):
         if value is not None:
             parts += [flag, str(value)]
-    # An existing split.json means a complete export (it is written last), so a re-submitted job never rewrites files other runs are reading.
+    # split.json is written last, so its presence means a complete export
     return [f"if [[ -f {q(out_dir + '/split.json')} ]]; then echo 'export already complete: {out_dir}'; else", "    " + " ".join(parts), "fi"]
 
 
@@ -98,7 +98,7 @@ def _require_export(export_dir: str) -> str:
 
 
 def train_commands(model: str, export_dir: str, run_dir: str, seed: int, epochs: int, extra_args: str = "") -> list[str]:
-    # Wrappers resume and exit at once when finished, so a re-run is safe; set -e keeps a failed training from reaching the evaluation.
+    # wrappers resume and exit when finished; set -e keeps a failed training out of the evaluation
     from baselines.slurm.standalone import STANDALONE_ARGS
     from baselines.slurm.addons import NOCHARGE_ARGS, backbone
 
@@ -115,7 +115,7 @@ def train_commands(model: str, export_dir: str, run_dir: str, seed: int, epochs:
         train.append(STANDALONE_ARGS[model])
     evaluate = ["sing", "python", "-m", spec.eval_module, "--model", backbone(model), "--data-dir", q(export_dir), "--run-dir", q(run_dir),
                 "--out", q(run_dir + "/metrics.json"), "--seed", str(seed)]
-    # Wall time of every training invocation is appended to train_time.jsonl (a resumed run adds a line), and run_eval folds the sum into metrics.json.
+    # one train_time.jsonl line per training invocation; run_eval sums them into metrics.json
     log = q(run_dir + "/train_time.jsonl")
     timed = [f"mkdir -p {q(run_dir)}", "T0=$(date +%s)",
              " ".join(train) + f" || {{ echo \"{{\\\"seconds\\\": $(( $(date +%s) - T0 )), \\\"ok\\\": false}}\" >> {log}; exit 1; }}",

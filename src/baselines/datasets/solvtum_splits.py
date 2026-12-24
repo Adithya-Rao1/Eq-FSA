@@ -6,7 +6,7 @@ from collections.abc import Sequence
 
 import numpy as np
 
-from baselines.datasets.freesolv_splits import SEEDS, Split, SplitConfig, random_split, split_sizes  # noqa: F401
+from baselines.datasets.freesolv_splits import Split, SplitConfig, random_split, split_sizes  # noqa: F401
 
 KINDS = ("random", "solute", "solvent")
 WATER_SMILES = "O"
@@ -36,7 +36,7 @@ def solute_extrapolation_split(solute_keys: Sequence[str], seed: int, cfg: Split
 
 
 def farthest_point_sample(dist: np.ndarray, k: int, start: int, allowed: Sequence[int]) -> list[int]:
-    # Greedy max-min selection on a square distance matrix among rows `allowed`, beginning at row `start`.
+    # Greedy max-min selection among rows `allowed`, starting at row `start`.
     allowed = list(allowed)
     if k == 0:
         return []
@@ -54,7 +54,7 @@ def farthest_point_sample(dist: np.ndarray, k: int, start: int, allowed: Sequenc
 
 
 def solvent_descriptors(smiles: Sequence[str]) -> tuple[np.ndarray, np.ndarray]:
-    # Morgan bits (n, MORGAN_NBITS) and the RDKit property vector z-scored over these solvents (n, n_props).
+    # Morgan bits and z-scored RDKit properties over these solvents.
     from rdkit import Chem
     from rdkit.Chem import AllChem
     from utils.calc_props import calc_rdkit_mol_props_smiles
@@ -66,7 +66,7 @@ def solvent_descriptors(smiles: Sequence[str]) -> tuple[np.ndarray, np.ndarray]:
 
 
 def solvent_distance_matrix(bits: np.ndarray, props: np.ndarray) -> np.ndarray:
-    # D_ij = (1 - Tanimoto_ij)/2 + d_ij/2 with d the Euclidean property distance divided by its maximum, so D lies in [0, 1] (README).
+    # D_ij = (1 - Tanimoto_ij)/2 + d_ij/2, d the property distance divided by its maximum.
     inter = bits @ bits.T
     counts = bits.sum(axis=1)
     union = counts[:, None] + counts[None, :] - inter
@@ -79,7 +79,7 @@ def solvent_distance_matrix(bits: np.ndarray, props: np.ndarray) -> np.ndarray:
 def solvent_extrapolation_split(
     solvent_keys: Sequence[str], descriptors: dict[str, tuple[np.ndarray, np.ndarray]], seed: int, cfg: SplitConfig = SplitConfig(), always_train: Sequence[str] = (),
 ) -> Split:
-    # Test solvents by farthest-point sampling over all eligible solvents, then val solvents the same way over what remains; the seed picks each starting solvent.
+    # Test solvents by farthest-point sampling, then val the same way on the rest; the seed picks the start.
     unique = sorted(set(solvent_keys))
     _, n_val, n_test = split_sizes(len(unique), cfg)
     eligible = [k for k in unique if k not in set(always_train)]

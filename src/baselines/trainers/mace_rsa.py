@@ -1,10 +1,7 @@
 """MACE with a reciprocal-space attention add-on after the product block of every interaction layer; trains with MACE's native trainer."""
 from __future__ import annotations
 
-# Route: ScaleShiftMACE subclass registered in mace.modules before run_train builds the model, so `--model MACE` resolves to it.
-# The add-on rides on forward hooks of the product blocks, so the base state_dict keys are unchanged and the extra weights sit in rsa_layers.
-# MACE 0.3.9 batches carry no pbc and no total charge. get_neighborhood overwrites each non-periodic lattice vector with
-# (max|r| + 1) * 5 * r_max * e_i, so pbc is recovered by matching that value; the charge input is zero.
+# ScaleShiftMACE subclass registered before run_train; MACE 0.3.9 gaps are in docs/library_notes.md.
 
 import argparse
 import dataclasses
@@ -41,7 +38,7 @@ def infer_pbc(cell_rows: Tensor, positions: Tensor, graph_index: Tensor, r_max: 
 
 
 class _AddOnHook:
-    # Picklable forward hook: adds the attention update to the scalar channels of a product block output.
+    # Picklable forward hook adding the attention update to the scalar channels.
     def __init__(self, addon: ReciprocalSpaceAttention, context: _Context, n_scalar: int):
         self.addon, self.context, self.n_scalar = addon, context, n_scalar
 

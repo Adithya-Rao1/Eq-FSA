@@ -14,7 +14,7 @@ from baselines.experiments.protocols import schema
 from baselines.experiments.protocols.learning_curve import learning_curve, sweep_plan
 
 M = "force_mae_meV_per_A"
-# seed means 8, 4, 2 at n = 100, 200, 400 -> error = 800 / n, log-log slope exactly -1, intercept ln 800
+# seed means 8, 4, 2 at n = 100, 200, 400: error = 800 / n, log-log slope -1
 RUNS = [{"n_train": n, "seed": s, "metrics": {M: v}} for n, vals in ((100, (7.0, 9.0)), (200, (3.0, 5.0)), (400, (1.5, 2.5))) for s, v in enumerate(vals)]
 
 

@@ -1,4 +1,4 @@
-# Schema validator, writer and reader: a missing, unknown or malformed field is rejected and the JSON lands next to metrics.json.
+# Schema validator, writer and reader: missing, unknown or malformed fields are rejected.
 from __future__ import annotations
 
 import sys

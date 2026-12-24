@@ -1,5 +1,4 @@
-# The real SPICE file (server copy, 113,986 groups) has one group, '54X VAL' in the Amino Acid Ligand subset, whose datasets are all empty (mbis_charges
-# shape (0,), conformations shape (0,)), and 121 groups with no mbis_charges. Neither may crash SPICEDataset or leak into the index.
+# Empty and mbis-less SPICE groups must not crash SPICEDataset or enter the index.
 from __future__ import annotations
 
 import sys

@@ -1,4 +1,4 @@
-# Tests for src/baselines/datasets/qm9.py on tiny synthetic QM9 extended-XYZ fixtures with hand-computed expected values (U0 in Hartree, "*^" exponents).
+# QM9 loader on tiny synthetic extended-XYZ fixtures with hand-computed values.
 from __future__ import annotations
 
 import sys
@@ -13,7 +13,7 @@ import pytest
 import torch
 
 from baselines.datasets import qm9
-from baselines.tests.dataset_fixtures import expected_permutation, HARTREE_EV, RTOL_F64_ENERGY, close
+from baselines.tests.dataset_fixtures import expected_permutation, HARTREE_EV, RTOL_F64_ENERGY
 
 QM9_ATOMS_METHANE_LIKE = [
     ("C", ("-0.0126981359", "1.0858041578", "0.0080009958")),
@@ -45,7 +45,7 @@ def _write_qm9_xyz(path: Path, atoms: list[tuple[str, tuple[str, str, str]]], u0
 def _write_qm9_directory(root: Path, n: int) -> None:
     root.mkdir(parents=True, exist_ok=True)
     for i in range(n):
-        # Molecule i has U0 = -(1 + i) Hartree so its index can be decoded back from the converted energy.
+        # molecule i has U0 = -(1 + i) Hartree, so its index decodes from the energy
         _write_qm9_xyz(root / f"dsgdb9nsd_{i:06d}.xyz", [("H", ("0.0", "0.0", "0.0")), ("H", ("0.0", "0.0", "0.74"))], f"{-(1.0 + i):.6f}")
     (root / "README.txt").write_text("not a molecule file")
 
@@ -83,7 +83,7 @@ def test_parse_qm9_molecule_file_handles_fortran_style_star_caret_exponents(tmp_
     assert torch.equal(mol.positions, torch.tensor([[1.5e-5, -2.0e-6, 325.0], [-0.1, 0.0, 7.0]], dtype=torch.float32))
 
 
-def test_parse_qm9_molecule_file_reads_u0_not_neighbouring_columns(tmp_path):
+def test_parse_qm9_molecule_file_reads_u0_not_neighboring_columns(tmp_path):
     path = tmp_path / "mol.xyz"
     # U, H, G, Cv deliberately differ wildly from U0.
     _write_qm9_xyz(path, [("H", ("0", "0", "0"))], "-0.5", extra_props=["-111.0", "-222.0", "-333.0", "444.0"])

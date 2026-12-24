@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import json
 import os
-import sys
 
 import numpy as np
 import pytest
@@ -119,7 +118,6 @@ def test_energy_invariances_on_periodic_and_molecular_graphs():
     e0 = run(rsa, base_atoms)["energy"].detach()
     rot, shift = _rot(), np.array([1.3, -0.7, 2.1])
     perms = [np.random.default_rng(3).permutation(len(a)) for a in base_atoms]
-    lat = np.array([[1, -2, 0, 0, 0, 0]], dtype=float)
     cases = {
         "rotation": [_transform(a, rot=rot) for a in base_atoms],
         "translation": [_transform(a, shift=shift) for a in base_atoms],

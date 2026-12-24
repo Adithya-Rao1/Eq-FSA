@@ -70,7 +70,11 @@ python -m baselines.experiments.protocols.cli learning_curve --run-dir RUN [RUN 
 python -m baselines.experiments.protocols.cli cutoff_sweep --run-dir RUN [RUN ...] [--runs-glob PATTERN] [--cutoffs 3.0 4.5 6.0 8.0] [--metric force_mae_meV_per_A] [--dataset-id ID] [--tag TAG] --out DIR_OR_FILE
 ```
 
-A run is a directory with `metrics.json` (written by `run_eval`: model, seed, `export_dir`, `test` block). Prediction protocols (`binding_curve`, `sn2_generalization`, `dipeptide`) load the model from the run directory exactly as `run_eval` does and score the export's `test.xyz`; `--out` defaults to the run directory, so the file lands next to `metrics.json`. `--out` is a directory (then `--tag` names the file) or the file itself, which must be called `protocol_<protocol>[_<tag>].json`. `binding_curve --coordinate distance` reads the `distance` frame tag of the dimer exports (default test range 12-15 A); `--coordinate sn2` keeps the six-atom frames and scores all of them. `learning_curve` reads the training size from `train_fraction.json` (or the export's train count when absent), requires runs of one model and two distinct sizes. `cutoff_sweep` reads cutoff and seed from the run directory name (`..._cutoff<value>_s<seed>`, the registry task id) and marks the model long-range when its registry family is add-on or standalone; use one `--tag` per dataset (`random_charges`, `nacl_liquid`, `water`, `water_rpbe`).
+A run is a directory with `metrics.json` (written by `run_eval`: model, seed, `export_dir`, `test` block).
+- Prediction protocols (`binding_curve`, `sn2_generalization`, `dipeptide`) load the model from the run directory as `run_eval` does and score the export's `test.xyz`. `--out` defaults to the run directory; it is a directory (then `--tag` names the file) or the file itself, called `protocol_<protocol>[_<tag>].json`.
+- `binding_curve --coordinate distance` reads the `distance` frame tag of the dimer exports (default test range 12-15 A); `--coordinate sn2` keeps the six-atom frames and scores all of them.
+- `learning_curve` reads the training size from `train_fraction.json` (or the export's train count) and needs runs of one model and two distinct sizes.
+- `cutoff_sweep` reads cutoff and seed from the run directory name (`..._cutoff<value>_s<seed>`) and marks the model long-range when its registry family is add-on or standalone; use one `--tag` per dataset (`random_charges`, `nacl_liquid`, `water`, `water_rpbe`).
 
 | Function | Location | Implements |
 |---|---|---|

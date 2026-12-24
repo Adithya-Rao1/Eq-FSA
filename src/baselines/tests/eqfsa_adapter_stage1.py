@@ -15,7 +15,7 @@ BOX_PADDING = 12.0
 
 
 def import_stage1():
-    # stage_1.model writes sh1_cartesian.pt and sh2_cartesian.pt into the working directory when it first imports
+    # stage_1.model writes sh1/sh2_cartesian.pt into the working directory on first import
     with tempfile.TemporaryDirectory() as tmp:
         cwd = os.getcwd()
         os.chdir(tmp)

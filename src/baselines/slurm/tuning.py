@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-# Grid per (model, family) on one representative instance; selection uses validation error only and recomputes the grid to map run tags back to flags. Stdlib only.
+# Grid per (model, family) on one instance; selection uses validation error only. Stdlib only.
 
 import glob
 import itertools

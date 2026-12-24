@@ -19,7 +19,7 @@ Run the checks from a directory outside `$HOME` (Apptainer binds the working dir
 cd $SCRATCH_ROOT && apptainer exec --nv --no-home --cleanenv <image>.sif python -c 'import torch; print(torch.__version__, torch.cuda.is_available())'
 ```
 
-## Built images (2026-12-24)
+## Built images
 
 | Image | Base | Size (bytes) | Build time | sha256 |
 |---|---|---|---|---|
@@ -30,7 +30,9 @@ cd $SCRATCH_ROOT && apptainer exec --nv --no-home --cleanenv <image>.sif python 
 | mlip-mpnn | python:3.10-slim-bookworm | 3,252,518,912 | 171 s | 005faa13cadedc657589ac9f824431989fd13130129e5c8021345b6ce769a774 |
 | mlip-transformer | python:3.10-slim-bookworm | 3,414,654,976 | 213 s | 4e0504db19f9967f011042d714d7763998ab867630795afc6affaa8be07c4c21 |
 
-Build time covers build, hashing and the import smoke test of `build_and_verify.sh`. Each `.sif.sha256` sidecar holds the bare hex digest; a job binds it over `/opt/image_digest.txt`. Total 17,915,125,760 bytes (16.7 GiB). `mlip-legacy`, `mlip-mpnn` and `mlip-transformer` are built on `python:3.10-slim-bookworm` with `torch==2.5.0+cu124` wheels (the NGC base they used before is gone); `mlip-transformer` takes torch-scatter 2.1.2, torch-sparse 0.6.18 and torch-cluster 1.6.3 from the PyG prebuilt wheel index for torch 2.5.0+cu124 instead of a source build.
+- Build time covers build, hashing and the import smoke test of `build_and_verify.sh`. Each `.sif.sha256` sidecar holds the bare hex digest; a job binds it over `/opt/image_digest.txt`. Total 17,915,125,760 bytes (16.7 GiB).
+- `mlip-legacy`, `mlip-mpnn` and `mlip-transformer` are built on `python:3.10-slim-bookworm` with `torch==2.5.0+cu124` wheels.
+- `mlip-transformer` takes torch-scatter 2.1.2, torch-sparse 0.6.18 and torch-cluster 1.6.3 from the PyG prebuilt wheel index for torch 2.5.0+cu124 instead of a source build.
 
 ## Verified versions
 
@@ -45,7 +47,7 @@ All checks ran with `--no-home --cleanenv` from a directory outside `$HOME`, on 
 | mlip-mpnn | 3.10.22 | 2.5.0+cu124 | True | all pins match; allegro installed from the v0.3.0 tag tarball (same commit 0cb3ec8 the box venv uses) |
 | mlip-transformer | 3.10.22 | 2.5.0+cu124 | True | all pins match |
 
-Full `pip freeze` of each new image against its box venv: identical except MarkupSafe 3.0.4 (venv 3.0.3) and packaging 26.3 (venv 26.4) in all three, plus plotly 7.3.0 (venv 7.2.0) in `mlip-transformer`; none is pinned in a .def.
+The full package list of each new image matches its box venv except MarkupSafe 3.0.4 (venv 3.0.3) and packaging 26.3 (venv 26.4) in all three, plus plotly 7.3.0 (venv 7.2.0) in `mlip-transformer`; none is pinned in a .def.
 
 Imports and a tiny real GPU pass per image:
 
@@ -58,7 +60,9 @@ Imports and a tiny real GPU pass per image:
 | mlip-lorem | metatrain lorem, torchpme, metatomic_ase, lorem wrapper | forward passes; backward passes in a recheck, see below |
 | mlip-classical | openmm, openff.toolkit, openmmforcefields, rdkit, ase, baselines.classical.run | AM1-BCC charges for ethanol (antechamber, sqm) |
 
-`mlip-lorem` backward pass: one earlier check failed with `Failed to find C compiler` (torch 2.14 routes some backward kernels through Triton). A recheck with `--nv --no-home --cleanenv` did not reproduce it: a `torch.compile` backward and a torch-pme Ewald backward both passed in the image without gcc. With `--no-home` torch cannot create its kernel and Inductor cache under the read-only home, so set `TORCHINDUCTOR_CACHE_DIR` and `TRITON_CACHE_DIR` to a writable path. If the first real LOREM job reports the compiler error, add `gcc` and `libc6-dev` to `mlip-lorem.def` and rebuild.
+- `mlip-lorem` backward pass: one earlier check failed with `Failed to find C compiler` (torch 2.14 routes some backward kernels through Triton). A recheck with `--nv --no-home --cleanenv` did not reproduce it: a `torch.compile` backward and a torch-pme Ewald backward both passed without gcc.
+- With `--no-home` torch cannot create its kernel and Inductor cache under the read-only home, so set `TORCHINDUCTOR_CACHE_DIR` and `TRITON_CACHE_DIR` to a writable path.
+- If the first real LOREM job reports the compiler error, add `gcc` and `libc6-dev` to `mlip-lorem.def` and rebuild.
 
 `test_image_digest_real.py` with `EQFSA_REAL_SIF` set to `mlip-transformer.sif` and to `mlip-legacy.sif`: 5 passed each (the container prints the sidecar digest, not `UNVERIFIED-BUILD`).
 
