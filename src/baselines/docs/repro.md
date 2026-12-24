@@ -147,8 +147,8 @@ Tolerance precedence is the `--tolerances` file (source user), a `tolerance` fie
 | `band` | `repro/checks/rules.py:97` | measured value inside a lower and upper bound (G6 GNN) |
 | `compare_keys` | `repro/checks/rules.py:113` | common MAE and RMSE keys of two runs |
 | `exact` | `repro/checks/rules.py:128` | all common keys equal within a relative tolerance (G3 evaluation and retrain) |
-| `regression` | `repro/checks/rules.py:153` | no key above the baseline by more than the relative threshold (G7) |
-| `paired` | `repro/checks/rules.py:170` | LR force MAE below SR force MAE, optional ratio factor, reference ratio as context (G4) |
+| `regression` | `repro/checks/rules.py:155` | no key above the baseline by more than the relative threshold (G7) |
+| `paired` | `repro/checks/rules.py:172` | LR force MAE below SR force MAE, optional ratio factor, reference ratio as context (G4) |
 | `Run.model` | `repro/checks/runs.py:22` | model name of the metrics file |
 | `Run.dataset` | `repro/checks/runs.py:26` | dataset id of the metrics file |
 | `Run.split` | `repro/checks/runs.py:30` | split name, or `split_kind` for solvation runs |
