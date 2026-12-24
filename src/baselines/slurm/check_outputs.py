@@ -81,6 +81,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--datasets", nargs="+", default=None, choices=[*campaign.DATASET_FAMILIES, *wave4.E4_SPLITS, *e2_phases.dataset_keys()])
     p.add_argument("--only", nargs="+", default=None, help="models, dataset ids and experiment ids to keep (same as campaign --only), e.g. rmd17:aspirin or E2c")
     p.add_argument("--pilot", action="store_true")
+    p.add_argument("--allow-deferred", action="store_true", help="include the deferred ids E3 and E5 (phase5_e3, phase5_e5)")
     p.add_argument("--cap", action="append", default=None, metavar="FAMILY=TRAIN,VAL,TEST", help="same caps that were given to campaign")
     p.add_argument("--exclude", nargs="+", default=[], help="same --exclude that was given to campaign")
     p.add_argument("--spice-file", default=campaign.SPICE_FILENAME)
@@ -96,7 +97,8 @@ def main(argv: list[str] | None = None) -> int:
     jobs: list[Job] = []
     for phase in a.phase:
         jobs += campaign.expand_phase(phase, tuple(a.seeds), a.spice_file, a.ani1x_file, tuple(a.models) if a.models else None,
-                                      tuple(a.datasets) if a.datasets else None, a.pilot, caps=campaign.parse_caps(a.cap), exclude=tuple(a.exclude))
+                                      tuple(a.datasets) if a.datasets else None, a.pilot, caps=campaign.parse_caps(a.cap), exclude=tuple(a.exclude),
+                                      allow_deferred=a.allow_deferred)
     jobs = only_filter.apply_only(jobs, a.only or ())
     if not jobs:
         print("[check] no jobs match the filters", file=sys.stderr)

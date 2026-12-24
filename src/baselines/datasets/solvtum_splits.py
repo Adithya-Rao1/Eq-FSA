@@ -111,7 +111,21 @@ def pair_split(pairs: Sequence, kind: str, seed: int, cfg: SplitConfig = SplitCo
     raise ValueError(f"unknown split kind {kind!r}; expected one of {KINDS}")
 
 
+def stub_openbabel() -> None:
+    """solvatum.ui imports openbabel at module level but the loader only calls its pure-math calculate_g_solv; no image ships openbabel."""
+    import sys
+    import types
+
+    try:
+        __import__("openbabel")
+    except ImportError:
+        stub = types.ModuleType("openbabel")
+        stub.pybel = types.ModuleType("openbabel.pybel")
+        sys.modules.update({"openbabel": stub, "openbabel.pybel": stub.pybel})
+
+
 def load_solvtum_split(kind: str, seed: int, cfg: SplitConfig = SplitConfig()) -> tuple[list, Split]:
+    stub_openbabel()
     from stage_1.experiments.load_solvtum import load_solvtum_dataset
 
     pairs = load_solvtum_dataset(verbose=False)
@@ -119,6 +133,7 @@ def load_solvtum_split(kind: str, seed: int, cfg: SplitConfig = SplitConfig()) -
 
 
 def load_combined_split(kind: str, seed: int, cfg: SplitConfig = SplitConfig()) -> tuple[list, Split]:
+    stub_openbabel()
     from stage_1.experiments.load_combisolv import load_combined_pairs
 
     pairs = load_combined_pairs(verbose=False)
