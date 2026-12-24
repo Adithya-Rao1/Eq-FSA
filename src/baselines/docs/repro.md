@@ -187,3 +187,33 @@ Tolerance precedence is the `--tolerances` file (source user), a `tolerance` fie
 | `blocks_production` | `repro/checks/report.py:14` | true for FAIL and integrity refusals, false for DEVIATES, PASS and refusals about the reference or tolerance |
 | `deviates` | `repro/checks/rules.py:68` | check record with status DEVIATES and the `describe` fields |
 | `resolve_g4_dirs` | `repro/gate.py:29` | (LR dir, SR dir) from `--sr-run-dir` or from a `--run-dir` holding `lr/` and `sr/` |
+
+## G7 baselines
+
+`repro/g7_baselines/` holds the stored reference for G7: the `metrics.json` of a 5-epoch seed-0 smoke run of the six baselines on a QM9 subset and on rMD17 aspirin, one `<model>_<dataset>.json` each (`qm9`, `rmd17-aspirin`), plus `manifest.json` (commit, environments, commands, checksums). `tests/test_g7_baselines.py` checks that all 12 files are present, clean, finite and listed in the manifest. The reruns used to choose the threshold are summarized below.
+
+Recipe: QM9 energy-only on a seeded 5,000/500/500 subset of `gilmer_110k_10k_rest` (`--cap qm9=5000,500,500`), rMD17 aspirin with `rmd17_split_0_val50`, seed 0, `--epochs 5`, wrapper defaults for every other hyperparameter (empty `--hparams-dir`). The train and evaluate lines are the ones `slurm/launch.py` renders for the campaign, run through `slurm.run_local`.
+
+```
+python -m baselines.slurm.run_local --phase phase1_export --datasets qm9 rmd17 --only qm9 rmd17:aspirin --cap qm9=5000,500,500 --scratch-root $S --hparams-dir $S/hp_none
+```
+
+```
+python -m baselines.slurm.run_local --phase phase2_train_calibration --datasets qm9 rmd17 --only qm9 rmd17:aspirin --cap qm9=5000,500,500 --seeds 0 --epochs 5 --scratch-root $S --hparams-dir $S/hp_none --models schnet painn nequip allegro mace equiformerv2
+```
+
+```
+python -m baselines.repro.gate G7 --run-dir $S/runs/phase2_train_calibration/<model>_<dataset>_<split>_s0 --baseline-metrics src/baselines/repro/g7_baselines/<model>_<dataset>.json
+```
+
+`$S/hp_none` is an empty directory, so the rerun must use the same one; a rerun with tuned hyperparameters is a different experiment and the gate will say so. Run from a clean checkout of the commit named in the manifest or any later one.
+
+Measured run-to-run variation on identical code, data and seed (a second independent run of eleven of the twelve pairs, five more runs of PaiNN on rMD17; EquiformerV2 on QM9 was not rerun):
+
+| Pair | Largest relative difference of a test MAE between two runs |
+|---|---|
+| SchNet, NequIP, Allegro, MACE (both data sets), PaiNN on QM9 | below 1e-5 |
+| PaiNN on rMD17 aspirin (6 runs) | energy MAE coefficient of variation 1.7%, range 5.2% (the second run was 2.6% above the baseline, so the 2% default threshold fails it); force MAE 0.5%, range 1.3% |
+| EquiformerV2 on rMD17 aspirin | energy MAE 1.5% below the baseline, force MAE 0.5% above |
+
+The G7 default is 2% (`repro/checks/tolerances.py`); the numbers above are the evidence for confirming or changing it.

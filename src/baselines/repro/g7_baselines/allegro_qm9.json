@@ -1,0 +1,51 @@
+{
+ "model": "allegro",
+ "dataset": "qm9",
+ "split": "gilmer_110k_10k_rest",
+ "seed": 0,
+ "export_dir": "$HOME/scratch/exports/qm9_gilmer_110k_10k_rest_n5000_v500_t500",
+ "val": {
+  "n_structures": 500,
+  "energy_mae_meV": 12156.597394323424,
+  "energy_rmse_meV": 15784.759501816572,
+  "energy_mae_meV_per_atom": 699.1152080602749,
+  "energy_rmse_meV_per_atom": 924.8416293351801,
+  "test_file": "$HOME/scratch/exports/qm9_gilmer_110k_10k_rest_n5000_v500_t500/val.xyz"
+ },
+ "test": {
+  "n_structures": 500,
+  "energy_mae_meV": 11927.24212938788,
+  "energy_rmse_meV": 15578.41749301761,
+  "energy_mae_meV_per_atom": 678.6212197721007,
+  "energy_rmse_meV_per_atom": 904.6174541328943,
+  "test_file": "$HOME/scratch/exports/qm9_gilmer_110k_10k_rest_n5000_v500_t500/test.xyz"
+ },
+ "eval_time_s": 22.8,
+ "environment": {
+  "host": "box",
+  "device": "cuda",
+  "versions": {
+   "torch": "2.5.0+cu124",
+   "mace-torch": "0.3.9",
+   "nequip": "0.6.1",
+   "ase": "3.29.0"
+  },
+  "gpu": "NVIDIA A100-SXM4-40GB"
+ },
+ "train_time_s": 405.0,
+ "train_invocations": 1,
+ "train_invocations_failed": 0,
+ "provenance": {
+  "git_sha": "05a2352feba4126e99f3d153702e8bd5013e7fdd",
+  "git_dirty": false,
+  "image_digest": null,
+  "data_checksum": "b78ce435313dd45f30cdf8353de45497b506661c5650cd8ae46a8704bce0ba04",
+  "config": {
+   "model": "allegro",
+   "seed": 0,
+   "device": "cuda",
+   "data_dir": "$HOME/scratch/exports/qm9_gilmer_110k_10k_rest_n5000_v500_t500",
+   "run_dir": "$HOME/scratch/runs/phase2_train_calibration/allegro_qm9_gilmer_110k_10k_rest_n5000_v500_t500_s0"
+  }
+ }
+}

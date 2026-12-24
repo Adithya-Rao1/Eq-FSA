@@ -1,0 +1,183 @@
+{
+ "caveats": [
+  "equiformerv2_qm9: two run_local streams started the evaluation of the same finished model (identical test numbers); no other run shared a directory.",
+  "allegro on QM9 (energy MAE 679 meV/atom) and MACE on rMD17 (energy MAE 187 meV/atom) are unconverged after 5 epochs; they only serve as reproducibility references."
+ ],
+ "commands": {
+  "allegro_qm9": [
+   "sing python -m baselines.trainers.nequip_wrapper --model allegro --data-dir $S/exports/qm9_gilmer_110k_10k_rest_n5000_v500_t500 --run-dir $S/runs/phase2_train_calibration/allegro_qm9_gilmer_110k_10k_rest_n5000_v500_t500_s0 --seed 0 --epochs 5"
+  ],
+  "allegro_rmd17-aspirin": [
+   "sing python -m baselines.trainers.nequip_wrapper --model allegro --data-dir $S/exports/rmd17-aspirin_rmd17_split_0_val50 --run-dir $S/runs/phase2_train_calibration/allegro_rmd17-aspirin_rmd17_split_0_val50_s0 --seed 0 --epochs 5"
+  ],
+  "equiformerv2_qm9": [
+   "sing python -m baselines.trainers.fairchem_wrapper --data-dir $S/exports/qm9_gilmer_110k_10k_rest_n5000_v500_t500 --run-dir $S/runs/phase2_train_calibration/equiformerv2_qm9_gilmer_110k_10k_rest_n5000_v500_t500_s0 --seed 0 --epochs 5"
+  ],
+  "equiformerv2_rmd17-aspirin": [
+   "sing python -m baselines.trainers.fairchem_wrapper --data-dir $S/exports/rmd17-aspirin_rmd17_split_0_val50 --run-dir $S/runs/phase2_train_calibration/equiformerv2_rmd17-aspirin_rmd17_split_0_val50_s0 --seed 0 --epochs 5"
+  ],
+  "mace_qm9": [
+   "sing python -m baselines.trainers.mace_wrapper --data-dir $S/exports/qm9_gilmer_110k_10k_rest_n5000_v500_t500 --run-dir $S/runs/phase2_train_calibration/mace_qm9_gilmer_110k_10k_rest_n5000_v500_t500_s0 --seed 0 --epochs 5"
+  ],
+  "mace_rmd17-aspirin": [
+   "sing python -m baselines.trainers.mace_wrapper --data-dir $S/exports/rmd17-aspirin_rmd17_split_0_val50 --run-dir $S/runs/phase2_train_calibration/mace_rmd17-aspirin_rmd17_split_0_val50_s0 --seed 0 --epochs 5"
+  ],
+  "nequip_qm9": [
+   "sing python -m baselines.trainers.nequip_wrapper --model nequip --data-dir $S/exports/qm9_gilmer_110k_10k_rest_n5000_v500_t500 --run-dir $S/runs/phase2_train_calibration/nequip_qm9_gilmer_110k_10k_rest_n5000_v500_t500_s0 --seed 0 --epochs 5"
+  ],
+  "nequip_rmd17-aspirin": [
+   "sing python -m baselines.trainers.nequip_wrapper --model nequip --data-dir $S/exports/rmd17-aspirin_rmd17_split_0_val50 --run-dir $S/runs/phase2_train_calibration/nequip_rmd17-aspirin_rmd17_split_0_val50_s0 --seed 0 --epochs 5"
+  ],
+  "painn_qm9": [
+   "sing python -m baselines.trainers.schnetpack_wrapper --model painn --data-dir $S/exports/qm9_gilmer_110k_10k_rest_n5000_v500_t500 --run-dir $S/runs/phase2_train_calibration/painn_qm9_gilmer_110k_10k_rest_n5000_v500_t500_s0 --seed 0 --epochs 5"
+  ],
+  "painn_rmd17-aspirin": [
+   "sing python -m baselines.trainers.schnetpack_wrapper --model painn --data-dir $S/exports/rmd17-aspirin_rmd17_split_0_val50 --run-dir $S/runs/phase2_train_calibration/painn_rmd17-aspirin_rmd17_split_0_val50_s0 --seed 0 --epochs 5"
+  ],
+  "schnet_qm9": [
+   "sing python -m baselines.trainers.schnetpack_wrapper --model schnet --data-dir $S/exports/qm9_gilmer_110k_10k_rest_n5000_v500_t500 --run-dir $S/runs/phase2_train_calibration/schnet_qm9_gilmer_110k_10k_rest_n5000_v500_t500_s0 --seed 0 --epochs 5"
+  ],
+  "schnet_rmd17-aspirin": [
+   "sing python -m baselines.trainers.schnetpack_wrapper --model schnet --data-dir $S/exports/rmd17-aspirin_rmd17_split_0_val50 --run-dir $S/runs/phase2_train_calibration/schnet_rmd17-aspirin_rmd17_split_0_val50_s0 --seed 0 --epochs 5"
+  ]
+ },
+ "commit": "05a2352feba4126e99f3d153702e8bd5013e7fdd",
+ "date": "2026-12-23",
+ "epochs": 5,
+ "export_commands": [
+  "python -m baselines.slurm.run_local --phase phase1_export --datasets qm9 rmd17 --only qm9 rmd17:aspirin --cap qm9=5000,500,500 --scratch-root $S --hparams-dir $S/hp_none"
+ ],
+ "files": {
+  "allegro_qm9.json": {
+   "git_dirty": false,
+   "git_sha": "05a2352feba4126e99f3d153702e8bd5013e7fdd",
+   "image": "mlip-mpnn",
+   "run_name": "allegro_qm9_gilmer_110k_10k_rest_n5000_v500_t500_s0",
+   "sha256": "cd82a55964aab89128bdbec4761cdbd32a8288bf1a2825de57636d5f5ffa5f27",
+   "train_time_s": 405.0
+  },
+  "allegro_rmd17-aspirin.json": {
+   "git_dirty": false,
+   "git_sha": "05a2352feba4126e99f3d153702e8bd5013e7fdd",
+   "image": "mlip-mpnn",
+   "run_name": "allegro_rmd17-aspirin_rmd17_split_0_val50_s0",
+   "sha256": "45514ac8232b6f9e52a1e3da9c1bd0c5d5a60a8cd8715405634d88985d7d1d0c",
+   "train_time_s": 98.0
+  },
+  "equiformerv2_qm9.json": {
+   "git_dirty": false,
+   "git_sha": "05a2352feba4126e99f3d153702e8bd5013e7fdd",
+   "image": "mlip-transformer",
+   "run_name": "equiformerv2_qm9_gilmer_110k_10k_rest_n5000_v500_t500_s0",
+   "sha256": "19fcd270081735bd69cab1a9b70b84dfed0234f61c93b18ab64b2fc0b8ae1179",
+   "train_time_s": 3157.0
+  },
+  "equiformerv2_rmd17-aspirin.json": {
+   "git_dirty": false,
+   "git_sha": "05a2352feba4126e99f3d153702e8bd5013e7fdd",
+   "image": "mlip-transformer",
+   "run_name": "equiformerv2_rmd17-aspirin_rmd17_split_0_val50_s0",
+   "sha256": "47bbde4e711c39099a6537fea47d4621f1f152b43e7184328f384373b93b159c",
+   "train_time_s": 1343.0
+  },
+  "mace_qm9.json": {
+   "git_dirty": false,
+   "git_sha": "05a2352feba4126e99f3d153702e8bd5013e7fdd",
+   "image": "mlip-mpnn",
+   "run_name": "mace_qm9_gilmer_110k_10k_rest_n5000_v500_t500_s0",
+   "sha256": "92adda9af6df1e24256152a028c171a44dfd45e14e611a40961f5246bb16c81c",
+   "train_time_s": 701.0
+  },
+  "mace_rmd17-aspirin.json": {
+   "git_dirty": false,
+   "git_sha": "05a2352feba4126e99f3d153702e8bd5013e7fdd",
+   "image": "mlip-mpnn",
+   "run_name": "mace_rmd17-aspirin_rmd17_split_0_val50_s0",
+   "sha256": "f8b26ba5eaa4a941bd18a834e8464dd152408735c9ceaeb065de1e235ed764a3",
+   "train_time_s": 153.0
+  },
+  "nequip_qm9.json": {
+   "git_dirty": false,
+   "git_sha": "05a2352feba4126e99f3d153702e8bd5013e7fdd",
+   "image": "mlip-mpnn",
+   "run_name": "nequip_qm9_gilmer_110k_10k_rest_n5000_v500_t500_s0",
+   "sha256": "90170e0d0849681f887d5e7bef40581c422e2bd7f9a8020ec1db1177f35b1210",
+   "train_time_s": 1392.0
+  },
+  "nequip_rmd17-aspirin.json": {
+   "git_dirty": false,
+   "git_sha": "05a2352feba4126e99f3d153702e8bd5013e7fdd",
+   "image": "mlip-mpnn",
+   "run_name": "nequip_rmd17-aspirin_rmd17_split_0_val50_s0",
+   "sha256": "845f78e24886138799d1ec6e4a42e537abd4fe94927bd7fb85a4ecdb0769aeaa",
+   "train_time_s": 494.0
+  },
+  "painn_qm9.json": {
+   "git_dirty": false,
+   "git_sha": "05a2352feba4126e99f3d153702e8bd5013e7fdd",
+   "image": "mlip-legacy",
+   "run_name": "painn_qm9_gilmer_110k_10k_rest_n5000_v500_t500_s0",
+   "sha256": "25c81ced111983339200ec8b7b19ab2c0ddbe8de18b15d2d37dd1499e4759551",
+   "train_time_s": 1239.0
+  },
+  "painn_rmd17-aspirin.json": {
+   "git_dirty": false,
+   "git_sha": "05a2352feba4126e99f3d153702e8bd5013e7fdd",
+   "image": "mlip-legacy",
+   "run_name": "painn_rmd17-aspirin_rmd17_split_0_val50_s0",
+   "sha256": "284d89a4aaaf861372254ca5369ebcc235aee175c078739b291d87e73e79ffc3",
+   "train_time_s": 401.0
+  },
+  "schnet_qm9.json": {
+   "git_dirty": false,
+   "git_sha": "05a2352feba4126e99f3d153702e8bd5013e7fdd",
+   "image": "mlip-legacy",
+   "run_name": "schnet_qm9_gilmer_110k_10k_rest_n5000_v500_t500_s0",
+   "sha256": "a703127035af68f51a551a3084ca57069739ca33c737cd02f71fe28c90bf5659",
+   "train_time_s": 988.0
+  },
+  "schnet_rmd17-aspirin.json": {
+   "git_dirty": false,
+   "git_sha": "05a2352feba4126e99f3d153702e8bd5013e7fdd",
+   "image": "mlip-legacy",
+   "run_name": "schnet_rmd17-aspirin_rmd17_split_0_val50_s0",
+   "sha256": "142a16ee1ce2a1dd43720915df1057c23439fdfec04f153a49a22e4b21f959d8",
+   "train_time_s": 221.0
+  }
+ },
+ "host_gpu": "NVIDIA A100-SXM4-40GB, 580.105.08",
+ "note": "Run on the shared Lambda box through the fake-Slurm stand-ins (apptainer shim picks the venv by image name); no hparams directory (wrapper defaults); QM9 energy-only 5,000/500/500 seeded subset; rMD17 aspirin with rmd17_split_0_val50.",
+ "seed": 0,
+ "train_commands": [
+  "python -m baselines.slurm.run_local --phase phase2_train_calibration --datasets qm9 rmd17 --only qm9 rmd17:aspirin --cap qm9=5000,500,500 --seeds 0 --epochs 5 --scratch-root $S --hparams-dir $S/hp_none --models schnet painn nequip allegro mace equiformerv2"
+ ],
+ "venvs": {
+  "mlip-legacy": {
+   "ase": "3.29.0",
+   "numpy": "1.26.4",
+   "python": "Python 3.10.12",
+   "pytorch-lightning": "2.6.6",
+   "schnetpack": "2.0.4",
+   "torch": "2.5.0+cu124"
+  },
+  "mlip-mpnn": {
+   "ase": "3.29.0",
+   "e3nn": "0.4.4",
+   "mace-torch": "0.3.9",
+   "nequip": "0.6.1",
+   "nequip-allegro": "0.3.0",
+   "numpy": "1.26.4",
+   "python": "Python 3.10.12",
+   "torch": "2.5.0+cu124"
+  },
+  "mlip-transformer": {
+   "ase": "3.29.0",
+   "e3nn": "0.6.0",
+   "fairchem-core": "1.2.0",
+   "numpy": "1.26.4",
+   "python": "Python 3.10.12",
+   "torch": "2.5.0+cu124",
+   "torch-geometric": "2.6.1"
+  }
+ }
+}
