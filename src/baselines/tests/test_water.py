@@ -1,4 +1,4 @@
-"""L9 for the shared xyz helpers, E2f water and E2h phosphorene on tiny extxyz fixtures."""
+"""L9 for the shared xyz helpers, E2f water on tiny extxyz fixtures."""
 from __future__ import annotations
 
 import hashlib
@@ -84,15 +84,6 @@ def test_split_indices_partition():
     assert (len(idx["train"]), len(idx["val"]), len(idx["test"])) == (11, 4, 5)
 
 
-def test_phosphorene_keeps_only_that_config_type(tmp_path):
-    types = ["phosphorene", "2D", "phosphorene", "rss_005"]
-    manifest = _fixture(tmp_path, "longrange/e2h/P_GAP_20_fitting_data.xyz", _frames(4, "forces", types))
-    out = water.load_phosphorene(root=tmp_path, manifest=manifest)
-    assert out["train"].energy.tolist() == [-1.5, -4.5]
-    assert out["train"].batch.num_graphs == 2
-
-
-def test_real_manifest_has_the_water_and_phosphorene_entries():
+def test_real_manifest_has_the_water_entries():
     m = water.load_manifest()
     assert m["longrange/e2f_water/water.xyz"]["frames"] == 1593
-    assert m["longrange/e2h/P_GAP_20_fitting_data.xyz"]["sha256"]

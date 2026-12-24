@@ -1,4 +1,4 @@
-"""Extended-XYZ loaders for E2f bulk water and E2h phosphorene, plus the checksum and labeled-batch helpers the other E2 loaders share."""
+"""Extended-XYZ loaders for E2f bulk water, plus the checksum and labeled-batch helpers the other E2 loaders share."""
 from __future__ import annotations
 
 import hashlib
@@ -16,7 +16,6 @@ from baselines.contract.batch import Batch, collate
 MANIFEST_PATH = Path(__file__).resolve().parents[1] / "data" / "manifests" / "e2_longrange.json"
 DATA_ROOT_ENV = "EQFSA_DATA_ROOT"
 HASH_CHUNK_BYTES = 1 << 22
-PHOSPHORENE_CONFIG_TYPE = "phosphorene"
 
 
 @dataclass
@@ -119,14 +118,3 @@ def load_water(rel: str = "longrange/e2f_water/water.xyz", root: Path | None = N
 def load_water_rpbe(root: Path | None = None, manifest: dict | None = None, verify: bool = True,
                     split: SplitConfig = WATER_RPBE_SPLIT) -> dict[str, Labeled]:
     return load_water("longrange/e2f_water_rpbe/H2O_RPBE-D3.xyz", root, manifest, verify, split)
-
-
-def load_phosphorene(root: Path | None = None, manifest: dict | None = None, verify: bool = True,
-                     split: SplitConfig = SplitConfig(n_val=0, n_test=0)) -> dict[str, Labeled]:
-    from ase.io import read
-
-    path, entry = checked_path("longrange/e2h/P_GAP_20_fitting_data.xyz", root, manifest, verify)
-    frames = read(path, index=":")
-    check_frame_count(len(frames), entry, "e2h")
-    keep = [a for a in frames if a.info.get("config_type") == PHOSPHORENE_CONFIG_TYPE]
-    return split_labeled([structure_from_atoms(a, 0.0) for a in keep], split)

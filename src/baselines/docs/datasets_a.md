@@ -1,26 +1,25 @@
 # datasets_a
 
-Loaders for the E2 sets dimers (E2a), liquid NaCl (E2d), bulk water (E2f) and SPICE dipeptides (E2g); the phosphorene loader is kept but unused (E2h is dropped). Each returns `Labeled` (a contract `Batch` with total charge, energies in eV, forces in eV/A) per split, and checks sha256 and frame count against `data/manifests/e2_longrange.json`.
+Loaders for the E2 sets dimers (E2a), liquid NaCl (E2d), bulk water (E2f) and SPICE dipeptides (E2g). Each returns `Labeled` (a contract `Batch` with total charge, energies in eV, forces in eV/A) per split, and checks sha256 and frame count against `data/manifests/e2_longrange.json`.
 
 | Function | Location | Implements |
 |---|---|---|
 | `dimer_charge` | `dimers.py:18` | total charge = chargeA + chargeB |
 | `load_dimers` | `dimers.py:22` | E2a fixed train/test files for id 0,2,3,4,5,6 |
 | `class_indices` | `dimers.py:49` | frame indices per monomer class (CC, CA, ...) |
-| `data_root` | `water.py:41` | `$EQFSA_DATA_ROOT` or `$HOME/scratch/data` |
-| `load_manifest` | `water.py:45` | manifest entries keyed by relative path |
-| `file_sha256` | `water.py:49` | chunked sha256 of a file |
-| `checked_path` | `water.py:57` | path plus manifest entry, sha256 verified |
-| `check_frame_count` | `water.py:65` | read frame count equals manifest frames |
-| `labels_of` | `water.py:70` | energy and forces from `energy`, `forces` or `force` |
-| `structure_from_atoms` | `water.py:79` | ASE frame to a `collate` dict, cell as columns |
-| `read_xyz` | `water.py:88` | extended-XYZ file to structure dicts |
-| `to_labeled` | `water.py:94` | structure dicts to `Labeled` |
-| `split_indices` | `water.py:101` | seeded train/val/test index split |
-| `split_labeled` | `water.py:107` | non-empty splits as `Labeled` |
-| `load_water` | `water.py:111` | E2f revPBE0-D3 water, 1593 frames |
-| `load_water_rpbe` | `water.py:119` | E2f RPBE-D3 water, 654 frames, seeded 50-frame test |
-| `load_phosphorene` | `water.py:124` | frames with config_type phosphorene (E2h, dropped; not registered) |
+| `data_root` | `water.py:40` | `$EQFSA_DATA_ROOT` or `$HOME/scratch/data` |
+| `load_manifest` | `water.py:44` | manifest entries keyed by relative path |
+| `file_sha256` | `water.py:48` | chunked sha256 of a file |
+| `checked_path` | `water.py:56` | path plus manifest entry, sha256 verified |
+| `check_frame_count` | `water.py:64` | read frame count equals manifest frames |
+| `labels_of` | `water.py:69` | energy and forces from `energy`, `forces` or `force` |
+| `structure_from_atoms` | `water.py:78` | ASE frame to a `collate` dict, cell as columns |
+| `read_xyz` | `water.py:87` | extended-XYZ file to structure dicts |
+| `to_labeled` | `water.py:93` | structure dicts to `Labeled` |
+| `split_indices` | `water.py:100` | seeded train/val/test index split |
+| `split_labeled` | `water.py:106` | non-empty splits as `Labeled` |
+| `load_water` | `water.py:110` | E2f revPBE0-D3 water, 1593 frames |
+| `load_water_rpbe` | `water.py:118` | E2f RPBE-D3 water, 654 frames, seeded 50-frame test |
 | `pair_of` | `spice_dipeptides.py:35` | residue pair of a SPICE group name |
 | `mbis_total_charge` | `spice_dipeptides.py:44` | round of the summed MBIS charges |
 | `read_spice_pairs` | `spice_dipeptides.py:53` | formation energy, gradient, conformations from SPICE.hdf5 |
