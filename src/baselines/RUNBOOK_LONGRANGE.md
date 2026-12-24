@@ -8,7 +8,7 @@ How to read the status of this document: every command was tried on a single Ubu
 Rules that hold for the whole document:
 - Everything we keep goes under `$HOME/scratch` (images, data, exports, runs, logs, results). Nothing is written to `/tmp`, `~` or the repo's `containers/` folder.
 - Nothing is submitted by `campaign`: it only adds runs to the queue and writes `submit_workers_*.sh`. Run a `submit_workers_*.sh` file only when your `squeue` listing shows no `eqfsa_worker_*` job of that kind (limit: 4 submitted jobs).
-- A gate that FAILS or is refused for an integrity reason (section 7) blocks that model and data set until Adithya has read the report. A gate that DEVIATES from its reference never removes a model or data set: read the possible reasons, decide, record the decision.
+- A gate that FAILS or is refused for an integrity reason (section 7) points at a bug in our code or a broken record: report it and find the cause. It never removes a model or data set, and no job reads a gate result. A gate that DEVIATES from its reference never removes a model or data set: read the possible reasons, decide, record the decision.
 - Never print or paste passwords, tokens or keys into a report. Never loosen a test tolerance to make a test pass; report the failure.
 
 Variables used below (paste once per terminal):
@@ -638,9 +638,9 @@ Every gate is the same command shape: the gate id (`G1` to `G7`), `--run-dir DIR
 |---|---|---|---|
 | PASS | 0 | every check is inside its tolerance | **REPORT** the line |
 | DEVIATES | 4 | a value is outside the tolerance | never removes the model/data set pair. Open the `.md` beside `--out` and read `possible_reasons`, the `comparability` class and `suspiciously_better`; **REPORT** them, Adithya decides and the decision is recorded |
-| FAIL | 1 | an integrity check broke (G3 evaluation against the stored evaluation, G6 GAFF recomputation, G7 regression after a refactor) | blocks that model and data set from production until Adithya has read the report |
+| FAIL | 1 | an integrity check broke (G3 evaluation against the stored evaluation, G6 GAFF recomputation, G7 regression after a refactor) | a bug in our code to find; never removes the model or data set |
 | ERROR | 2 | unusable input (missing file, unit that does not convert, G4 folder without `lr/` or `sr/`) | fix the input, run again |
-| REFUSED | 3 | the comparison could not be made | blocks, except `reference unverified: comparison skipped` (`blocks_production` is false in the report): that one is reported, not blocking |
+| REFUSED | 3 | the comparison could not be made | fix the cause and rerun; `reference unverified: comparison skipped` is only reported (`blocks_production` is false in the report; nothing reads that field) |
 
 - `suspiciously_better` (the error is below half the reference): look for leakage between train and test, a shared frame or a convention that changes the error before anything else.
 - `apples_to_oranges` (G5): a miss means the experiment runs as our own experiment applied to this domain; do not try to match the paper.

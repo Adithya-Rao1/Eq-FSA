@@ -75,13 +75,13 @@ python -m baselines.repro.gate --selftest
 
 Gates catch bugs in our pipeline; they do not exclude experiments. A measured value outside its tolerance is DEVIATES, never FAIL.
 
-| Verdict | Exit | Meaning | Blocks the pair |
+| Verdict | Exit | Meaning | Action |
 |---|---|---|---|
-| PASS | 0 | every check is inside its tolerance | no |
-| FAIL | 1 | an integrity check broke: the evaluator disagrees with itself (G3 evaluation against the stored evaluation, G6 GAFF recomputation, G7 regression after a refactor) | yes |
-| ERROR | 2 | unusable input: missing file, unit that does not convert, G4 folder without `lr/` or `sr/` | yes |
-| REFUSED | 3 | the comparison could not be made | yes, except the two cases below |
-| DEVIATES | 4 | a measured value is outside the tolerance | no |
+| PASS | 0 | every check is inside its tolerance | none |
+| FAIL | 1 | an integrity check broke: the evaluator disagrees with itself (G3 evaluation against the stored evaluation, G6 GAFF recomputation, G7 regression after a refactor) | find the bug in our code before trusting that code path; the model stays in the experiment |
+| ERROR | 2 | unusable input: missing file, unit that does not convert, G4 folder without `lr/` or `sr/` | fix the input and rerun |
+| REFUSED | 3 | the comparison could not be made | fix the cause and rerun; the two cases below are only reported |
+| DEVIATES | 4 | a measured value is outside the tolerance | read the possible reasons and decide; the model stays |
 
 A REFUSED report with `reference unverified: comparison skipped` (or a tolerance not confirmed under `--require-confirmed-tolerance`) has `blocks_production: false`; the exit code stays 3 so scripts can tell. Every other refusal blocks: unverified or missing provenance, `git_dirty` true or unknown (`--allow-dirty` for local tests), non-finite metric, a model, dataset or split that the reference does not describe, a run trained with `--train-fraction` below 1, a missing metric, a missing second run or stored file. When checks mix, FAIL wins, then a blocking REFUSED, then DEVIATES.
 
