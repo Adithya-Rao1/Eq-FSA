@@ -123,7 +123,7 @@ def _molecule(batch):
 
 
 def test_forces_match_finite_difference_of_the_energy_periodic(a64):
-    # measured 3.5e-10 at h=1e-6; the error falls as h^2 down to there (8.9e-6, 8.9e-8, 9e-10 at 1e-4, 1e-5, 1e-6 on another geometry), so it is truncation
+    # truncation error falls as h^2, 3.5e-10 at h=1e-6
     b = _periodic_batch()
     err = float((a64(b).forces - _fd_forces(a64, b)).abs().max())
     print(f"periodic max |F - F_fd| at h=1e-6: {err:.3e}")
@@ -188,7 +188,7 @@ def test_batch_independence_and_padding_length(a64):
 
 
 def test_smiles_derived_inputs_are_outside_the_contract(a64):
-    # the model reads RDKit descriptors and a bond-graph tensor that the contract Batch cannot carry; the adapter feeds the dataset's no-SMILES fallback
+    # the model needs RDKit descriptors and a bond graph the contract Batch lacks; the adapter uses the no-SMILES fallback
     b = conformance.make_test_batch()
     p = a64.padded_inputs(b)
     args = list(a64.stage1_args(b, p["x"], p))

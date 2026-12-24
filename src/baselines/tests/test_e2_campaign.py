@@ -1,4 +1,4 @@
-# E2 and E2k campaign phases: counts against the registry, queue tasks and dependencies, filters, image digest binding, smoke images, estimate and tuning skips.
+# E2 and E2k campaign phases: counts, queue tasks, dependencies, filters, digest binding, smoke images.
 from __future__ import annotations
 
 import json

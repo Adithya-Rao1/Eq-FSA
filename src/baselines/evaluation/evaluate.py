@@ -54,7 +54,7 @@ def _relative_errors(err: np.ndarray, frames: Sequence, group_key: str | None) -
 def score(
     frames: Sequence, pred_energy: np.ndarray, pred_forces: Sequence[np.ndarray] | None, relative: bool = False, group_key: str | None = None,
 ) -> dict:
-    # relative=True also reports energy errors after removing the best constant offset (for classical force fields).
+    # relative=True also reports energy errors after removing the best constant offset.
     if len(frames) == 0:
         raise ValueError("cannot score an empty test set")
     ref_e = np.array([a.info[ENERGY_KEY] for a in frames], dtype=np.float64)

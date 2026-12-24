@@ -1,4 +1,4 @@
-# Tests for src/baselines/datasets/qm9.py on tiny synthetic QM9 extended-XYZ fixtures with hand-computed expected values (U0 in Hartree, "*^" exponents).
+# QM9 loader on tiny synthetic extended-XYZ fixtures with hand-computed values.
 from __future__ import annotations
 
 import sys
@@ -45,7 +45,7 @@ def _write_qm9_xyz(path: Path, atoms: list[tuple[str, tuple[str, str, str]]], u0
 def _write_qm9_directory(root: Path, n: int) -> None:
     root.mkdir(parents=True, exist_ok=True)
     for i in range(n):
-        # Molecule i has U0 = -(1 + i) Hartree so its index can be decoded back from the converted energy.
+        # molecule i has U0 = -(1 + i) Hartree, so its index decodes from the energy
         _write_qm9_xyz(root / f"dsgdb9nsd_{i:06d}.xyz", [("H", ("0.0", "0.0", "0.0")), ("H", ("0.0", "0.0", "0.74"))], f"{-(1.0 + i):.6f}")
     (root / "README.txt").write_text("not a molecule file")
 

@@ -87,7 +87,7 @@ def isolated_energy(q: Tensor, positions: Tensor, graph_index: Tensor, num_graph
 
 
 class LatentEwald(nn.Module):
-    # No charge labels or neutrality constraint (k = 0 dropped); total_charge is ignored. Any pbc axis uses the 3D Ewald sum, else the direct sum.
+    # No charge labels or neutrality constraint; total_charge is ignored. Any pbc axis: 3D Ewald sum, else direct sum.
     def __init__(self, n_features: int, cfg: LesConfig | None = None):
         super().__init__()
         self.cfg = cfg or LesConfig()

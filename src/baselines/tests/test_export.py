@@ -20,7 +20,7 @@ class FakeDataset:
             item = {
                 "x": torch.tensor(g.normal(size=(3, 3)), dtype=torch.float32),
                 "atomic_numbers": torch.tensor([6, 1, 8]),
-                # ~1e4 eV total with sub-meV digits: a float32 or fixed-point round trip would lose them.
+                # ~1e4 eV with sub-meV digits: float32 or fixed-point would lose them
                 "energy": torch.tensor(-12345.678901234567 + i + offset, dtype=torch.float64),
             }
             if with_forces:
@@ -56,7 +56,7 @@ def test_forces_and_positions_round_trip(tmp_path):
     write_extxyz(str(path), [{"atomic_numbers": [6, 1, 1, 8], "positions": pos, "energy": 1.0, "forces": frc}])
     atoms = read_extxyz(str(path))[0]
     assert atoms.get_chemical_symbols() == ["C", "H", "H", "O"]
-    # Positions and forces are written with 10 decimals, so the round-trip error is bounded by 5e-11.
+    # 10 decimals are written, so the round-trip error is <= 5e-11
     np.testing.assert_allclose(atoms.get_positions(), pos, atol=5e-11, rtol=0)
     np.testing.assert_allclose(atoms.arrays[FORCES_KEY], frc, atol=5e-11, rtol=0)
     assert not atoms.pbc.any()
@@ -73,7 +73,7 @@ def test_forces_are_optional_for_qm9_style_frames(tmp_path):
     "[C:1]([H:2])[O:3]", "[H:3][O:1][C:2]([H:4])([H:5])[H:6]", "[C:1]#[N:2]", "[O-:1][N+:2]", "C:1(O:2)", "[C@@:1]([F:2])([Cl:3])[Br:4]",
 ])
 def test_smiles_tags_round_trip_exactly(tmp_path, smiles):
-    # Regression: unquoted, ASE's reader turned "[C:1]([H:2])[O:3]" into "C:1(H:2)O:3".
+    # unquoted, ASE reads "[C:1]([H:2])[O:3]" as "C:1(H:2)O:3"
     path = tmp_path / "a.xyz"
     write_extxyz(str(path), [{"atomic_numbers": [6, 1], "positions": np.zeros((2, 3)), "energy": 1.0, "tags": {"smiles": smiles}}])
     assert read_extxyz(str(path))[0].info["smiles"] == smiles

@@ -1,4 +1,4 @@
-# Report reader on result files written by the real protocol modules through schema.write_result, in registry-style run directories.
+# Report reader on files written by the real protocol modules, in registry-style run directories.
 from __future__ import annotations
 
 import json

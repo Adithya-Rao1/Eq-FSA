@@ -25,11 +25,7 @@ needs_cuda = pytest.mark.skipif(not torch.cuda.is_available(), reason="no CUDA d
 SRC = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 QUIET = lambda *_: None  # noqa: E731
 
-# Run-to-run noise of the GPU training loop: measured <= 8e-16 on the parameters after 12 Adam steps (backward of the indexing ops accumulates with
-# atomics in an order that varies between runs; use_deterministic_algorithms did not remove it). Parameters are O(0.1-1), so this is a few ulp.
-# A lost optimizer state or a restart from the wrong step moves the parameters by ~1e-3, so 1e-13 still separates the two by 10 orders of magnitude.
-GPU_RESUME_TOL = 1e-13
-
+# GPU noise <= 8e-16 after 12 Adam steps (atomics order); a wrong restart moves parameters ~1e-3, so 1e-13 separates
 
 def _trained(frames, device, epochs, run_dir, init_seed=3, **kw):
     model = small_model(init_seed).to(device)
@@ -81,8 +77,7 @@ def test_cuda_matches_cpu_for_energy_forces_charges(dtype):
     got = _energy_forces(_twin(model, "cuda"), batch)
     errs = {n: float((a - b).abs().max()) for n, a, b in zip(("energy", "forces", "q", "chi"), ref, got)}
     print(dtype, {k: f"{v:.2e}" for k, v in errs.items()}, "scales", {n: f"{float(a.abs().max()):.2e}" for n, a in zip(("energy", "forces", "q", "chi"), ref)})
-    # float64: both devices evaluate the same formulas, so only summation order differs (measured <= 1.3e-15); 1e-12 allows for larger systems.
-    # float32: measured <= 1.1e-7 (about one float32 ulp of the largest value); the bound is 100 ulp of float32 relative to each scale.
+    # float64: summation order only (<= 1.3e-15, bound 1e-12); float32 <= 1.1e-7 (bound 100 ulp)
     for name, a in zip(("energy", "forces", "q", "chi"), ref):
         tol = 1e-12 if dtype == "float64" else 100 * torch.finfo(torch.float32).eps * max(float(a.abs().max()), 1.0)
         assert errs[name] <= tol, (name, errs[name], tol)
@@ -153,7 +148,7 @@ def test_training_checkpoint_resumes_on_the_other_device(tmp_path, first, second
     diff = float((_flat(resumed) - _flat(ref)).abs().max())
     print(f"3 epochs on {first}, resumed on {second} to 6: step {out['step']}, Adam steps {steps}, moments on {moments}, parameter diff to a {second}-only run {diff:.2e}")
     assert out["step"] == 12 and steps == {12} and next(resumed.parameters()).device.type == second
-    # Measured 1.1e-15 (the devices differ in summation order only); a wrong restore moves the parameters by ~1e-3, so 1e-12 keeps 1000x margin on the noise.
+    # measured 1.1e-15 (summation order); a wrong restore moves parameters ~1e-3, so 1e-12 keeps 1000x margin
     assert diff < 1e-12
 
 
@@ -202,7 +197,7 @@ def test_wrapper_cuda_two_epochs_writes_metrics_and_reloads_on_both_devices(tmp_
     assert max(d) < 1e-12
 
 
-# The child stops itself right after the epoch-1 checkpoint is on disk, so the kill lands at a fixed point instead of racing a run of milliseconds-long epochs.
+# the child stops right after the epoch-1 checkpoint, so the kill lands at a fixed point
 STALL_AFTER_EPOCH_1 = (
     "import sys, time\n"
     "from baselines.longrange.standalone import hdnnp4g_train as t\n"

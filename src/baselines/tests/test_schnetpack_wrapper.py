@@ -137,7 +137,7 @@ def test_native_trainer_trains_and_calculator_evaluates(tmp_path, monkeypatch, m
 
 
 def test_restart_passes_last_checkpoint_as_ckpt_path(tmp_path, monkeypatch):
-    # The database step is stubbed: this test is about the config the wrapper writes, and needs neither schnetpack 2.x nor a dataset.
+    # database step stubbed: this test is about the written config
     pytest.importorskip("yaml")
     import yaml
 

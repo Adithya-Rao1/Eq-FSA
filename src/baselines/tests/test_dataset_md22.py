@@ -1,4 +1,4 @@
-# Tests for src/baselines/datasets/md22.py on synthetic sGDML npz files (R, z, E, F; kcal/mol), including the unit-label check.
+# MD22 loader on synthetic sGDML npz files (kcal/mol), including the unit-label check.
 from __future__ import annotations
 
 import sys

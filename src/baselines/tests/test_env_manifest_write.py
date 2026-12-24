@@ -1,4 +1,4 @@
-# Tests for src/baselines/provenance/env_manifest.py: GPU info, container digest, Slurm context, write(), and the image definitions that write the digest
+# provenance/env_manifest.py: GPU info, container digest, Slurm context, write(), image definitions.
 from __future__ import annotations
 
 import json

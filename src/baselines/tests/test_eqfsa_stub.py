@@ -25,7 +25,7 @@ def test_build_raises_for_any_arguments(kwargs):
 
 
 def test_not_wired_is_loud_not_an_ordinary_error():
-    # NotImplementedError, so a bare `except ValueError`/`KeyError` in benchmark code cannot swallow it
+    # NotImplementedError, so a bare `except ValueError`/`KeyError` cannot swallow it
     assert issubclass(contract.ModelNotWired, NotImplementedError)
     assert not issubclass(contract.ModelNotWired, (KeyError, ValueError, ImportError, AttributeError))
 

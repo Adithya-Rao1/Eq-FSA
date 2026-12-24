@@ -1,4 +1,4 @@
-# config/caps.yaml equals the constants that used to be hard-coded in slurm/campaign.py, with and without PyYAML.
+# config/caps.yaml matches the campaign constants, with and without PyYAML.
 from __future__ import annotations
 
 import sys

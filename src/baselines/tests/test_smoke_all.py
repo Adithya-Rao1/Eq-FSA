@@ -1,4 +1,4 @@
-# smoke_all: every registry id has a case, the rendered commands name real phases, models and data sets, missing data gives BLOCKED, the table counts.
+# smoke_all: every registry id has a case, commands name real phases and models, missing data gives BLOCKED.
 from __future__ import annotations
 
 import argparse

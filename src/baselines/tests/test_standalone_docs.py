@@ -1,4 +1,4 @@
-# docs/standalone.md lists every public function of longrange/standalone/ with its file:line (the lint of test_docs_and_size pairs docs with top-level package directories only).
+# docs/standalone.md lists every public function of longrange/standalone/ with file:line.
 from __future__ import annotations
 
 import sys

@@ -1,4 +1,4 @@
-# L8 for FreeSolv: random and scaffold split counts, disjointness, determinism, scaffold separation, database parsing.
+# FreeSolv random and scaffold splits: counts, disjointness, determinism, scaffold separation, parsing.
 from __future__ import annotations
 
 import sys

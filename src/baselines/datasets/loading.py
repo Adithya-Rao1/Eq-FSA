@@ -1,4 +1,4 @@
-# Dataset dispatch: (--dataset, --split) -> (train, val, test) from the per-dataset loaders; --data-root is a directory or the ani1x/spice file.
+# Dataset dispatch: (--dataset, --split) -> (train, val, test) from the per-dataset loaders.
 from __future__ import annotations
 
 import re

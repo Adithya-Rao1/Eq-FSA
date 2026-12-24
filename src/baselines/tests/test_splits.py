@@ -1,4 +1,4 @@
-# Tests for src/baselines/datasets/splits.py: molecule-level split leakage/determinism, and rMD17's fixed-index reader.
+# Molecule-level split leakage and determinism; rMD17 fixed-index reader.
 from __future__ import annotations
 
 import os

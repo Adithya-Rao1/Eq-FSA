@@ -1,4 +1,4 @@
-# Queue and worker tests: real subprocesses running tiny bash scripts, so process-group signalling is exercised; no Slurm or GPU needed.
+# Queue and worker on real subprocesses running tiny bash scripts; no Slurm or GPU.
 from __future__ import annotations
 
 import os

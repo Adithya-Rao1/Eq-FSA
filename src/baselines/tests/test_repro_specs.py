@@ -1,4 +1,4 @@
-# Every dataset id and model name in the gate specs exists in the experiment registry or the exporters, and every spec has a reference and a comparability entry.
+# Every dataset id and model in the gate specs exists in the registry or exporters.
 from __future__ import annotations
 
 import re

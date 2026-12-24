@@ -1,4 +1,4 @@
-# Gate runner: every gate and verdict type, the REFUSED paths, unit conversion, tolerance sources and the exit codes; outside-tolerance cases are in test_gate_deviates.py.
+# Gate runner: every gate and verdict type, REFUSED paths, units, tolerance sources, exit codes.
 from __future__ import annotations
 
 import json

@@ -1,4 +1,4 @@
-# Tests for src/baselines/datasets/rmd17.py on synthetic rMD17 npz and split files (kcal/mol to eV conversion, fixed index splits, validation carve-out).
+# rMD17 loader on synthetic npz and split files: kcal/mol to eV, fixed splits, validation carve-out.
 from __future__ import annotations
 
 import sys

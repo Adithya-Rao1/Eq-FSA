@@ -41,7 +41,7 @@ class _Recorder:
 
 
 def _install_fake_module(monkeypatch, module_name: str, **attrs) -> None:
-    # ani1x / spice_adapter import h5py / rdkit at module level, so replace the whole module instead of patching attribute.
+    # h5py and rdkit are imported at module level, so the whole module is replaced
     module = types.ModuleType(module_name)
     for key, value in attrs.items():
         setattr(module, key, value)
@@ -262,7 +262,7 @@ def test_loader_errors_propagate_and_are_not_cached(monkeypatch):
 
 
 def test_load_split_real_qm9_and_md22_modules_are_patchable_by_attribute(monkeypatch):
-    # The brief's contract --> the lazy `from baselines.datasets.<mod> import load_*` must resolve patched attributes.
+    # the lazy `from baselines.datasets.<mod> import load_*` must resolve patched attributes
     import baselines.datasets.md22 as md22_module
     import baselines.datasets.qm9 as qm9_module
     import baselines.datasets.rmd17 as rmd17_module

@@ -76,7 +76,7 @@ def test_set_seed_streams_match_direct_library_seeding():
 
 
 def test_set_seed_deterministic_true_sets_flags_and_cublas_default(monkeypatch):
-    # setenv-then-delenv so monkeypatch records the pre-test state and undoes whatever set_seed writes.
+    # setenv-then-delenv so monkeypatch undoes whatever set_seed writes
     monkeypatch.setenv("CUBLAS_WORKSPACE_CONFIG", "placeholder")
     monkeypatch.delenv("CUBLAS_WORKSPACE_CONFIG")
     snapshot = _snapshot_torch_flags()

@@ -1,7 +1,7 @@
 """MACE with a reciprocal-space attention add-on after the product block of every interaction layer; trains with MACE's native trainer."""
 from __future__ import annotations
 
-# ScaleShiftMACE subclass registered before run_train, so `--model MACE` resolves to it; MACE 0.3.9 gaps are in docs/library_notes.md.
+# ScaleShiftMACE subclass registered before run_train; MACE 0.3.9 gaps are in docs/library_notes.md.
 
 import argparse
 import dataclasses

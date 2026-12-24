@@ -1,4 +1,4 @@
-# Tests for src/baselines/datasets/ani1x.py on synthetic ANI-1x HDF5 files (Hartree and Hartree/Angstrom to eV).
+# ANI-1x loader on synthetic HDF5 files (Hartree and Hartree/Angstrom to eV).
 from __future__ import annotations
 
 import importlib
@@ -24,7 +24,7 @@ def _energy_hartree(k: int) -> float:
 
 
 def _ani_conformers(first_k: int, n_atoms: int, slots: list[str]):
-    # slots: "ok" | "nan_energy" | "nan_forces" | "nan_coords"; only "ok" slots consume a sample number k.
+    # slots: "ok" | "nan_energy" | "nan_forces" | "nan_coords"; only "ok" consumes a sample number k
     coords, energies, forces = [], [], []
     k = first_k
     for slot in slots:
@@ -85,7 +85,7 @@ def test_load_ani1x_skips_nonfinite_and_incomplete_groups_and_sums_to_ten(tmp_pa
     ani1x = _ani1x_module()
     _write_ani1x_fixture(tmp_path / "ani.h5")
     train, val, test = ani1x.load_ani1x(str(tmp_path / "ani.h5"))
-    # 4 valid in A + 6 in B = 10 conformers. The split is by formula group, and with 2 groups round(2*0.8) = 2 train groups, round(2*0.1) = 0 val, 0 test, so both groups (all 10 conformers) go to train.
+    # 10 conformers in 2 groups: round(2*0.8) = 2 train groups, so everything goes to train
     assert (len(train), len(val), len(test)) == (10, 0, 0)
 
 
@@ -94,7 +94,7 @@ ANI_CONFORMERS_PER_GROUP = 3
 
 
 def _write_ani1x_many_group_fixture(path: Path) -> None:
-    # Group g holds conformers with sample numbers 3g..3g+2, so _sample_k(item) // 3 recovers the group.
+    # group g holds sample numbers 3g..3g+2, so _sample_k(item) // 3 recovers the group
     h5py = pytest.importorskip("h5py")
     with h5py.File(path, "w") as fh:
         for g in range(ANI_GROUP_COUNT):
@@ -115,7 +115,7 @@ def test_load_ani1x_split_keeps_every_group_in_exactly_one_split(tmp_path):
     _write_ani1x_many_group_fixture(tmp_path / "ani.h5")
     groups = _groups_per_split(ani1x.load_ani1x(str(tmp_path / "ani.h5")))
     sets = [set(g) for g in groups]
-    # No formula group may appear in two splits (conformers of one molecule must never straddle train/test).
+    # no formula group may appear in two splits
     assert sets[0] & sets[1] == set() and sets[0] & sets[2] == set() and sets[1] & sets[2] == set()
     assert sets[0] | sets[1] | sets[2] == set(range(ANI_GROUP_COUNT))
     # Every group is present with all of its conformers, not a subset.
@@ -127,7 +127,7 @@ def test_load_ani1x_group_split_matches_seeded_shuffle_of_sorted_group_names(tmp
     ani1x = _ani1x_module()
     _write_ani1x_many_group_fixture(tmp_path / "ani.h5")
     train, val, test = ani1x.load_ani1x(str(tmp_path / "ani.h5"))
-    # order = G7 G8 G1 G5 G3 G4 G2 G0 | G9 | G6 -> round(10*0.8) = 8 train, round(10*0.1) = 1 val, 1 test.
+    # 10 groups: round(10*0.8) = 8 train, round(10*0.1) = 1 val, 1 test
     train_groups, val_groups, test_groups = (set(g) for g in _groups_per_split((train, val, test)))
     assert train_groups == {7, 8, 1, 5, 3, 4, 2, 0}
     assert val_groups == {9}
@@ -156,7 +156,7 @@ def test_load_ani1x_energy_is_hartree_to_ev_and_forces_are_hartree_per_angstrom_
         for i in range(len(dataset)):
             item = dataset[i]
             k = _sample_k(item)
-            # ANI forces are Hartree/Angstrom, so only the energy factor applies --> no Bohr factor can apply.
+            # forces are Hartree/Angstrom: only the energy factor applies
             close(item["energy"].item(), _energy_hartree(k) * HARTREE_EV, RTOL_F64_ENERGY)
             close(item["forces"].numpy(), np.full(item["forces"].shape, 2.0 * _energy_hartree(k) * HARTREE_EV), RTOL_F32_TWO_STEP)
             assert item["energy"].dtype == torch.float64 and item["forces"].dtype == torch.float32
@@ -184,9 +184,9 @@ def test_load_ani1x_without_forces_key_yields_energy_only_samples(tmp_path):
     ani1x = _ani1x_module()
     _write_ani1x_fixture(tmp_path / "ani.h5")
     train, val, test = ani1x.load_ani1x(str(tmp_path / "ani.h5"), forces_key=None)
-    # NaN forces no longer disqualify a conformer: A keeps 5 (only NaN energy / NaN coords drop), B has 6, C has 2 = 13.
+    # NaN forces keep a conformer (A 5, B 6, C 2 = 13); NaN energy or coords drop it
     assert len(train) + len(val) + len(test) == 13
-    # 3 groups (A:5, B:6, C:2 conformers): round(3*0.8) = 2 train groups, round(3*0.1) = 0 val, 1 test. Seed 0 shuffles the sorted names A,B,C to A,C,B, so train = A + C = 7 and test = B = 6.
+    # 3 groups: round(3*0.8) = 2 train, 0 val, 1 test; seed 0 orders A,C,B, so train = A + C = 7, test = B = 6
     assert (len(train), len(val), len(test)) == (7, 0, 6)
     assert all("forces" not in d[i] for d in (train, val, test) for i in range(len(d)))
 

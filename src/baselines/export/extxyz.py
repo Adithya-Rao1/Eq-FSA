@@ -90,7 +90,7 @@ def format_frame(
 
 
 def write_extxyz(path: str, frames: Iterable[dict]) -> int:
-    # frames: dicts of atomic_numbers, positions, energy (eV), optional forces, tags, charge, cell, pbc, charges. Returns the count.
+    # frames: dicts with atomic_numbers, positions, energy (eV) and optional forces, tags, charge, cell, pbc. Returns the count.
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     count = 0
     with open(path, "w") as f:

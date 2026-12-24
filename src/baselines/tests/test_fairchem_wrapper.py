@@ -35,7 +35,7 @@ def test_pad_cell_keeps_geometry_and_separates_periodic_images():
     np.testing.assert_allclose(b.get_all_distances(), a.get_all_distances(), atol=1e-12)  # rigid translation only
     extent = np.ptp(a.get_positions(), axis=0)
     np.testing.assert_allclose(np.diag(b.cell), extent + 2 * pad, atol=1e-12)
-    # Closest approach between an atom and any periodic image of any atom is >= 2*pad, so with pad = cutoff nothing interacts with an image.
+    # closest atom-to-image distance is >= 2*pad, so with pad = cutoff nothing sees an image
     d = b.get_all_distances(mic=True)
     images = [np.linalg.norm(b.get_positions()[:, None] - b.get_positions()[None] + np.array(s) @ b.cell.array, axis=-1)
               for s in [(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)]]

@@ -1,4 +1,4 @@
-# Exporter CLI: name table, missing-input errors and dispatch to the right exporter with the runbook's arguments (exporters stubbed; real data counts are checked on the box).
+# Exporter CLI: name table, missing-input errors and dispatch with the runbook arguments (exporters stubbed).
 from __future__ import annotations
 
 import sys

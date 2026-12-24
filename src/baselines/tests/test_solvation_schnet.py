@@ -1,4 +1,4 @@
-# SchNet solvation head: invariance, overfit on 8 molecules, resume state, reuse of a trained SchNetPack representation.
+# SchNet solvation head: invariance, overfit, resume state, reuse of a trained representation.
 from __future__ import annotations
 
 import sys

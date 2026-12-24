@@ -36,8 +36,7 @@ def _run(**kw):
 
 
 def test_test_region_errors_match_hand_computation():
-    # test frames 12, 13, 15 A: energy errors 0.25, 0, 0.125 eV -> MAE 0.125 eV = 125 meV
-    # force component errors: frame 13 pred 0.375 vs 0.25 (2 comps x 0.125), frame 15 pred 0 vs 0.125 (2 x 0.125); 18 components -> 0.5/18 eV/A
+    # frames 12, 13, 15 A: energy errors 0.25, 0, 0.125 eV -> MAE 125 meV; force MAE 0.5/18 eV/A
     m = _run().metrics
     assert m["n_test_region"] == 3 and m["n_structures"] == 3
     assert m["energy_mae_meV"] == pytest.approx(125.0, rel=1e-12)
@@ -45,8 +44,7 @@ def test_test_region_errors_match_hand_computation():
 
 
 def test_tail_diagnostics_match_hand_computation():
-    # ref changes by -0.125 - (-0.5) = 0.375 eV from 12 to 15 A, pred by 0 - (-0.25) = 0.25 eV -> asymptote error -125 meV
-    # pred max force is below 1e-3 only at 15 A (the 13 A frame is 0.375); the reference never gets below it
+    # ref changes by 0.375 eV from 12 to 15 A, pred by 0.25 eV: asymptote error -125 meV
     t = _run().metrics["tail"]
     assert t["ref_energy_change_meV"] == pytest.approx(375.0) and t["pred_energy_change_meV"] == pytest.approx(250.0)
     assert t["asymptote_error_meV"] == pytest.approx(-125.0)
@@ -80,7 +78,7 @@ def test_whole_set_when_no_test_range():
 
 
 def test_sn2_reaction_coordinate_hand_values():
-    # frame 0: C at origin, F at 1.5, I at 2.0 -> 1.5 - 2.0 = -0.5; frame 1: I (first halogen) at 3.0, F at 1.5 -> 1.5
+    # frame 0: C at origin, F at 1.5, I at 2.0 -> -0.5; frame 1: I (first halogen) at 3.0, F at 1.5 -> 1.5
     pos = np.zeros((2, 6, 3))
     z = np.array([[6, 1, 1, 1, 9, 53], [53, 6, 1, 1, 1, 9]])
     pos[0, 4, 0], pos[0, 5, 0] = 1.5, -2.0

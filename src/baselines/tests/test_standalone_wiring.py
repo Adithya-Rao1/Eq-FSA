@@ -1,4 +1,4 @@
-# Evaluator support, container definitions and license entries of the standalone baselines; no image is built and nothing is trained.
+# Evaluator support, container definitions and license entries of the standalone baselines.
 from __future__ import annotations
 
 import re

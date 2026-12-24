@@ -1,7 +1,7 @@
 """PaiNN with a reciprocal-space attention add-on after the mixing block of every interaction layer; trains with SchNetPack's native trainer."""
 from __future__ import annotations
 
-# Model-target factory in the SchNetPack config; forward hooks on representation.mixing[i] keep the PaiNN keys.
+# Model-target factory in the SchNetPack config; forward hooks on representation.mixing[i] keep PaiNN keys.
 
 import argparse
 import dataclasses
