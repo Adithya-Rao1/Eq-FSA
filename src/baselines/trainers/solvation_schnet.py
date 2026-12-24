@@ -37,7 +37,7 @@ def load_representation(source: str, build) -> tuple[nn.Module, str]:
 
 
 class SpkExtractor(nn.Module):
-    # Works for any SchNetPack representation that writes `scalar_representation` from atomic numbers and pair vectors.
+    # Works for any SchNetPack representation that writes `scalar_representation`.
     def __init__(self, representation: nn.Module, cutoff: float, description: str):
         super().__init__()
         self.representation, self.cutoff, self.description = representation, cutoff, description

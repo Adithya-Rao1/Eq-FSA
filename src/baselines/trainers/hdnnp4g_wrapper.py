@@ -1,7 +1,6 @@
 from __future__ import annotations
 
-# Native trainer for the 4G-HDNNP (Ko et al. 2021): torch implementation under longrange/standalone, trained with Adam on energies, forces and optional
-# reference atomic charges; resumes from checkpoint_latest.pt (model, optimizer, step) and writes model.pt, TRAIN_DONE and metrics.json.
+# Native trainer for the 4G-HDNNP: Adam on energies, forces and optional charges; resumes from checkpoint_latest.pt.
 
 import argparse
 import json

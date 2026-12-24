@@ -25,6 +25,7 @@ Start with the plan and the commands, then the modules in the order the pipeline
 17. `report.md`: result tables and figures.
 18. `images.md`: container images, versions, digests, licenses.
 19. `eqfsa_requirements.md`, `eqfsa_conformance.md`: what the Eq-FSA model needs to join, and how far it is.
+20. `library_notes.md`: behavior of third-party libraries behind the trainers and classical baselines.
 
 ## Per-document index
 

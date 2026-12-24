@@ -74,7 +74,7 @@ def collate_examples(examples: list[Example]) -> tuple[AtomBatch, AtomBatch, tor
 
 
 def radius_edges(pos: torch.Tensor, batch: torch.Tensor, r_max: float) -> torch.Tensor:
-    # Directed pairs i != j of the same graph closer than r_max, shape [2, n_edges] as (sender, receiver).
+    # Directed pairs i != j of one graph within r_max, shape [2, n_edges] (sender, receiver).
     d = torch.cdist(pos, pos)
     mask = (d < r_max) & (batch[:, None] == batch[None, :]) & ~torch.eye(len(pos), dtype=torch.bool, device=pos.device)
     return mask.nonzero().T.contiguous()
@@ -87,7 +87,7 @@ def pool_atoms(feats: torch.Tensor, batch: torch.Tensor, n_graphs: int, mode: st
 
 
 class SolvationHead(nn.Module):
-    # extractor: nn.Module with attribute out_dim and forward(AtomBatch) -> [n_atoms, out_dim] rotation-invariant features.
+    # extractor: nn.Module with out_dim and forward(AtomBatch) -> [n_atoms, out_dim] invariant features.
     def __init__(self, extractor: nn.Module, cfg: HeadConfig = HeadConfig()):
         super().__init__()
         if cfg.pool not in POOLS:
@@ -229,7 +229,7 @@ def build_examples(solutes: list[str], solvents: list[str], targets: list[float]
 
 
 def load_dataset(name: str, kind: str, seed: int, freesolv_path: str | None = None):
-    # Returns (records, split, solute smiles, solvent smiles, dG in kcal/mol); the split modules own the protocol.
+    # Returns (records, split, solute smiles, solvent smiles, dG in kcal/mol).
     from baselines.datasets import freesolv_splits, solvtum_splits
 
     if name == "freesolv":

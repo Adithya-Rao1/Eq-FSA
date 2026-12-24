@@ -43,7 +43,7 @@ class _ClearContext:
 
 
 class EwaldProduct(nn.Module):
-    # Wraps an EquivariantProductBasisBlock; the update goes to the leading 0e channels, the l > 0 channels are untouched.
+    # Wraps an EquivariantProductBasisBlock; the update goes to the leading 0e channels.
     def __init__(self, product: nn.Module, ewald: EwaldMP, context: _Context):
         super().__init__()
         self.product = product
@@ -72,7 +72,7 @@ class EwaldProduct(nn.Module):
 
 
 def attach_ewald(model: nn.Module, cfg: EwaldMPConfig, periodic: bool = False) -> nn.Module:
-    # periodic: every graph uses the data cell; otherwise every graph is a molecule (MACE batches carry no pbc flags and enlarge the cell of molecules).
+    # periodic: every graph uses the data cell; otherwise every graph is a molecule
     ref = next(model.parameters())
     n_scalar = model.products[0].linear.irreps_out[0].mul
     if str(model.products[0].linear.irreps_out[0].ir) != "0e":

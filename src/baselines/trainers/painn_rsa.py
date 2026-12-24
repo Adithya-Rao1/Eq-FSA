@@ -1,8 +1,7 @@
 """PaiNN with a reciprocal-space attention add-on after the mixing block of every interaction layer; trains with SchNetPack's native trainer."""
 from __future__ import annotations
 
-# Route: model-target factory in the SchNetPack experiment config (as charge_embed does); the add-on rides on forward hooks of
-# representation.mixing[i], so the PaiNN weights keep their keys. The database keeps cell and pbc, unlike the plain wrapper's.
+# Model-target factory in the SchNetPack config; forward hooks on representation.mixing[i] keep the PaiNN keys.
 
 import argparse
 import dataclasses
@@ -30,7 +29,7 @@ class _Context:
 
 
 class _MixingHook:
-    # Picklable forward hook: q <- q + update(q) on the (N,1,F) scalar features returned by a PaiNN mixing block.
+    # Picklable forward hook: q <- q + update(q) on the (N,1,F) scalar features.
     def __init__(self, addon: ReciprocalSpaceAttention, context: _Context):
         self.addon, self.context = addon, context
 
@@ -81,7 +80,7 @@ class RSAConditioned(nn.Module):
 
 
 def build_rsa_nnp(rsa: Mapping | None = None, charge_mode: str = "none", **kwargs) -> nn.Module:
-    # model._target_ in the SchNetPack experiment config; kwargs are those of NeuralNetworkPotential.
+    # model._target_ of the SchNetPack config; kwargs of NeuralNetworkPotential.
     from schnetpack.model import NeuralNetworkPotential
 
     if charge_mode not in sw.CHARGE_MODES:

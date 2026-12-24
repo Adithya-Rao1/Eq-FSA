@@ -1,9 +1,6 @@
 from __future__ import annotations
 
-# fairchem-core 1.2.0:
-#  - non-periodic graphs run through radius_graph in a vacuum cell padded by `pad = cutoff`, so periodic images never interact; the evaluation calculator pads the same way
-#  - per-element reference energies and normalizers are fitted by the trainer from the training set
-#  - avg_num_nodes / avg_degree default to OC20 constants and measured from the training frames here.
+# fairchem-core 1.2.0 wrapper; library behavior notes are in docs/library_notes.md.
 
 import argparse
 import json
@@ -40,7 +37,7 @@ def read_split_record(data_dir: str) -> dict:
 
 
 def pad_cell(atoms, pad: float):
-    # Copy in an orthorhombic vacuum cell padded by `pad`, pbc on; rigid translation only, so translation-invariant models see the identical geometry.
+    # copy in an orthorhombic vacuum cell padded by `pad`, pbc on, rigid translation only
     out = atoms.copy()
     if atoms.pbc.any():
         return out  # periodic frames keep their lattice
@@ -103,7 +100,7 @@ def build_config(
     has_forces, fixed = summary["has_forces"], summary["fixed_composition"]
     a2g = {"r_energy": True, "r_forces": has_forces, "r_edges": False, "r_pbc": True}
     transforms: dict = {"normalizer": {"fit": {"targets": [ENERGY] + ([FORCES] if has_forces else []), "batch_size": batch_size}}}
-    # override_values must always be a dict: fit_normalizers defaults it to None and then evaluates `target in override_values` (1.2.0 bug).
+    # must be a dict: fit_normalizers evaluates `target in override_values`
     transforms["normalizer"]["fit"]["override_values"] = {FORCES: {"mean": 0.0}} if has_forces else {}  # forces: zero mean by symmetry
     if not fixed:
         transforms["element_references"] = {"fit": {"targets": [ENERGY], "batch_size": batch_size}}
@@ -146,7 +143,7 @@ def build_config(
         "evaluation_metrics": {"metrics": metrics, "primary_metric": "forces_mae" if has_forces else "energy_mae"},
         "model": {"name": "hydra", "backbone": backbone, "heads": heads},
         "optim": optim, "logger": "tensorboard",
-        # the library saves test predictions in float16: overflow beyond |65504| eV and ~8 eV resolution near 1e4 eV (evaluation uses the calculator instead)
+        # library test predictions are float16 (overflow beyond 65504 eV); evaluation uses the calculator instead
         "task": {"prediction_dtype": "float32"},
     }
 
@@ -200,7 +197,7 @@ def load_calculator(run_dir: str, device: str = "cpu"):
 
     with open(os.path.join(run_dir, "wrapper.json")) as f:
         meta = json.load(f)
-    # The checkpoint stores a legacy trainer name ("s2ef") that this release's registry rejects, so the trainer is passed explicitly.
+    # the checkpoint names a legacy trainer ("s2ef") this registry rejects, so it is passed explicitly
     inner = OCPCalculator(checkpoint_path=best_checkpoint_path(run_dir), cpu=not device.startswith("cuda"), seed=0,
                           trainer="forces" if meta["has_forces"] else "energy", cutoff=int(np.ceil(meta["cutoff"])))
     pad = meta["cutoff"]

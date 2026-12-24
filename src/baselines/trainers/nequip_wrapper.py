@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-# nequip 0.6.1 / allegro 0.3.0:
-#  - the default builders include StressForceOutput, which needs a cell/virial; this data are non-periodic, so ForceOutput is used;
-#  - the default shift is the per-atom mean energy. That is poor for datasets whose composition varies so using a regression shift
+# nequip 0.6.1 / allegro 0.3.0 wrapper; library behavior notes are in docs/library_notes.md.
 
 import argparse
 import json
