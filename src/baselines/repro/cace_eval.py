@@ -202,9 +202,9 @@ def cace_metrics(checkpoint: str, source: list, recipe: dict, device: str) -> di
     return {"energy_mae_meV_per_atom": 1000 * float(e["mae"]), "force_mae_meV_per_A": 1000 * float(f["mae"])}
 
 
-def metrics_block(model: str, record: dict, test: dict, export_dir: str, config: dict, extra: dict) -> dict:
+def metrics_block(model: str, record: dict, test: dict, export_dir: str, config: dict, extra: dict, device: str = "cpu") -> dict:
     return {"model": model, "dataset": record["dataset"], "split": record["split"], "seed": None, "export_dir": export_dir, "test": test, **extra,
-            "environment": run_environment("cpu"), "provenance": provenance(data_checksum(export_dir, record), config)}
+            "environment": run_environment(device), "provenance": provenance(data_checksum(export_dir, record), config)}
 
 
 def write_json(path: str, data: dict) -> None:
@@ -253,13 +253,13 @@ def main(argv: list[str] | None = None) -> int:
     stored = score(frames, pred["energy"], pred["forces"])
     cross = None if args.skip_cace_metrics else cace_metrics(ckpt, source, recipe, args.device)
     extra["cace_validation_metrics"] = cross
-    write_json(args.out, metrics_block(recipe["model"], record, stored, args.data_dir, {**config, "path": "EvaluateTask"}, extra))
+    write_json(args.out, metrics_block(recipe["model"], record, stored, args.data_dir, {**config, "path": "EvaluateTask"}, extra, args.device))
     print(json.dumps({"stored": {k: stored[k] for k in ("n_structures", "energy_mae_meV_per_atom", "force_mae_meV_per_A")}, "cace_metrics": cross}, indent=1))
     if args.calculator_out:
         inner = CACECalculator(model_path=ckpt, device=args.device, energy_key="CACE_energy", forces_key="CACE_forces", atomic_energies=None)
         calc = WithReferenceEnergies(inner, recipe["e0"])
         via_ase = evaluate_calculator(calc, frames)
-        write_json(args.calculator_out, metrics_block(recipe["model"], record, via_ase, args.data_dir, {**config, "path": "CACECalculator"}, extra))
+        write_json(args.calculator_out, metrics_block(recipe["model"], record, via_ase, args.data_dir, {**config, "path": "CACECalculator"}, extra, args.device))
         print(json.dumps({"calculator": {k: via_ase[k] for k in ("energy_mae_meV_per_atom", "force_mae_meV_per_A")}}, indent=1))
     return 0
 
