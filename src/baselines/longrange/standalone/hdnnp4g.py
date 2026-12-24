@@ -124,7 +124,8 @@ class HDNNP4G(nn.Module):
     @torch.no_grad()
     def fit_reference_energies(self, counts: Tensor, energies: Tensor) -> None:
         """Least-squares per-species energy offsets from composition counts (G,S) and total energies (G,)."""
-        self.e0.copy_(torch.linalg.lstsq(counts.to(self.e0.dtype), energies.to(self.e0.dtype)[:, None]).solution[:, 0])
+        a, b = counts.detach().cpu().to(self.e0.dtype), energies.detach().cpu().to(self.e0.dtype)[:, None]
+        self.e0.copy_(torch.linalg.lstsq(a, b, driver="gelsd").solution[:, 0])  # minimum-norm: gelsy is not unique for rank-deficient counts
 
 
 @register("hdnnp4g")
