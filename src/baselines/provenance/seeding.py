@@ -22,7 +22,7 @@ def set_seed(seed: int, deterministic: bool = True) -> None:
 
 
 def capture_rng_state() -> dict[str, Any]:
-    # numpy's state holds an ndarray, which torch.load(weights_only=True) (the default since torch 2.6) refuses to unpickle, so it is stored as builtin types; np.random.set_state restores the list form bit-exactly.
+    # numpy state stored as builtin types: torch.load(weights_only=True) refuses ndarrays
     algorithm, keys, pos, has_gauss, cached_gaussian = np.random.get_state()
     state: dict[str, Any] = {
         "torch": torch.get_rng_state(),

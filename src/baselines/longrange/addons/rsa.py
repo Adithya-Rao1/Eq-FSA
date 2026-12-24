@@ -27,7 +27,7 @@ class RSAConfig:
 
 
 class _SymEig(torch.autograd.Function):
-    # eigh whose backward zeroes the 1/(w_j - w_i) terms of degenerate pairs instead of returning inf/nan
+    # eigh whose backward zeroes degenerate-pair terms instead of inf/nan
     @staticmethod
     def forward(ctx, a: Tensor):
         w, v = torch.linalg.eigh(a)

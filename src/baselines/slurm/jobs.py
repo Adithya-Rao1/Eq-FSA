@@ -172,7 +172,7 @@ def _expand_base(
     caps_for = lambda family: (caps if caps is not None else CAPS).get(family, NO_CAPS)  # noqa: E731
     jobs: list[Job] = []
 
-    # gpu_partition replaces every GPU partition below (smoke / train / train_large) for clusters whose partitions differ from Burgundy's
+    # replaces every GPU partition below (smoke / train / train_large)
     gpu = lambda kind: gpu_partition or PARTITION[kind]  # noqa: E731
 
     if phase == "phase0_smoke":

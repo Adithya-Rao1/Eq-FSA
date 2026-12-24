@@ -19,8 +19,7 @@ class EwaldMPConfig:
 
 
 class EwaldMP(nn.Module):
-    # Periodic graphs: M_i = (1/V) sum_k Re[exp(ik.x_i) s_k] Phi(|k|), s_k = sum_j h_j exp(-ik.x_j).
-    # Non-periodic graphs: continuum limit, the orientation average of the k-sum, <exp(ik.r)> = sinc(|k| r), M_i = sum_j h_j int d^3k/(2 pi)^3 Phi sinc.
+    # Periodic: M_i = (1/V) sum_k Re[exp(ik.x_i) s_k] Phi(|k|), s_k = sum_j h_j exp(-ik.x_j); molecules: its orientation average (sinc).
     def __init__(self, n_features: int, cfg: EwaldMPConfig = EwaldMPConfig()):
         super().__init__()
         self.n_features = n_features

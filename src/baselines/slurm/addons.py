@@ -23,12 +23,12 @@ SOLVATION_SPECS: dict[str, ModelSpec] = {f"solvation_{b}": ModelSpec(image, SOLV
 SOLVATION_HEAD_MODULES = {"equiformerv2": "equiformer"}  # trainers/solvation_<module>.py
 
 E4_PHASE = "phase4_e4_heads"
-E4_PRIORITY = 60  # queue priority base: after exports, tuning and classical, before every E1 training family (100 and up)
+E4_PRIORITY = 60  # queue priority: after exports, tuning and classical, before E1 (100+)
 PHASES = {E4_PHASE: "fine-tune every baseline backbone with a pooled readout head on solvation free energy (FreeSolv, Solv@TUM, combined)"}
 E4_SPLITS: dict[str, tuple[str, ...]] = {"freesolv": ("random", "scaffold"), "solvtum": ("random", "solute", "solvent"),
                                          "combined": ("random", "solute", "solvent")}
 
-# Placeholder resource classes until a timed run: heads are small (a few thousand molecules), add-ons cost about their base model.
+# Placeholder resource classes until a timed run.
 SOLVATION_RESOURCES = {"cpus_per_task": 4, "mem": "32G", "gpus": 1}
 
 

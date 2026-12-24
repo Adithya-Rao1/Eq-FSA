@@ -71,7 +71,7 @@ def format_frame(
         if charges.shape != (n_atoms,):
             raise ValueError(f"charges must have shape ({n_atoms},), got {charges.shape}")
         properties += f":{CHARGES_KEY}:R:1"
-    # repr() of a Python float round-trips float64 exactly; fixed-point formatting would drop digits on ~1e4 eV totals.
+    # repr() round-trips float64 exactly; fixed-point would drop digits on ~1e4 eV totals
     lattice, pbc_flags = _lattice_and_pbc(cell, pbc)
     header = f'{lattice}Properties={properties} {ENERGY_KEY}={float(energy)!r} pbc="{pbc_flags}"'
     if charge is not None:
@@ -90,7 +90,7 @@ def format_frame(
 
 
 def write_extxyz(path: str, frames: Iterable[dict]) -> int:
-    # frames: dicts with atomic_numbers, positions, energy (eV), optional forces (eV/A), tags, total charge (e), cell (rows = lattice vectors, A), pbc and per-atom reference charges (e). Returns the number written.
+    # frames: dicts of atomic_numbers, positions, energy (eV), optional forces, tags, charge, cell, pbc, charges. Returns the count.
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     count = 0
     with open(path, "w") as f:

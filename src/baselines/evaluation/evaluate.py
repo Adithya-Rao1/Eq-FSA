@@ -18,7 +18,7 @@ def _rms(x: np.ndarray) -> float:
 
 
 def predict(calculator, frames: Sequence) -> dict:
-    # Runs the calculator on a copy of every frame, so the reference data on the inputs is never overwritten.
+    # runs on a copy of every frame; the inputs keep their reference data
     energies, forces = [], []
     for ref in frames:
         atoms = ref.copy()
@@ -54,8 +54,7 @@ def _relative_errors(err: np.ndarray, frames: Sequence, group_key: str | None) -
 def score(
     frames: Sequence, pred_energy: np.ndarray, pred_forces: Sequence[np.ndarray] | None, relative: bool = False, group_key: str | None = None,
 ) -> dict:
-    # relative=True also reports energy errors after removing the best constant offset (see _relative_errors).
-    # This is the correct comparison for a classical force field, whose absolute energies reference a different zero than the DFT references.
+    # relative=True also reports energy errors after removing the best constant offset (for classical force fields).
     if len(frames) == 0:
         raise ValueError("cannot score an empty test set")
     ref_e = np.array([a.info[ENERGY_KEY] for a in frames], dtype=np.float64)

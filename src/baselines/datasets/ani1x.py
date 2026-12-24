@@ -1,6 +1,4 @@
-# ANI-1x / ANI-1ccx loader. Smith et al., J. Chem. Phys. 148, 241733 (2018) (ANI-1x) / Sci. Data 7, 134 (2020) (ANI-1ccx).
-# Split is by HDF5 group (= chemical formula)
-# Every conformer of a molecule lands on one side and sequence-aware models cannot leak across splits --> whole formulas held out for stricter OOD testing
+# ANI-1x / ANI-1ccx loader; split by HDF5 group (chemical formula), so no formula straddles train and test.
 from __future__ import annotations
 
 import os
@@ -92,7 +90,7 @@ def load_ani1x(
         positions = torch.from_numpy(coords).float()  # already Angstrom
 
         if force_hartree_ang is not None:
-            # ANI's native force units are Hartree and Angstrom (not Bohr) --> Pre-scale by BOHR_TO_ANGSTROM here so division in bohr_to_angstrom cancels
+            # native forces are Hartree/Angstrom; pre-scaled so the bohr division cancels
             forces_raw = torch.from_numpy(force_hartree_ang).float() * BOHR_TO_ANGSTROM
         else:
             forces_raw = torch.zeros_like(positions)
