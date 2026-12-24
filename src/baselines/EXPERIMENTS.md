@@ -186,7 +186,7 @@ Decided (2026-12-23 unless stated):
 Still open:
 1. Caps for MD22 and SPICE (provisional in `config/caps.yaml`); the cost of scoring the capped test sets is unmeasured.
 2. Hyperparameters and epoch counts per family (set by the tuning phase of `RUNBOOK_LONGRANGE.md` section 8); the G1 "published recipe" is not coded.
-3. Gate tolerances other than G3 eval, G4 and G6 GAFF are proposals (G1 15% with a 1 meV floor, G2 25%, G3 retrain 25%, G5 50%, G6 GNN band 0.6 to 2.0 kcal/mol, G7 5%); unverified references (G2 NequIP, all of G5, the G6 GNN band) are reported, not blocking.
+3. Gate tolerances other than G3 eval, G4 and G6 GAFF are proposals (G1 15% with a 1 meV floor, G2 25%, G3 retrain 25%, G5 50%, G6 GNN band 0.6 to 2.0 kcal/mol, G7 5%); all gate references are now verified in the papers (2026-12-24), so the gates compare instead of refusing.
 4. Whether the ORCA 6 license exists (COSMO-RS and xtb stay deferred until then).
 5. Licenses not yet verified: MD22, rMD17, the SPICE data record, fairchem, RSA paper text.
 6. E3 and E5 are deferred (E3 is registered with 480 tasks, E5 has none).

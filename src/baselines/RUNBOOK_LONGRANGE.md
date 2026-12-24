@@ -683,7 +683,7 @@ python3 -m baselines.repro.gate G1 --run-dir $S/runs/phase2_train_calibration/pa
 ```
 Expected: exit 0 with the test energy MAE next to 14 meV (SchNet) and 5.85 meV (PaiNN); the export has 110,000 / 10,000 / 10,831 molecules (check `split.json`). A miss is exit 4: read the possible reasons (epochs and schedule below the paper's, three-split averaging, our split) before anything else.
 
-### G2: MACE and NequIP on rMD17 aspirin (reference: MACE 2.2 meV and 6.6 meV/A verified; NequIP 2.3 and 8.2 unverified, so the NequIP gate is REFUSED and does not block)
+### G2: MACE and NequIP on rMD17 aspirin (reference: MACE 2.2 meV and 6.6 meV/A, NequIP 2.3 meV and 8.2 meV/A, all verified)
 ```bash
 python3 -m baselines.slurm.campaign --phase phase2_train_calibration --datasets rmd17 --pilot --models mace nequip --epochs EP $COMMON
 ```
@@ -696,7 +696,7 @@ python3 -m baselines.repro.gate G2 --run-dir $S/runs/phase2_train_calibration/ma
 ```bash
 python3 -m baselines.repro.gate G2 --run-dir $S/runs/phase2_train_calibration/mace_rmd17-aspirin_rmd17_split_0_val50_s0 --reference-id G2-mace-rmd17-aspirin-force --out $S/gates/G2_mace_force.json
 ```
-Expected: energy MAE near 2.2 meV and force MAE near 6.6 meV/A (950 train, 50 validation, `rmd17_split_0_val50`). Run the NequIP command as well, with `--reference-id G2-nequip-rmd17-aspirin-energy`: expect exit 3 and `reference unverified: comparison skipped`; **REPORT** it (not blocking).
+Expected: energy MAE near 2.2 meV and force MAE near 6.6 meV/A (950 train, 50 validation, `rmd17_split_0_val50`). Run the NequIP command as well, with `--reference-id G2-nequip-rmd17-aspirin-energy` (and `-force`): expect energy MAE near 2.3 meV and force MAE near 8.2 meV/A; **REPORT** the verdict and the measured values.
 
 ### G3: LES against the shipped cace-lr-fit checkpoints (needs the CACE code, not one of our images)
 Reference: the shipped `best_model.pth` evaluated by us, then a retrain with their script. Requires CC BY-NC code: academic use only (section 3.0). The gate itself exists (`--reference-metrics STORED --mode eval|retrain`); what is missing is the evaluation of the shipped checkpoint (gap 4), so there is nothing to compare yet.
@@ -749,7 +749,7 @@ python3 -m baselines.repro.gate G4 --run-dir $S/gates/G4/nacl_liquid_mlab_80_10_
 ```
 Expected: exit 0 with `LR` below `SR` force MAE in both reports. If LR is not below SR the exit is 4 (DEVIATES): read the possible reasons; it does not remove RSA from E2. The NaCl test set has 102 frames, so its force MAE carries a sampling noise of several percent. RSA's own values (NaCl SR 175.1 and LR 141.9 meV/A) are in `references.yaml` for context only.
 
-### G5: 4G-HDNNP on the Ko et al. set (apples to oranges; the references are unverified, so the gate is REFUSED and does not block)
+### G5: 4G-HDNNP on the Ko et al. set (apples to oranges; the references are verified but are errors on DFT-optimized structures)
 Needs `ko_c10_random_90_10` (section 5.2). The paper's errors are on DFT-optimized structures; ours are on a random 90/10 split of all frames, so a number far from the paper is not a failure: the experiment runs as our own, applied to this domain. The launcher passes `--device cuda` for queue runs (job class: 1 GPU, 8 CPUs, 32 GB, two days; all placeholders). A direct run passes it itself. The walltime of the GPU run is not measured: time this one run before queueing E2e (open item 8).
 ```bash
 srun -p $GPU_PART --gres=gpu:1 -c 8 --mem 32G -t 2-00:00:00 $SING $S/mlip-mpnn.sif python3 -m baselines.trainers.hdnnp4g_wrapper --data-dir $S/exports/ko_c10_random_90_10 --run-dir $S/gates/G5/hdnnp4g_c10_s0 --seed 0 --epochs EP --device cuda
@@ -760,10 +760,10 @@ $SING $S/mlip-mpnn.sif python3 -m baselines.evaluation.run_eval --model hdnnp4g 
 ```bash
 python3 -m baselines.repro.gate G5 --run-dir $S/gates/G5/hdnnp4g_c10_s0 --out $S/gates/G5_c10.json
 ```
-Expected: `TRAIN_DONE` in the run directory and a `metrics.json` with test energy, force and charge errors per charge (`energy_mae_meV_by_charge` and `force_mae_meV_per_A_by_charge`, keys `+0` for C10H2 and `+1` for C10H3+); the gate checks the four reference entries (energy and force, two charge states) and prints exit 3 until the references are verified. **REPORT** the four measured values next to 0.463 meV/atom and 0.032 eV/A (C10H2), 0.176 meV/atom and 0.042 eV/A (C10H3+). `ko_ag3_random_90_10` has no reference: do not run a G5 gate on it (the gate answers `match no G5 reference`, a blocking refusal).
+Expected: `TRAIN_DONE` in the run directory and a `metrics.json` with test energy, force and charge errors per charge (`energy_mae_meV_by_charge` and `force_mae_meV_per_A_by_charge`, keys `+0` for C10H2 and `+1` for C10H3+); the gate checks the four reference entries (energy and force, two charge states) and prints exit 0 or 4 against the paper's Table 1 values. **REPORT** the four measured values next to 0.463 meV/atom and 0.032 eV/A (C10H2), 0.176 meV/atom and 0.042 eV/A (C10H3+). `ko_ag3_random_90_10` has no reference: do not run a G5 gate on it (the gate answers `match no G5 reference`, a blocking refusal).
 
 ### G6: FreeSolv GAFF column recomputed, and one GNN under the MoleculeNet random split
-Needs section 3.7. The GAFF numbers are recomputed from the file (no literature value); the GNN band is a proposal and its reference is unverified. The E4 run model names are `solvation_schnet`, `solvation_painn`, `solvation_nequip`, `solvation_allegro`, `solvation_mace` and `solvation_equiformerv2`.
+Needs section 3.7. The GAFF numbers are recomputed from the file (no literature value); the GNN band is a proposal; MoleculeNet Table 8 (verified) gives random-split GNN test RMSE of 1.15 to 1.63 kcal/mol. The E4 run model names are `solvation_schnet`, `solvation_painn`, `solvation_nequip`, `solvation_allegro`, `solvation_mace` and `solvation_equiformerv2`.
 ```bash
 python3 -m baselines.slurm.campaign --phase phase4_e4_heads --models solvation_schnet --datasets freesolv --seeds 0 --epochs EP $COMMON
 ```
@@ -1101,7 +1101,7 @@ Save for any report: the last 60 lines of the log, the queue `status` line of se
 | 1 | Hyperparameters, epochs and loss weights are placeholders (`--epochs` defaults to 1; the E2 and E4 settings were never tuned) | Adithya | after section 8; send `EP` per family |
 | 2 | The six images are built and verified on the test box (`docs/images.md`), not on this cluster; `mlip-lorem` needs a CUDA 13 driver | collaborator | section 2; **REPORT** the driver line and each build result |
 | 3 | G1 "published recipe" (epochs, schedule, batch size for SchNet and PaiNN on QM9) is not coded; the wrappers run placeholder defaults | Adithya | give the recipe or accept the defaults for the gate |
-| 4 | Gate tolerances are proposals (section 7), not decisions; unverified references cannot gate (G2 NequIP, all of G5, G6 GNN band: reported, not blocking); G3 is blocked on gap 4 | Adithya | read the numbers the gates print, confirm or change the tolerances (`--tolerances`) |
+| 4 | Gate tolerances are proposals (section 7), not decisions; every reference a gate uses is verified (2026-12-24); only the G5 later-papers placeholder is not, and no gate reads it; G3 is blocked on gap 4 | Adithya | read the numbers the gates print, confirm or change the tolerances (`--tolerances`) |
 | 5 | Closed: gate runner merged; the document uses its interface (`--run-dir`, `--reference-id`, `--out`, `--selftest`; G4 takes the folder with `sr/` and `lr/`) | | |
 | 6 | Closed: G7 threshold is 5% (proposed, from measured rerun noise) and the 12 reference files are in `repro/g7_baselines/` | | |
 | 7 | Image digest: queue and sbatch jobs now bind `<image>.sif.sha256` to `/opt/image_digest.txt`, but this was never seen in a real container; until then `provenance.image_digest` may still be empty or `UNVERIFIED-BUILD` | collaborator | section 9.1: check the digest after the first real run |
@@ -1164,9 +1164,9 @@ Save for any report: the last 60 lines of the log, the queue `status` line of se
 | 6 | safety test for add-ons and standalone models | no | |
 | 7 | `gate --selftest`, `--show-tolerances` | yes | `selftest: PASS (0 unexpected verdicts)` |
 | 7 | G4 with `--run-dir` holding `sr/` and `lr/` | partially | fixture runs written with the selftest helper: LR below SR exit 0 (PASS); LR above SR exit 4 (DEVIATES); no real G4 training this session (earlier session trained and evaluated both on 20% of random charges) |
-| 7 | G5 gate on a fixture `ko_c10` run | partially | exit 3 `reference unverified`, `blocks_production` false; four reference entries listed; `--tolerances` file marks the source `user`; `ko_ag3` fixture answers `match no G5 reference`; `hdnnp4g_wrapper --device cuda --dry-run` printed the configuration; no timed GPU run |
+| 7 | G5 gate on a fixture `ko_c10` run | partially | four reference entries listed (exit 3 `reference unverified` while they were unverified, `blocks_production` false); `--tolerances` file marks the source `user`; `ko_ag3` fixture answers `match no G5 reference`; `hdnnp4g_wrapper --device cuda --dry-run` printed the configuration; no timed GPU run |
 | 7 | G6 GAFF with the real `database.txt` and `--freesolv-file` | yes | PASS, exit 0; with a fixture run lacking `gaff_column_test` the answer is a refusal |
-| 7 | G6 GNN on a fixture `solvation_schnet` run | partially | exit 3 (band unverified) |
+| 7 | G6 GNN on a fixture `solvation_schnet` run | partially | exit 3 while the band was unverified; now verified |
 | 7 | G1, G2, G3 and G7 gate commands | partially | each gate id is covered by the selftest; no real run was gated; G3 cannot run (gap 4) |
 | 7 | G5 training and evaluation (4G-HDNNP, Ko C10, 2% of the training set, 1 epoch, CPU) | yes | earlier session: train 431 s and evaluation 37 s, exit 0; a full epoch on the 8,115 frames was not finished; the GPU path was not timed |
 | 7 | G4 training and evaluation commands (MACE and MACE-RSA, random charges) | yes | earlier session: 1 epoch on 20% of the training set, batch size 4, 2 layers: SR run 65 s and LR run 74 s plus evaluations |

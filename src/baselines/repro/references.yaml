@@ -42,10 +42,10 @@ gates:
         unit: meV
         source:
           paper: "Batatia et al., MACE: Higher order equivariant message passing neural networks for fast and accurate force fields, NeurIPS 2022"
-          table: "Table 1 (rMD17, trained on 950 configurations, validated on 50)"
+          table: "Table 1, Aspirin row, MACE column (caption: errors of different models trained on 950 configurations and validated on 50)"
           link: https://arxiv.org/abs/2206.07697
         verified: true
-        notes: "Read in arXiv PDF."
+        notes: "Re-read in arXiv v2 (26 Jan 2023): MACE aspirin E 2.2 meV, F 6.6 meV/A. Metric is the mean absolute error on the rMD17 test configurations (E in meV, F in meV/A), not RMSE."
       - id: G2-mace-rmd17-aspirin-force
         model: MACE
         dataset: rMD17 aspirin, 950 train and 50 validation
@@ -54,10 +54,10 @@ gates:
         unit: meV/Angstrom
         source:
           paper: "Batatia et al., MACE, NeurIPS 2022"
-          table: "Table 1"
+          table: "Table 1, Aspirin row, MACE column"
           link: https://arxiv.org/abs/2206.07697
         verified: true
-        notes: "Read in arXiv PDF."
+        notes: "Re-read in arXiv v2: F 6.6 meV/A (MAE). Same table as the energy entry."
       - id: G2-nequip-rmd17-aspirin-energy
         model: NequIP
         dataset: rMD17 aspirin, 950 train and 50 validation
@@ -65,11 +65,11 @@ gates:
         value: 2.3
         unit: meV
         source:
-          paper: "Batatia et al., MACE, NeurIPS 2022 (NequIP column); original: Batzner et al., Nat. Commun. 13, 2453 (2022)"
-          table: "MACE Table 1, NequIP column"
-          link: https://arxiv.org/abs/2206.07697
-        verified: false
-        notes: "Read only as a column in the MACE table, not in the NequIP paper. A human must check the NequIP paper or its rMD17 supplement for the same number and the training recipe."
+          paper: "Batzner et al., E(3)-equivariant graph neural networks for data-efficient and accurate interatomic potentials, Nat. Commun. 13, 2453 (2022)"
+          table: "Table 2, Aspirin row, NequIP (l = 3) column (caption: Energy and Force MAE for molecules on the revised MD-17 data set, in meV and meV/A, a training budget of 1000 reference configurations)"
+          link: https://doi.org/10.1038/s41467-022-29939-5
+        verified: true
+        notes: "Read in the published article (nature.com table 2): energy 2.3 meV. Methods: 950 configurations for training and 50 for validation, sampled uniformly from the full data set, test error on all remaining configurations. The MACE paper's Table 1 NequIP column prints the same 2.3."
       - id: G2-nequip-rmd17-aspirin-force
         model: NequIP
         dataset: rMD17 aspirin, 950 train and 50 validation
@@ -77,11 +77,11 @@ gates:
         value: 8.2
         unit: meV/Angstrom
         source:
-          paper: "Batatia et al., MACE, NeurIPS 2022 (NequIP column); original: Batzner et al., Nat. Commun. 13, 2453 (2022)"
-          table: "MACE Table 1, NequIP column"
-          link: https://arxiv.org/abs/2206.07697
-        verified: false
-        notes: "Same as the NequIP energy entry: secondary source only."
+          paper: "Batzner et al., Nat. Commun. 13, 2453 (2022)"
+          table: "Table 2, Aspirin row, NequIP (l = 3) column"
+          link: https://doi.org/10.1038/s41467-022-29939-5
+        verified: true
+        notes: "Read in the published article: forces 8.2 meV/A (force-component MAE); the MACE paper's Table 1 prints the same 8.2. The arXiv v3 preprint (2101.03164) prints 8.5 for this cell, so use the published value. Methods: 5 interaction blocks, learning rate 0.01, batch size 5."
 
   G3:
     description: LES on the cace-lr-fit dimer and NaCl-cluster fits, shipped checkpoint then retrain
@@ -190,10 +190,10 @@ gates:
         unit: meV/atom
         source: &ko
           paper: "Ko, Finkler, Goedecker, Behler, A fourth-generation high-dimensional neural network potential with accurate electrostatics including non-local charge transfer, Nat. Commun. 12, 398 (2021)"
-          table: "Table I of arXiv v1 (14 Sep 2020), the preprint of the same paper"
-          link: https://arxiv.org/abs/2009.06484
-        verified: false
-        notes: "Read in the arXiv v1 preprint, not in the published Nat. Commun. version (nature.com and PMC refused automated access). A human must compare this value with the published Table 1."
+          table: "Table 1 (4G-HDNNP rows; caption: Energy error (meV/atom) and mean errors of the atomic charges (10^-3 e) and forces (eV/A) of C10H2 and C10H3+ with respect to DFT ... for the DFT-optimized structures)"
+          link: https://doi.org/10.1038/s41467-020-20427-2
+        verified: true
+        notes: "Read in the published article (CC BY 4.0, pdf of 12:398). The paper does not say whether the energy and force errors are MAE or RMSE, and they are for the DFT-optimized structures only, not a test set. For context, Supplementary Table 1 gives the 4G test RMSE over the whole C10H2/C10H3+ data set (984 test structures): energy 1.194 meV/atom, forces 78.00 meV/A."
       - id: G5-c10h2-4g-force
         model: 4G-HDNNP
         dataset: C10H2 (DFT-optimized structures)
@@ -201,8 +201,8 @@ gates:
         value: 0.032
         unit: eV/Angstrom
         source: *ko
-        verified: false
-        notes: "Same caveat as G5-c10h2-4g-energy."
+        verified: true
+        notes: "Table 1, 4G-HDNNP row of C10H2, forces column. Same caveats as G5-c10h2-4g-energy."
       - id: G5-c10h3p-4g-energy
         model: 4G-HDNNP
         dataset: C10H3+ (DFT-optimized structures)
@@ -210,8 +210,8 @@ gates:
         value: 0.176
         unit: meV/atom
         source: *ko
-        verified: false
-        notes: "Same caveat."
+        verified: true
+        notes: "Table 1, 4G-HDNNP row of C10H3+, energy column."
       - id: G5-c10h3p-4g-force
         model: 4G-HDNNP
         dataset: C10H3+ (DFT-optimized structures)
@@ -219,8 +219,8 @@ gates:
         value: 0.042
         unit: eV/Angstrom
         source: *ko
-        verified: false
-        notes: "Same caveat. The Ag3, Na8Cl8+ and Au2-MgO errors are in the text and figures of the paper and were not transcribed; the preprint text quotes Ag3- 1.166 and Ag3+ 0.320 meV/atom for the 4G model but has a unit typo for the 2G numbers, so check the published version."
+        verified: true
+        notes: "Table 1, 4G-HDNNP row of C10H3+, forces column. Not gated, context from the Supplementary Information (test RMSE over the whole data set, 4G): Ag3+/- 1.323 meV/atom and 31.69 meV/A (1083 test structures); Na8/9Cl8+ 0.481 meV/atom and 32.78 meV/A (507); Au2-MgO 0.219 meV/atom and 66.00 meV/A (532). Main text for Ag3: 4G energy errors 1.166 meV/atom (Ag3-) and 0.320 meV/atom (Ag3+); the 2G numbers in the same sentence carry a unit typo (eV/atom)."
       - id: G5-later-papers
         model: 4G-HDNNP
         dataset: Ko et al. set
@@ -233,7 +233,7 @@ gates:
           table: "not read"
           link: https://arxiv.org/abs/2305.10692
         verified: false
-        notes: "Placeholder. Link is a candidate (electrostatic embedding follow-up) that was seen in a search but not read. A human must name the two papers and read their tables if they are to be used."
+        notes: "Placeholder, no gate uses it. The PLAN_WAVES text does not name the two papers, so they cannot be read; the Ko et al. paper and its Supplementary Information already give the reference numbers above."
 
   G6:
     description: FreeSolv bundled GAFF recomputed from the file, and one standard GNN under the MoleculeNet random split
@@ -256,14 +256,14 @@ gates:
         dataset: FreeSolv, random 80/10/10 split
         quantity: test RMSE band
         value: null
-        value_kind: band_to_be_set
+        value_kind: band
         unit: kcal/mol
         source:
           paper: "Wu et al., MoleculeNet: a benchmark for molecular machine learning, Chem. Sci. 9, 513 (2018)"
-          table: "not read in this task"
+          table: "Table 8 (appendix), FreeSolv rows, Test column; Table of datasets: FreeSolv, 642 compounds, recommended split Random, metric RMSE"
           link: https://arxiv.org/abs/1703.00564
-        verified: false
-        notes: "EXPERIMENTS.md says the random split is the MoleculeNet recommendation and that FreeSolv experimental uncertainty is about 0.6 kcal/mol; neither was re-read here. A human must read MoleculeNet's FreeSolv table and the noise-floor source before the band is set."
+        verified: true
+        notes: "Read in arXiv v3 (26 Oct 2018). All datasets are split 80/10/10; test RMSE is the mean +/- std of three runs with different seeds. Graph models on the random split: GC 1.40 +/- 0.16, DAG 1.63 +/- 0.18, Weave 1.22 +/- 0.28, MPNN 1.15 +/- 0.12; non-graph models RF 2.03, Multitask 1.87, XGBoost 1.74, KRR 2.11. Table 8 prints no unit; the text quotes FreeSolv errors in kcal/mol. The band 0.6 to 2.0 is our proposal (tolerances.py), not a published interval: the published graph-model means (1.15 to 1.63) lie inside it. Noise floor: in FreeSolv v0.52 database.txt the experimental uncertainty column has mean 0.57, median 0.60 and RMS 0.64 kcal/mol, but 459 of 642 rows are exactly 0.60 and the file notes say the value is a default assigned where the uncertainty was not available, so 0.6 is a placeholder, not a measured floor."
 
 licenses:
   cace-lr-fit:
