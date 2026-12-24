@@ -6,8 +6,6 @@ From: python:3.12-slim-bookworm
 %post
     set -eu
 
-    apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev && rm -rf /var/lib/apt/lists/*
-
     pip install --no-cache-dir \
         torch==2.14.1 \
         numpy==2.5.5 \
