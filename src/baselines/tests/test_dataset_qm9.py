@@ -83,7 +83,7 @@ def test_parse_qm9_molecule_file_handles_fortran_style_star_caret_exponents(tmp_
     assert torch.equal(mol.positions, torch.tensor([[1.5e-5, -2.0e-6, 325.0], [-0.1, 0.0, 7.0]], dtype=torch.float32))
 
 
-def test_parse_qm9_molecule_file_reads_u0_not_neighbouring_columns(tmp_path):
+def test_parse_qm9_molecule_file_reads_u0_not_neighboring_columns(tmp_path):
     path = tmp_path / "mol.xyz"
     # U, H, G, Cv deliberately differ wildly from U0.
     _write_qm9_xyz(path, [("H", ("0", "0", "0"))], "-0.5", extra_props=["-111.0", "-222.0", "-333.0", "444.0"])

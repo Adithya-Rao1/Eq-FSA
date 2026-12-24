@@ -19,7 +19,7 @@ from baselines.provenance import env_manifest
 from baselines.tests.env_manifest_fixtures import EXPECTED_KEYS, EXPECTED_SLURM_KEYS, FAKE_COMMIT, fake_run_factory
 
 
-def test_collect_returns_json_serialisable_dict_with_expected_keys(monkeypatch):
+def test_collect_returns_json_serializable_dict_with_expected_keys(monkeypatch):
     monkeypatch.setattr(env_manifest, "_run", fake_run_factory({
         "rev-parse": FAKE_COMMIT, "status": "", "nvidia-smi": "550.54.15", "pip": "numpy==1.26.4\ntorch==2.3.0",
     }))

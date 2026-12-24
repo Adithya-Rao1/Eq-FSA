@@ -64,7 +64,7 @@ def test_database_matches_exported_files(tmp_path, monkeypatch):
 
     data, s = _summary(tmp_path, monkeypatch)
     assert s["has_forces"] and s["counts"] == {"train": 9, "val": 3, "test": 3}
-    assert s["avg_num_nodes"] == 3.0 and 0 < s["avg_degree"] <= 2.0  # 3 atoms: at most 2 neighbours each
+    assert s["avg_num_nodes"] == 3.0 and 0 < s["avg_degree"] <= 2.0  # 3 atoms: at most 2 neighbors each
     ref = read_extxyz(os.path.join(data, "test.xyz"))[1]
     row = list(ase.db.connect(s["paths"]["test"]).select())[1]
     atoms = row.toatoms(add_additional_information=False)

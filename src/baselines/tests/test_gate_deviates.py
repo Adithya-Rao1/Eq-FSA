@@ -1,4 +1,4 @@
-# DEVIATES verdict: exit code, possible_reasons, comparability classes, G4 run layouts, checks that stay FAIL.
+# DEVIATES verdict: exit code, possible_reasons, comparability classes, G4 layouts, checks that stay FAIL.
 from __future__ import annotations
 
 import json

@@ -32,7 +32,7 @@ def batch(seed: int = 0):
 
 
 def teacher_frames(n: int = 8, seed: int = 0, teacher_seed: int = 7):
-    """Frames labelled by a random teacher 4G-HDNNP: energies, forces and charges are exactly representable."""
+    """Frames labeled by a random teacher 4G-HDNNP: energies, forces and charges are exactly representable."""
     teacher = small_model(teacher_seed)
     g = np.random.default_rng(seed)
     frames = []
@@ -53,7 +53,7 @@ def teacher_frames(n: int = 8, seed: int = 0, teacher_seed: int = 7):
 
 
 def write_export(root, n=(6, 2, 2), seed=0):
-    """Tiny export directory (train/val/test extxyz with per-atom REF_charges, split.json) labelled by a teacher model."""
+    """Tiny export directory (train/val/test extxyz with per-atom REF_charges, split.json) labeled by a teacher model."""
     import json
 
     from ase import Atoms

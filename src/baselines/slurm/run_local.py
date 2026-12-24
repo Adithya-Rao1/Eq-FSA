@@ -16,7 +16,7 @@ from baselines.slurm.campaign import Job, job_commands, job_layout
 from baselines.slurm.launch import q
 
 GPU_JOB_TYPES = ("smoke_test", "train")  # these get --nv; export, classical and protocol-group jobs are CPU only
-# Sidecar looked up when the task runs; without it an empty file is bound so provenance.image_digest is empty.
+# Digest sidecar read when the task runs; without it an empty file is bound.
 DIGEST_BIND_LINES = (
     'DIGEST="$IMAGE.sha256"',
     'if [[ -r "$DIGEST" ]]; then BINDS+=(--bind "$DIGEST:/opt/image_digest.txt:ro")',

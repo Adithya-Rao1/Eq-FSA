@@ -25,9 +25,7 @@ needs_cuda = pytest.mark.skipif(not torch.cuda.is_available(), reason="no CUDA d
 SRC = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 QUIET = lambda *_: None  # noqa: E731
 
-# GPU noise <= 8e-16 after 12 Adam steps (atomics order); a wrong restart moves parameters ~1e-3, so 1e-13 separates
-
-def _trained(frames, device, epochs, run_dir, init_seed=3, **kw):
+# GPU noise <= 8e-16 after 12 Adam steps; a wrong restart moves parameters ~1e-3, so 1e-13 separates
     model = small_model(init_seed).to(device)
     train(model, frames, [], run_dir, TrainConfig(epochs=epochs, batch_size=3, lr=5e-3, seed=0, **kw), log=QUIET)
     return model

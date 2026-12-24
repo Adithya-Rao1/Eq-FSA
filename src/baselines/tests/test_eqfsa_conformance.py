@@ -188,7 +188,7 @@ def test_batch_independence_and_padding_length(a64):
 
 
 def test_smiles_derived_inputs_are_outside_the_contract(a64):
-    # the model needs RDKit descriptors and a bond graph the contract Batch lacks; the adapter uses the no-SMILES fallback
+    # the model needs RDKit descriptors and a bond graph the contract Batch lacks; no-SMILES fallback
     b = conformance.make_test_batch()
     p = a64.padded_inputs(b)
     args = list(a64.stage1_args(b, p["x"], p))
