@@ -88,7 +88,7 @@ gates:
     references:
       - id: G3-les-shipped-checkpoints
         model: LES (CACE)
-        dataset: cace-lr-fit fit-4hdnnp-NaCl and charged-dimer folders
+        dataset: cace-lr-fit fit-4hdnnp-NaCl, carbon-chain, Au2-MgO-Al and fit-lode dimer folders
         quantity: test energy and force MAE of the shipped best_model.pth
         value: null
         value_kind: computed

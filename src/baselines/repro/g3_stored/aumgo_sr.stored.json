@@ -1,0 +1,54 @@
+{
+ "model": "cace_sr",
+ "dataset": "ko_aumgo",
+ "split": "random_90_10",
+ "seed": null,
+ "export_dir": "$HOME/scratch/exports/ko_aumgo",
+ "test": {
+  "n_structures": 500,
+  "energy_mae_meV": 237.17874758364633,
+  "energy_rmse_meV": 246.9208819997578,
+  "energy_mae_meV_per_atom": 2.156170432578603,
+  "energy_rmse_meV_per_atom": 2.244735290906889,
+  "force_mae_meV_per_A": 35.10740801276205,
+  "force_rmse_meV_per_A": 59.39000530089117,
+  "n_force_components": 165000
+ },
+ "held_out": {
+  "n_train_source": 4500,
+  "n_held_out": 500,
+  "held_out_in_export_split": {
+   "train": 404,
+   "test": 51,
+   "val": 45
+  },
+  "held_out_rule": "validation part of the shipped fit (valid_fraction=0.1, seed=1)"
+ },
+ "cace_validation_metrics": null,
+ "environment": {
+  "host": "box",
+  "device": "cuda",
+  "versions": {
+   "torch": "2.5.0+cu124",
+   "ase": "3.22.1"
+  },
+  "gpu": "NVIDIA A100-SXM4-40GB"
+ },
+ "provenance": {
+  "git_sha": "7b64768cd1201aa1b12ed27d700835780586bcdc",
+  "git_dirty": false,
+  "image_digest": null,
+  "data_checksum": "f992ead532c2f4ab49c65154ab5ab0a3dbf1b4d655988b7886f62e6ffea41659",
+  "config": {
+   "checkpoint": "fit-4hdnnp-Au2-MgO-Al/sr/best_model.pth",
+   "checkpoint_sha256": "3dee544c3b62ce6116b5cf263095276653fc042a81336fb2de3b1687200c11eb",
+   "cace_commit": "f6f6afde572f3ea6749a023f8722b666ad43fd06",
+   "cace_dirty": false,
+   "cace_lr_fit_commit": "c009da6edf720b9302b7eadfe2a00b6694dfd70c",
+   "recipe": "aumgo_sr",
+   "energy_key": "energy",
+   "batch_size": 1,
+   "path": "EvaluateTask"
+  }
+ }
+}

@@ -36,7 +36,7 @@ def _build() -> dict[str, Spec]:
     s = {
         "G1-schnet-qm9-u0": Spec("G1", "within", ("schnet",), "qm9", ENERGY, "gilmer_110k"),
         "G1-painn-qm9-u0": Spec("G1", "within", ("painn",), "qm9", ENERGY, "gilmer_110k"),
-        "G3-les-shipped-checkpoints": Spec("G3", "exact", (), r"dimer_.+|e2a_dimers|ko_nacl", ENERGY_PER_ATOM),
+        "G3-les-shipped-checkpoints": Spec("G3", "exact", (), r"dimer_.+|e2a_dimers|ko_nacl|ko_c10|ko_aumgo", ENERGY_PER_ATOM),
         "G6-gaff-recomputed": Spec("G6", "gaff", (), "freesolv"),
         "G6-gnn-moleculenet-random": Spec("G6", "band", BASE_MODELS + SOLVATION_MODELS, "freesolv", "rmse_kcal_per_mol", "^random$"),
     }

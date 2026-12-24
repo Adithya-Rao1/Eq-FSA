@@ -1,0 +1,54 @@
+{
+ "model": "cace_sr",
+ "dataset": "e2a_dimers",
+ "split": "e2a_dimers",
+ "seed": null,
+ "export_dir": "$HOME/scratch/exports/dimer_CC_fixed_train_test",
+ "test": {
+  "n_structures": 3,
+  "energy_mae_meV": 369.7854182273659,
+  "energy_rmse_meV": 372.36459031662395,
+  "energy_mae_meV_per_atom": 16.07762687945069,
+  "energy_rmse_meV_per_atom": 16.189764796374956,
+  "force_mae_meV_per_A": 36.876750732162215,
+  "force_rmse_meV_per_A": 49.033930386262,
+  "n_force_components": 207
+ },
+ "held_out": {
+  "n_train_source": 10,
+  "n_held_out": 3,
+  "held_out_in_export_split": {
+   "test": 3
+  },
+  "held_out_rule": "all frames of the shipped test file"
+ },
+ "cace_validation_metrics": {
+  "energy_mae_meV_per_atom": 16.07762835919857,
+  "force_mae_meV_per_A": 36.876749247312546
+ },
+ "environment": {
+  "host": "box",
+  "device": "cpu",
+  "versions": {
+   "torch": "2.5.0+cu124",
+   "ase": "3.22.1"
+  }
+ },
+ "provenance": {
+  "git_sha": "db386ac3d93c7d8abee82c4a15c2a05b141517e7",
+  "git_dirty": false,
+  "image_digest": null,
+  "data_checksum": "120e7ae4270b5580df4512501280eb50025f06f8eed05ac112456a737f403aaa",
+  "config": {
+   "checkpoint": "fit-lode/fit-lode-CC-r5-sr/model.pth",
+   "checkpoint_sha256": "8e2681e47f9ac778a1fef73e1864b7a54c87e69abe5b393f19d7f956fb0637b5",
+   "cace_commit": "459e2260327697817b2eb7e077cdc7a5dc690a83",
+   "cace_dirty": false,
+   "cace_lr_fit_commit": "c009da6edf720b9302b7eadfe2a00b6694dfd70c",
+   "recipe": "dimer_CC_sr",
+   "energy_key": "inter_energy",
+   "batch_size": 1,
+   "path": "EvaluateTask"
+  }
+ }
+}
