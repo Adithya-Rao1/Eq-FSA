@@ -28,7 +28,8 @@ def _write(tmp_path, cfg, label_override=None):
             for k in range(n):
                 a = Atoms("C2H2", positions=rng.normal(size=(4, 3)), cell=np.eye(3) * 30.0, pbc=True)
                 a.calc = SinglePointCalculator(a, energy=-10.0 * (dimer_id + 1) - k, forces=rng.normal(size=(4, 3)))
-                a.info.update(label=label_override or cls, chargeA=qa, chargeB=qb, distance=5.0 + k, dimer_id=dimer_id)
+                a.info.update(label=label_override or cls, chargeA=qa, chargeB=qb, distance=5.0 + k, dimer_id=dimer_id,
+                              energyA=-6000.5 * (dimer_id + 1), energyB=-7000.25 * (dimer_id + 1), inter_energy=-10.0 * (dimer_id + 1) - k + 13000.75 * (dimer_id + 1))
                 frames.append(a)
             rel = f"{cfg.rel_dir}/{split}-id{dimer_id}.xyz"
             path = tmp_path / rel

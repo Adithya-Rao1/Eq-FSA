@@ -1,4 +1,4 @@
-"""E2a charged and polar dimer loader: fixed train/test files per monomer class, total charge from chargeA + chargeB."""
+"""E2a charged and polar dimer loader: fixed train/test files per monomer class, total charge from chargeA + chargeB; the energy is the all-electron total."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -7,6 +7,7 @@ from pathlib import Path
 from baselines.datasets.water import Labeled, check_frame_count, checked_path, structure_from_atoms, to_labeled
 
 SPLITS = ("train", "test")
+BINDING_KEYS = ("energyA", "energyB", "inter_energy")  # exported as frame tags; total = energyA + energyB + inter_energy
 
 
 @dataclass
@@ -42,7 +43,7 @@ def _read_with_meta(path: Path, cls: str) -> tuple[list[dict], list[dict]]:
     atoms = read(path, index=":")
     if any(a.info["label"] != cls for a in atoms):
         raise ValueError(f"{path}: label field disagrees with class {cls}")
-    meta = [{"label": cls, "distance": float(a.info["distance"])} for a in atoms]
+    meta = [{"label": cls, "distance": float(a.info["distance"]), **{k: float(a.info[k]) for k in BINDING_KEYS}} for a in atoms]
     return [structure_from_atoms(a, dimer_charge(a)) for a in atoms], meta
 
 
