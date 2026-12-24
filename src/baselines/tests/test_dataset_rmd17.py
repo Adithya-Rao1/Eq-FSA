@@ -1,4 +1,4 @@
-# rMD17 loader on synthetic npz and split files: kcal/mol to eV, fixed splits, validation carve-out.
+# rMD17 loader on synthetic npz files: units, fixed splits, val carve-out.
 from __future__ import annotations
 
 import sys
@@ -66,7 +66,7 @@ def test_load_rmd17_converts_kcal_per_mol_to_ev_and_kcal_per_mol_angstrom_to_ev_
     assert frame_of(item) == 6
     close(item["energy"].item(), arrays["E"][6] * KCAL_PER_MOL_EV, RTOL_F64_ENERGY)
     close(item["forces"].numpy(), arrays["F"][6] * KCAL_PER_MOL_EV, RTOL_F32_ONE_CONVERSION)
-    # Hand check: E[6] = 1.5 kcal/mol -> 0.0650 eV; F[6][0, 0] = -6.0 kcal/mol/A -> -0.2602 eV/A.
+    # Hand check: E[6] = 1.5 kcal/mol -> 0.0650 eV; F = -6.0 -> -0.2602 eV/A.
     assert item["energy"].item() == pytest.approx(1.5 * 0.0433641, rel=1e-6, abs=0.0)
     assert item["forces"][0, 0].item() == pytest.approx(-6.0 * 0.0433641, rel=1e-6, abs=0.0)
 

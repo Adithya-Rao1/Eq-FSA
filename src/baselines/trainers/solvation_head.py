@@ -74,7 +74,7 @@ def collate_examples(examples: list[Example]) -> tuple[AtomBatch, AtomBatch, tor
 
 
 def radius_edges(pos: torch.Tensor, batch: torch.Tensor, r_max: float) -> torch.Tensor:
-    # Directed pairs i != j of one graph within r_max, shape [2, n_edges] (sender, receiver).
+    # Directed pairs i != j of one graph within r_max, [2, n_edges].
     d = torch.cdist(pos, pos)
     mask = (d < r_max) & (batch[:, None] == batch[None, :]) & ~torch.eye(len(pos), dtype=torch.bool, device=pos.device)
     return mask.nonzero().T.contiguous()
@@ -87,7 +87,7 @@ def pool_atoms(feats: torch.Tensor, batch: torch.Tensor, n_graphs: int, mode: st
 
 
 class SolvationHead(nn.Module):
-    # extractor: nn.Module with out_dim and forward(AtomBatch) -> [n_atoms, out_dim] invariant features.
+    # extractor: nn.Module with out_dim; forward(AtomBatch) -> [n_atoms, out_dim].
     def __init__(self, extractor: nn.Module, cfg: HeadConfig = HeadConfig()):
         super().__init__()
         if cfg.pool not in POOLS:

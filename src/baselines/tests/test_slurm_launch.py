@@ -38,7 +38,7 @@ def test_multiline_commands_appear_once_and_never_in_the_header_comment():
 
 
 def test_binds_use_the_canonical_scratch_path_when_scratch_is_a_symlink(tmp_path):
-    # $HOME/scratch may be a symlink the container lacks: bind the resolved directory, home mount off
+    # $HOME/scratch may be a symlink the container lacks: bind the resolved path
     real = tmp_path / "real"
     (real / "Eq-FSA").mkdir(parents=True)
     (real / "mlip-mpnn.sif").write_text("")
@@ -127,7 +127,7 @@ def _run_train_script(tmp_path, train_exit):
     export.mkdir()
     (export / "split.json").write_text("{}")
     lines = ["set -e", f"sing() {{ sleep 0.1; return {train_exit}; }}"] + train_commands("mace", str(export), str(run), 0, 1)
-    # the evaluation step is not under test: make `sing` succeed for it and create metrics.json
+    # make `sing` succeed for the evaluation step and create metrics.json
     script = "\n".join(lines[:2] + [l.replace("sing python -m baselines.evaluation.run_eval", "touch " + str(run / "metrics.json") + " #") for l in lines[2:]])
     return subprocess.run(["bash", "-c", script], capture_output=True, text=True), run
 

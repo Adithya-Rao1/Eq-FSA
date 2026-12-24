@@ -55,7 +55,7 @@ def _predict(model, atoms_list):
 
 
 def _les_model(seed=0):
-    # a larger output scale makes the long-range term clearly visible against numerical noise
+    # a larger output scale makes the long-range term clear of numerical noise
     return _nnp(les={"output_scale": 1.0}, seed=seed)
 
 

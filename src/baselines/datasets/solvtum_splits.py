@@ -66,7 +66,7 @@ def solvent_descriptors(smiles: Sequence[str]) -> tuple[np.ndarray, np.ndarray]:
 
 
 def solvent_distance_matrix(bits: np.ndarray, props: np.ndarray) -> np.ndarray:
-    # D_ij = (1 - Tanimoto_ij)/2 + d_ij/2, d the property distance divided by its maximum.
+    # D_ij = (1 - Tanimoto_ij)/2 + d_ij/2, d scaled by its maximum.
     inter = bits @ bits.T
     counts = bits.sum(axis=1)
     union = counts[:, None] + counts[None, :] - inter
@@ -79,7 +79,7 @@ def solvent_distance_matrix(bits: np.ndarray, props: np.ndarray) -> np.ndarray:
 def solvent_extrapolation_split(
     solvent_keys: Sequence[str], descriptors: dict[str, tuple[np.ndarray, np.ndarray]], seed: int, cfg: SplitConfig = SplitConfig(), always_train: Sequence[str] = (),
 ) -> Split:
-    # Test solvents by farthest-point sampling, then val the same way on the rest; the seed picks the start.
+    # Test solvents by farthest-point sampling, then val on the rest.
     unique = sorted(set(solvent_keys))
     _, n_val, n_test = split_sizes(len(unique), cfg)
     eligible = [k for k in unique if k not in set(always_train)]

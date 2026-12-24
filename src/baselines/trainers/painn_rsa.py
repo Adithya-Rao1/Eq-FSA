@@ -1,7 +1,7 @@
 """PaiNN with a reciprocal-space attention add-on after the mixing block of every interaction layer; trains with SchNetPack's native trainer."""
 from __future__ import annotations
 
-# Model-target factory in the SchNetPack config; forward hooks on representation.mixing[i] keep PaiNN keys.
+# Model-target factory in the SchNetPack config; hooks on representation.mixing.
 
 import argparse
 import dataclasses
@@ -48,7 +48,7 @@ class _MixingHook:
 
 
 class RSAConditioned(nn.Module):
-    # Wraps a SchNetPack PaiNN (or a ChargeConditioned PaiNN); one add-on per interaction layer.
+    # Wraps a SchNetPack PaiNN (or ChargeConditioned PaiNN); one add-on per layer.
     def __init__(self, representation: nn.Module, cfg: RSAConfig = RSAConfig()):
         super().__init__()
         self.representation = representation
@@ -95,7 +95,7 @@ def build_rsa_nnp(rsa: Mapping | None = None, charge_mode: str = "none", **kwarg
 
 
 def build_database(data_dir: str, out_dir: str, charge: str = "none") -> dict:
-    # Same layout as schnetpack_wrapper.build_database, but each structure keeps its cell and pbc.
+    # Like schnetpack_wrapper.build_database, but each structure keeps cell and pbc.
     from baselines.trainers.spk_launch import ensure_schnetpack_importable
 
     ensure_schnetpack_importable()

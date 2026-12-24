@@ -1,4 +1,4 @@
-# ANI-1x / ANI-1ccx loader; split by HDF5 group (chemical formula), so no formula straddles train and test.
+# ANI-1x / ANI-1ccx loader; split by HDF5 group (formula).
 from __future__ import annotations
 
 import os

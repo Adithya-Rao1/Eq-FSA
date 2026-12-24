@@ -70,7 +70,7 @@ def test_energy_only_data_drops_forces_from_loss_and_mapping(tmp_path, monkeypat
     c = nw.build_config("nequip", d, str(tmp_path / "r"), 0)
     assert "forces" not in c["loss_coeffs"] and "REF_forces" not in c["dataset_key_mapping"]
     assert list(c["dataset_include_keys"]) == ["REF_energy"]
-    # ForceOutput stays in the model, so the force-RMS default scale is requested and must be overridden
+    # ForceOutput stays in the model, so the force-RMS default scale is overridden
     assert c["global_rescale_scale"] == "dataset_total_energy_std"
     assert "global_rescale_scale" not in nw.build_config("nequip", _export(tmp_path / "f", monkeypatch), str(tmp_path / "r"), 0)
 

@@ -33,7 +33,7 @@ TINY = {"model.representation.n_atom_basis": 8, "model.representation.n_interact
 
 @contextlib.contextmanager
 def f64():
-    # SchNetPack builds float32 buffers: build in float32, convert with .double(), run under a float64 default
+    # SchNetPack buffers are float32: build, convert with .double(), run in float64
     torch.set_default_dtype(torch.float64)
     try:
         yield

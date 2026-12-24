@@ -1,7 +1,7 @@
 """One-at-a-time grid points for the add-on hyperparameters (the lr/energy grid of tuning.py covers learning rate); stdlib only."""
 from __future__ import annotations
 
-# kind -> (tag, flag, default, alternatives); defaults mirror the add-on configs.
+# kind -> (tag, flag, default, alternatives); defaults mirror the configs.
 ADDON_AXES: dict[str, tuple[tuple[str, str, float, tuple[float, ...]], ...]] = {
     "les": (("sigma", "--les-sigma", 1.0, (0.5, 2.0)), ("dl", "--les-dl", 2.0, (1.0, 4.0))),
     "rsa": (("kcut", "--rsa-k-cutoff", 1.0, (0.5, 2.0)), ("hid", "--rsa-hidden", 32, (16, 64))),

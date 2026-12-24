@@ -18,7 +18,7 @@ CHARGE_KEY = "total_charge"
 
 
 class LesOutput(nn.Module):
-    # inputs[energy_key] += E_lr(scalar_representation, R, cell, pbc); goes after Atomwise, before Forces.
+    # inputs[energy_key] += E_lr(scalars, R, cell, pbc); after Atomwise.
     def __init__(self, addon: LatentEwald, energy_key: str = sw.ENERGY):
         super().__init__()
         self.addon = addon

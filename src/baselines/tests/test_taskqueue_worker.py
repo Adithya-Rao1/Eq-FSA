@@ -1,4 +1,4 @@
-# Queue and worker on real subprocesses running tiny bash scripts; no Slurm or GPU.
+# Queue and worker on real subprocesses running tiny bash scripts.
 from __future__ import annotations
 
 import os

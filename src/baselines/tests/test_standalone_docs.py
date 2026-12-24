@@ -1,4 +1,4 @@
-# docs/hdnnp4g.md and docs/lode.md list every public function of longrange/standalone/ with file:line.
+# docs/hdnnp4g.md and docs/lode.md list every public function with file:line.
 from __future__ import annotations
 
 import sys

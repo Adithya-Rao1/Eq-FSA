@@ -1,4 +1,4 @@
-# MACE solvation head: invariance, overfit, resume state, FreeSolv split and GAFF-column reuse.
+# MACE solvation head: invariance, overfit, resume, FreeSolv split, GAFF reuse.
 from __future__ import annotations
 
 import json

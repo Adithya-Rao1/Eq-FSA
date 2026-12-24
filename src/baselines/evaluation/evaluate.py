@@ -54,7 +54,7 @@ def _relative_errors(err: np.ndarray, frames: Sequence, group_key: str | None) -
 def score(
     frames: Sequence, pred_energy: np.ndarray, pred_forces: Sequence[np.ndarray] | None, relative: bool = False, group_key: str | None = None,
 ) -> dict:
-    # relative=True also reports energy errors after removing the best constant offset.
+    # relative=True also reports errors after removing the best constant offset.
     if len(frames) == 0:
         raise ValueError("cannot score an empty test set")
     ref_e = np.array([a.info[ENERGY_KEY] for a in frames], dtype=np.float64)
@@ -87,7 +87,7 @@ def score(
 def evaluate_calculator(
     calculator, frames: Sequence, relative: bool = False, with_forces: bool | None = None, group_key: str | None = None,
 ) -> dict:
-    # with_forces=None --> score forces iff every frame carries REF_forces (QM9 has none).
+    # with_forces=None scores forces iff every frame has REF_forces (QM9 has none).
     if with_forces is None:
         with_forces = bool(len(frames)) and all(FORCES_KEY in a.arrays for a in frames)
     if with_forces:

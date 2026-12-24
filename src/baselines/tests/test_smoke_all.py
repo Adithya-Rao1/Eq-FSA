@@ -1,4 +1,4 @@
-# smoke_all: every registry id has a case, commands name real phases, missing data gives BLOCKED.
+# smoke_all: every registry id has a case, real phases, missing data BLOCKED.
 from __future__ import annotations
 
 import argparse

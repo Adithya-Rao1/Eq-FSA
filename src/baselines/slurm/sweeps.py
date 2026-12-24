@@ -8,7 +8,7 @@ SWEEP_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file
 SOURCE_STATUS = ("read", "unverified")
 AXIS_STATUS = ("verified", "partial", "wrapper_default")  # wrapper_default: no literature value, the wrapper's own default is trial 0
 METRICS = ("val_energy_mae", "val_force_mae", "val_rmse")
-PREVIOUS_GPU_HOURS = 408  # first sweep proposal (16 or 12 random trials per model and group), measured rows only
+PREVIOUS_GPU_HOURS = 408  # first sweep proposal (16 or 12 trials per model and group), measured rows
 
 
 def load_sweep(path: str = SWEEP_PATH) -> dict:

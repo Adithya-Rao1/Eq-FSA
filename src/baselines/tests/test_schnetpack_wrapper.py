@@ -102,7 +102,7 @@ def test_unknown_model_and_finished_run(tmp_path):
 
 
 def test_partial_best_model_does_not_end_the_run(tmp_path, monkeypatch, capsys):
-    # SchNetPack writes best_model at the first validation improvement, long before training ends
+    # best_model is written at the first validation improvement, long before the end
     _need_schnetpack()
     data, run = _export(tmp_path, monkeypatch), str(tmp_path / "run")
     os.makedirs(os.path.join(run, "spk", "checkpoints"))

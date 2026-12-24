@@ -1,4 +1,4 @@
-# Exporter CLI: name table, missing-input errors, dispatch with the runbook arguments (stubbed).
+# Exporter CLI: name table, missing-input errors, dispatch (stubbed).
 from __future__ import annotations
 
 import sys

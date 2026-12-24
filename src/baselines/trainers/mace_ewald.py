@@ -44,7 +44,7 @@ class _ClearContext:
 
 
 class EwaldProduct(nn.Module):
-    # Wraps an EquivariantProductBasisBlock; the update goes to the leading 0e channels.
+    # Wraps an EquivariantProductBasisBlock; the update goes to the 0e channels.
     def __init__(self, product: nn.Module, ewald: EwaldMP, context: _Context):
         super().__init__()
         self.product = product

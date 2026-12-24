@@ -1,4 +1,4 @@
-# The requested batch size is capped at the number of train frames (E2a has 9) and the effective value is recorded; wrappers receive the clamped value.
+# Batch size is capped at the train frame count; effective value recorded.
 from __future__ import annotations
 
 import json

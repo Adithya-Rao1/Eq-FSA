@@ -17,7 +17,7 @@ needs_ambertools = pytest.mark.skipif(not have_antechamber(), reason="AmberTools
 
 
 def molecule(smiles: str, seed: int = 1):
-    # An embedded molecule with atom-map numbers (index + 1), like SPICE, plus coordinates.
+    # An embedded molecule with atom-map numbers (index + 1), plus coordinates.
     mol = Chem.AddHs(Chem.MolFromSmiles(smiles))
     assert AllChem.EmbedMolecule(mol, randomSeed=seed) == 0
     AllChem.MMFFOptimizeMolecule(mol)
@@ -28,13 +28,13 @@ def molecule(smiles: str, seed: int = 1):
 
 
 def jitter(positions, n, scale=0.03, seed=0):
-    # Rounded to the 10 decimals extxyz keeps, so reference forces match the stored coordinates.
+    # Rounded to the 10 decimals extxyz keeps, so reference forces match.
     g = np.random.default_rng(seed)
     return [np.round(positions + g.normal(scale=scale, size=positions.shape), 10) for _ in range(n)]
 
 
 def two_fragments(gap: float, perm_seed: int | None = None):
-    # Ethanol and ethylamine as two covalent fragments `gap` A apart, optionally atom-shuffled.
+    # Ethanol and ethylamine as two fragments `gap` A apart, optionally shuffled.
     parts = []
     for smi, shift in (("CCO", 0.0), ("CCN", gap)):
         mol = Chem.AddHs(Chem.MolFromSmiles(smi))

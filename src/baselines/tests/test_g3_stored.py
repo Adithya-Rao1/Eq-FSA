@@ -1,4 +1,4 @@
-# Committed G3 stored evaluations pass the exact check and carry the CACE commit and checkpoint hash.
+# Committed G3 evaluations pass the exact check and carry commit and hash.
 from __future__ import annotations
 
 import json

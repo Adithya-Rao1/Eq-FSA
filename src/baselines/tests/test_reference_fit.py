@@ -1,4 +1,4 @@
-# Per-element reference fits are minimum-norm, deterministic across fresh processes, and well defined when an element is absent from the train split.
+# Per-element reference fits: minimum-norm, deterministic, absent elements.
 from __future__ import annotations
 
 import hashlib

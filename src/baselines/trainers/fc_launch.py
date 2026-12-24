@@ -3,7 +3,7 @@ from __future__ import annotations
 
 
 def patch_resume(trainer_cls) -> None:
-    # task.py calls load_checkpoint without inference_only; the None default fails its `is False` test
+    # load_checkpoint lacks inference_only; None fails its `is False` test
     orig = trainer_cls.load_checkpoint
     if getattr(orig, "_resume_patched", False):
         return

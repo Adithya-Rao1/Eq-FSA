@@ -1,4 +1,4 @@
-# Standalone registry membership: LODE and LOREM on every E2 set, 4G-HDNNP only with per-atom charges.
+# Registry membership: LODE and LOREM on every E2 set, 4G-HDNNP with charges.
 from __future__ import annotations
 
 import re

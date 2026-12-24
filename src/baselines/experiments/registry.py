@@ -50,7 +50,7 @@ class ModelInfo:
 STANDALONE_CHARGE = {"hdnnp4g": ("qeq", "total charge enters the charge-equilibration constraint"), "lode": ("ignored", "no total-charge input"),
                      "lorem": ("ignored", "no total-charge input in metatrain's lorem")}
 STANDALONE_CUTOFF = {"hdnnp4g": "--r-cut", "lode": "--r-cut", "lorem": "--cutoff"}
-STANDALONE_REQUIRES = {"hdnnp4g": ("atomic_charges",)}  # the 4G-HDNNP needs per-atom reference charges; LODE and LOREM fit energies and forces only
+STANDALONE_REQUIRES = {"hdnnp4g": ("atomic_charges",)}  # 4G-HDNNP needs per-atom reference charges; LODE and LOREM do not
 
 
 def _models() -> dict[str, ModelInfo]:
@@ -83,7 +83,7 @@ MODELS = _models()
 BASELINES = ("mace", "nequip", "allegro", "schnet", "painn", "equiformerv2")
 ADDONS = ("mace_les", "painn_les", "mace_rsa", "painn_rsa", "painn_ewald", "mace_ewald")
 STANDALONE = tuple(standalone.STANDALONE_SPECS)  # hdnnp4g, lode, lorem
-LONGRANGE_STANDALONE = ("lode", "lorem")  # run on every E2 set; E1 and the cutoff sweep keep the 12 models and the six baselines
+LONGRANGE_STANDALONE = ("lode", "lorem")  # every E2 set; E1 and the cutoff sweep keep the 12 models
 NOCHARGE = tuple(addons.NOCHARGE_SPECS)
 SOLVATION = tuple(addons.SOLVATION_SPECS)
 

@@ -24,7 +24,7 @@ needs_cuda = pytest.mark.skipif(not torch.cuda.is_available(), reason="no CUDA d
 SRC = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 QUIET = lambda *_: None  # noqa: E731
 
-# GPU noise <= 8e-16 after 12 Adam steps; a wrong restart moves parameters ~1e-3, so 1e-13 separates
+# GPU noise <= 8e-16 after 12 Adam steps; a wrong restart moves ~1e-3, so 1e-13
 GPU_RESUME_TOL = 1e-13
 
 
@@ -78,7 +78,7 @@ def test_cuda_matches_cpu_for_energy_forces_charges(dtype):
     got = _energy_forces(_twin(model, "cuda"), batch)
     errs = {n: float((a - b).abs().max()) for n, a, b in zip(("energy", "forces", "q", "chi"), ref, got)}
     print(dtype, {k: f"{v:.2e}" for k, v in errs.items()}, "scales", {n: f"{float(a.abs().max()):.2e}" for n, a in zip(("energy", "forces", "q", "chi"), ref)})
-    # float64: summation order only (<= 1.3e-15, bound 1e-12); float32 <= 1.1e-7 (bound 100 ulp)
+    # float64: summation order <= 1.3e-15 (bound 1e-12); float32 <= 1.1e-7 (100 ulp)
     for name, a in zip(("energy", "forces", "q", "chi"), ref):
         tol = 1e-12 if dtype == "float64" else 100 * torch.finfo(torch.float32).eps * max(float(a.abs().max()), 1.0)
         assert errs[name] <= tol, (name, errs[name], tol)
@@ -149,7 +149,7 @@ def test_training_checkpoint_resumes_on_the_other_device(tmp_path, first, second
     diff = float((_flat(resumed) - _flat(ref)).abs().max())
     print(f"3 epochs on {first}, resumed on {second} to 6: step {out['step']}, Adam steps {steps}, moments on {moments}, parameter diff to a {second}-only run {diff:.2e}")
     assert out["step"] == 12 and steps == {12} and next(resumed.parameters()).device.type == second
-    # measured 1.1e-15 (summation order); a wrong restore moves parameters ~1e-3, so 1e-12 keeps 1000x margin
+    # measured 1.1e-15; a wrong restore moves ~1e-3, so 1e-12 keeps 1000x margin
     assert diff < 1e-12
 
 
@@ -198,7 +198,7 @@ def test_wrapper_cuda_two_epochs_writes_metrics_and_reloads_on_both_devices(tmp_
     assert max(d) < 1e-12
 
 
-# the child stops right after the epoch-1 checkpoint, so the kill lands at a fixed point
+# the child stops right after the epoch-1 checkpoint, so the kill lands there
 STALL_AFTER_EPOCH_1 = (
     "import sys, time\n"
     "from baselines.longrange.standalone import hdnnp4g_train as t\n"

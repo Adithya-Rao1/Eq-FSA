@@ -1,4 +1,4 @@
-# Gates are a test-time diagnostic: no campaign, trainer or evaluation module may import them.
+# Gates are a test-time diagnostic: no run module imports them.
 from __future__ import annotations
 
 import pathlib

@@ -135,7 +135,7 @@ def test_rmd17_split_name_is_parsed_into_split_index(monkeypatch, split, expecte
 
 @pytest.mark.parametrize("split", ["rmd17_fixed_1000", "molecule_95_5", "rmd17_split_", "rmd17_split_x", "rmd17_split_1_extra", "xrmd17_split_2", "rmd17_split_-1"])
 def test_rmd17_non_matching_split_name_falls_back_to_index_zero(monkeypatch, split):
-    # re.fullmatch --> anything that is not exactly rmd17_split_<digits> silently selects split 0.
+    # re.fullmatch: anything but exactly rmd17_split_<digits> selects split 0
     recorders = _patch_all_loaders(monkeypatch)
     try:
         load_split("rmd17:ethanol", split, "train", DATA_ROOT)
@@ -262,7 +262,7 @@ def test_loader_errors_propagate_and_are_not_cached(monkeypatch):
 
 
 def test_load_split_real_qm9_and_md22_modules_are_patchable_by_attribute(monkeypatch):
-    # the lazy `from baselines.datasets.<mod> import load_*` must resolve patched attributes
+    # the lazy import must resolve patched attributes
     import baselines.datasets.md22 as md22_module
     import baselines.datasets.qm9 as qm9_module
     import baselines.datasets.rmd17 as rmd17_module

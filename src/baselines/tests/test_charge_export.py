@@ -58,7 +58,7 @@ def test_export_without_charge_has_no_charge_record(tmp_path, monkeypatch):
 
 
 class ChargeAwareCalc(OffsetCalc):
-    # Energy error is 0.01 eV per unit of the charge the evaluator hands to the calculator.
+    # Energy error is 0.01 eV per unit of charge handed to the calculator.
     def calculate(self, atoms=None, properties=("energy",), system_changes=all_changes):
         super().calculate(atoms, properties, system_changes)
         self.results["energy"] += 0.01 * frame_charge(atoms)

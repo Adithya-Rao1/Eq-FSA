@@ -1,4 +1,4 @@
-# Tests for src/baselines/slurm/campaign.py (phase expansion) and the job scripts it renders.
+# Phase expansion of slurm/campaign.py and the job scripts it renders.
 from __future__ import annotations
 
 import inspect
@@ -198,9 +198,9 @@ def test_train_script_trains_then_evaluates_and_skips_evaluation_once_metrics_ex
     assert "baselines.trainers.nequip_wrapper --model nequip" in lines[0] and "--epochs 7" in lines[0] and "--seed 0" in lines[0]
     assert "baselines.evaluation.run_eval --model nequip" in lines[1] and "metrics.json" in lines[1]
     run_dir = tmp_path / "runs" / job.phase / job.run_name
-    run_dir.mkdir(parents=True, exist_ok=True)  # the template's own `mkdir -p "$WORKDIR"` does this before the command list runs
+    run_dir.mkdir(parents=True, exist_ok=True)  # the template's own `mkdir -p "$WORKDIR"` does this
     (run_dir / "metrics.json").write_text("{}")
-    again = _run_job_body(script, tmp_path)  # a chained copy of a finished run: training is a wrapper no-op, evaluation is skipped
+    again = _run_job_body(script, tmp_path)  # a chained copy of a finished run: training no-ops, evaluation is skipped
     assert again.returncode == 0 and sum(ln.startswith("SING") for ln in again.stdout.splitlines()) == 1  # training call only
 
 

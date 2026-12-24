@@ -1,4 +1,4 @@
-# Gate runner: every gate and verdict type, REFUSED paths, units, tolerance sources, exit codes.
+# Gate runner: gate and verdict types, REFUSED paths, tolerances, exit codes.
 from __future__ import annotations
 
 import json

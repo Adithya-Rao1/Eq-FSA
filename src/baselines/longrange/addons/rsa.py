@@ -44,11 +44,7 @@ class _SymEig(torch.autograd.Function):
 
 
 def effective_cell(positions: Tensor, graph_index: Tensor, cell: Tensor, pbc: Tensor, box_min: float, box_pad: float) -> Tensor:
-    """Cell (B,3,3, columns) with each non-periodic column replaced by a principal axis of the atoms, padded with vacuum.
-
-    The axes are eigenvectors of the position covariance projected off the periodic span, ordered by eigenvalue, so the result is
-    rotation covariant and translation and lattice-shift invariant.
-    """
+    """Cell (B,3,3, columns) with non-periodic columns replaced by padded principal axes of the atoms."""
     free = ~pbc
     if not bool(free.any()):
         return cell
@@ -96,10 +92,8 @@ def _dense(x: Tensor, graph_index: Tensor, slot: Tensor, n_graphs: int, n_max: i
 
 
 def fourier_attention(q: Tensor, k: Tensor, v: Tensor, positions: Tensor, graph_index: Tensor, kvecs: Tensor, weights: Tensor, eps: float) -> Tensor:
-    """out_m = sum_k sum_n (q_m . (w_k * k_n)) v_n cos(k.(r_m - r_n)) / (q_m . sum_n k_n), via one per-graph key-value cache per mode.
-
-    q, k (N,d) positive features; v (N,dv); kvecs (B,M,3); weights (B,M,d) per-mode, per-channel (zero on padded modes).
-    """
+    """out_m = sum_k sum_n (q_m . (w_k * k_n)) v_n cos(k.(r_m - r_n)) / (q_m . sum_n k_n).
+    q, k (N,d) positive; v (N,dv); kvecs (B,M,3); weights (B,M,d), zero on padded modes."""
     n_graphs, n_modes, d = weights.shape
     phase = torch.einsum("nmc,nc->nm", kvecs[graph_index], positions)
     cos, sin = torch.cos(phase), torch.sin(phase)

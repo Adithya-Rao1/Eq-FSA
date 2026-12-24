@@ -1,4 +1,4 @@
-# FreeSolv random and scaffold splits: counts, disjointness, determinism, scaffold separation, parsing.
+# FreeSolv random and scaffold splits: counts, disjointness, determinism.
 from __future__ import annotations
 
 import sys

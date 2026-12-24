@@ -1,4 +1,4 @@
-# datasets/units_check.py: re-exports of config.units and import-time assertions.
+# datasets/units_check.py: re-exports of config.units, import-time assertions.
 from __future__ import annotations
 
 import importlib

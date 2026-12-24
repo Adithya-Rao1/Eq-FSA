@@ -1,4 +1,4 @@
-# provenance/env_manifest.py: GPU info, container digest, Slurm context, write(), image definitions.
+# provenance/env_manifest.py: GPU info, digest, Slurm context, write().
 from __future__ import annotations
 
 import json

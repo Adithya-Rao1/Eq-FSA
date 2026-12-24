@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-# GAFF2 and OpenFF "Sage" baselines through OpenMM: vacuum, no cutoff, flexible bonds.
+# GAFF2 and OpenFF "Sage" baselines in OpenMM: vacuum, flexible bonds.
 
 import hashlib
 import json
@@ -36,7 +36,7 @@ def _rdkit():
 
 
 def bonds_from_geometry(atomic_numbers: Sequence[int], positions: np.ndarray) -> set[tuple[int, int]]:
-    # Connectivity from the covalent-radius rule; also checks later frames keep the graph.
+    # Connectivity from covalent radii; checks later frames keep the graph.
     from rdkit.Chem import rdDetermineBonds
 
     mol = _xyz_mol(atomic_numbers, positions)
@@ -55,7 +55,7 @@ def _xyz_mol(atomic_numbers, positions):
 
 
 def rdmol_from_geometry(atomic_numbers: Sequence[int], positions: np.ndarray, charge: int = 0):
-    # Bond orders from geometry, for neutral molecules without a stored graph (rMD17, MD22).
+    # Bond orders from geometry, for neutral molecules without a stored graph.
     from rdkit.Chem import rdDetermineBonds
 
     if len(atomic_numbers) > MAX_GEOMETRY_ATOMS:
@@ -69,10 +69,10 @@ def rdmol_from_geometry(atomic_numbers: Sequence[int], positions: np.ndarray, ch
 
 
 def rdmol_from_mapped_smiles(smiles: str, n_atoms: int):
-    # SPICE SMILES atom-map numbers equal dataset index + 1; returns a molecule in dataset atom order.
+    # SPICE SMILES map numbers equal dataset index + 1; returns dataset atom order.
     Chem = _rdkit()
     params = Chem.SmilesParserParams()
-    params.removeHs = False  # the default strips the mapped [H:n] atoms, which would renumber everything after them
+    params.removeHs = False  # the default strips mapped [H:n] atoms and renumbers the rest
     mol = Chem.MolFromSmiles(smiles, params)
     if mol is None:
         raise TopologyError(f"unparseable SMILES {smiles!r}")
@@ -87,7 +87,7 @@ def rdmol_from_mapped_smiles(smiles: str, n_atoms: int):
 
 
 def _fragment_mol(rdmol, idx: list[int]):
-    # Sub-molecule on atoms idx (order kept) with RDKit bond orders and formal charges.
+    # Sub-molecule on atoms idx (order kept) with RDKit bond orders and charges.
     Chem = _rdkit()
     rw = Chem.RWMol(rdmol)
     keep = set(idx)
@@ -119,7 +119,7 @@ def molecule_key(off_mol) -> str:
 
 
 def assign_charges(off_mol, cache_dir: str | None = None) -> bool:
-    # AM1-BCC on the stored conformer, cached on disk by molecular graph; True on a cache hit.
+    # AM1-BCC on the stored conformer, cached by molecular graph; True on a hit.
     from openff.units import unit
 
     path = os.path.join(cache_dir, f"{molecule_key(off_mol)}.json") if cache_dir else None
@@ -142,13 +142,13 @@ def assign_charges(off_mol, cache_dir: str | None = None) -> bool:
 
 
 def split_fragments(rdmol) -> list[list[int]]:
-    # Covalent components of the graph as atom-index lists; non-covalent partners are separate fragments.
+    # Covalent components as atom-index lists; non-covalent partners stay separate.
     Chem = _rdkit()
     return [list(f) for f in Chem.GetMolFrags(rdmol)]
 
 
 def build_openmm_system(off_mols, forcefield: str):
-    # off_mols: one OpenFF molecule or a list; particles are the atoms in list order.
+    # off_mols: one OpenFF molecule or a list; particles follow list order.
     from openff.toolkit import Topology
     from openmmforcefields.generators import SystemGenerator
 
@@ -161,7 +161,7 @@ def build_openmm_system(off_mols, forcefield: str):
             unique.append(m)
     generator = SystemGenerator(
         small_molecule_forcefield=FORCEFIELDS[forcefield], molecules=unique, cache=None,
-        # flexible bonds, no center-of-mass removal: forces are the plain energy gradient
+        # flexible bonds, no COM removal: forces are the plain energy gradient
         forcefield_kwargs={"constraints": None, "rigidWater": False, "removeCMMotion": False},
     )
     try:
@@ -175,12 +175,12 @@ class OpenMMCalculator(Calculator):
     implemented_properties = ["energy", "forces"]
 
     def __init__(self, system, platform: str = "Reference", order: Sequence[int] | None = None, **kwargs):
-        # order[k] = index in the ASE frame of the system's k-th particle (None: the same order).
+        # order[k] = ASE index of the system's k-th particle (None: same order).
         super().__init__(**kwargs)
         self.order = None if order is None else np.asarray(order, dtype=int)
         from openmm import Context, Platform, VerletIntegrator
 
-        # "Reference" is double precision; the CPU platform would add ~1e-4 relative noise
+        # "Reference" is double precision; the CPU platform adds ~1e-4 relative noise
         self._context = Context(system, VerletIntegrator(1e-3), Platform.getPlatformByName(platform))
         self.n_atoms = system.getNumParticles()
 
@@ -195,7 +195,7 @@ class OpenMMCalculator(Calculator):
 
         energy_kj = state.getPotentialEnergy().value_in_unit(unit.kilojoule_per_mole)
         forces_kj_nm = np.asarray(state.getForces(asNumpy=True).value_in_unit(unit.kilojoule_per_mole / unit.nanometer))
-        forces = forces_kj_nm / EV_TO_KJ_PER_MOL * NM_PER_ANGSTROM  # kJ/mol/nm -> eV/Angstrom: divide by the energy factor, then by 10 Angstrom per nm.
+        forces = forces_kj_nm / EV_TO_KJ_PER_MOL * NM_PER_ANGSTROM  # kJ/mol/nm -> eV/Angstrom
         if self.order is not None:
             back = np.empty_like(forces)
             back[self.order] = forces
@@ -204,7 +204,7 @@ class OpenMMCalculator(Calculator):
 
 
 class ClassicalCalculator(Calculator):
-    # One OpenMM system per molecule, identified by `smiles` or the element sequence.
+    # One OpenMM system per molecule, keyed by `smiles` or the element sequence.
     implemented_properties = ["energy", "forces"]
 
     def __init__(self, forcefield: str = "gaff2", charge_cache: str | None = None, platform: str = "Reference", **kwargs):
@@ -236,7 +236,7 @@ class ClassicalCalculator(Calculator):
         self.graph_bonds[key] = {tuple(sorted((b.GetBeginAtomIdx(), b.GetEndAtomIdx()))) for b in rdmol.GetBonds()}
         if [a.GetAtomicNum() for a in rdmol.GetAtoms()] != [int(z) for z in numbers]:
             raise TopologyError("graph atom order does not match the frame")
-        # AM1-BCC is per molecule: charge each covalent fragment on its own conformer, then build one system.
+        # Charge each covalent fragment on its own conformer, then build one system.
         fragments = split_fragments(rdmol)
         offs = []
         for idx in fragments:
@@ -252,7 +252,7 @@ class ClassicalCalculator(Calculator):
         return OpenMMCalculator(build_openmm_system(offs, self.forcefield), self.platform, order=None if order == sorted(order) else order)
 
     def prepare(self, atoms) -> str | None:
-        # Builds or recalls the system for this frame; None on success, else the skip reason.
+        # System for this frame; None on success, else the skip reason.
         key = self.key_for(atoms)
         if key in self._failed:
             return self._failed[key]

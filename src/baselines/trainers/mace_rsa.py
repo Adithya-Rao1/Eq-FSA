@@ -1,7 +1,7 @@
 """MACE with a reciprocal-space attention add-on after the product block of every interaction layer; trains with MACE's native trainer."""
 from __future__ import annotations
 
-# ScaleShiftMACE subclass registered before run_train; MACE 0.3.9 gaps are in docs/library_notes.md.
+# ScaleShiftMACE subclass registered before run_train; see library_notes.md.
 
 import argparse
 import dataclasses
@@ -30,7 +30,7 @@ class _Context:
 
 
 def infer_pbc(cell_rows: Tensor, positions: Tensor, graph_index: Tensor, r_max: float) -> Tensor:
-    # (B,3) bool: True where the lattice vector is not MACE's synthetic vacuum vector.
+    # (B,3) bool: True where the lattice vector is not MACE's synthetic vector.
     peak = positions.abs().amax(dim=-1)
     peak = peak.new_zeros(cell_rows.shape[0]).scatter_reduce(0, graph_index, peak, "amax", include_self=False)
     size = (peak + 1.0) * 5.0 * r_max

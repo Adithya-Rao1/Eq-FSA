@@ -1,4 +1,4 @@
-# MD22 loader on synthetic sGDML npz files (kcal/mol), including the unit-label check.
+# MD22 loader on synthetic sGDML npz files (kcal/mol), incl. unit-label check.
 from __future__ import annotations
 
 import sys

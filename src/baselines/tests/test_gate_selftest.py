@@ -1,4 +1,4 @@
-# Gate runner self-check: all gate types give their expected verdicts and a broken runner is caught.
+# Gate runner self-check: expected verdicts, and a broken runner is caught.
 from __future__ import annotations
 
 from baselines.repro import gate

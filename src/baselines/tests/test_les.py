@@ -216,7 +216,7 @@ def test_latent_ewald_energy_matches_reference_les_package(periodic, remove_self
     e_ref = ref(positions=pos, cell=ref_cell, latent_charges=q, batch=graph)["E_lr"]
     mine = _energy(addon, feats, pos, graph, cell, periodic)
     rel_default = float((mine - e_ref).abs().max() / e_ref.abs().max())
-    # the reference hard-codes 1/(2 eps0) = 90.4756 e^2/(eV A); with it the two sums are the same arithmetic
+    # the reference hard-codes 1/(2 eps0) = 90.4756 e^2/(eV A); same arithmetic
     matched = LatentEwald(FEATURES, LesConfig(remove_self_interaction=remove_self, coulomb_constant=ref.ewald.norm_factor / (2.0 * math.pi))).to(DT)
     matched.load_state_dict(addon.state_dict())
     rel_matched = float((_energy(matched, feats, pos, graph, cell, periodic) - e_ref).abs().max() / e_ref.abs().max())

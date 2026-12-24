@@ -1,4 +1,4 @@
-# G3 retrain for the dimers: a model trained on total energies is scored on the binding-energy scale (total - energyA - energyB against inter_energy).
+# G3 retrain for dimers: total-energy model scored on the binding scale.
 from __future__ import annotations
 
 import numpy as np

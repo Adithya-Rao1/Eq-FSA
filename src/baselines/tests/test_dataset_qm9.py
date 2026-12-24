@@ -163,7 +163,7 @@ def test_qm9_fixed_permutation_degenerate_sizes(n, expected):
 
 
 def test_load_qm9_split_sizes_follow_the_110000_10000_10831_proportions(tmp_path):
-    # For n=50: round(50*110000/130831 = 42.04) = 42, round(50*10000/130831 = 3.82) = 4, rest = 4.
+    # n=50: round(50*110000/130831) = 42, round(50*10000/130831) = 4, rest 4.
     _write_qm9_directory(tmp_path / "qm9", 50)
     train, val, test = qm9.load_qm9(str(tmp_path / "qm9"))
     assert (len(train), len(val), len(test)) == (42, 4, 4)

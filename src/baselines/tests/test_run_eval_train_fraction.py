@@ -1,4 +1,4 @@
-# train_fraction.json lands in the provenance config of metrics.json; runs without it are unchanged.
+# train_fraction.json lands in the provenance config of metrics.json.
 from __future__ import annotations
 
 import json

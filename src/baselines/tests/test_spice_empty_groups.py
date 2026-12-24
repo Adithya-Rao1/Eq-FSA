@@ -1,4 +1,4 @@
-# Empty and mbis-less SPICE groups must not crash SPICEDataset or enter the index.
+# Empty and mbis-less SPICE groups must not crash SPICEDataset.
 from __future__ import annotations
 
 import sys
@@ -44,7 +44,7 @@ def test_empty_and_mbis_less_groups_are_skipped_not_fatal(tmp_path):
 
 
 def test_items_carry_atomic_numbers_positions_energy_forces_and_smiles_for_the_exporter(tmp_path):
-    # baselines.export reads these keys from every dataset; SPICE items has no 'atomic_numbers' 
+    # baselines.export reads these keys from every dataset
     from stage_1.spice_dataset import SPICEDataset
 
     path = str(tmp_path / "spice.hdf5")

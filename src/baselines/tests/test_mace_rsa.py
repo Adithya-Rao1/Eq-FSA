@@ -96,7 +96,7 @@ def test_gate_off_equals_the_base_model_bit_for_bit_and_gate_on_differs():
     threads = torch.get_num_threads()
     torch.set_num_threads(1)  # multi-threaded CPU reductions are not bit-reproducible even for the base model
     try:
-        run(base, atoms), run(rsa, atoms)  # the first call of a model differs from later ones in the last bit, base model included
+        run(base, atoms), run(rsa, atoms)  # the first call of a model differs in the last bit, base model included
         ref, ref2 = run(base, atoms), run(base, atoms)
         assert torch.equal(ref["forces"], ref2["forces"])
         rsa.set_gate(False)

@@ -1,4 +1,4 @@
-# check_outputs rules for add-on and E4 run directories: model files and metrics.json provenance.
+# check_outputs rules for add-on and E4 run directories.
 from __future__ import annotations
 
 import json

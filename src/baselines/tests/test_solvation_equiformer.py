@@ -19,7 +19,7 @@ from baselines.tests.test_solvation_head import DEVICE, interrupted_resume_state
 from baselines.trainers.solvation_equiformer import EqV2Cfg, EquiformerExtractor, build_backbone
 from baselines.trainers.solvation_head import HeadConfig, SolvationHead, collate_atoms
 
-# float32 rounding floor 1.2e-7; S2-grid aliasing 2e-10 in float64 at grid_resolution 18 (9e-7 at 8)
+# float32 floor 1.2e-7; S2-grid aliasing 2e-10 in float64 at resolution 18
 INVARIANCE_TOL = 1e-6
 MIRROR_MIN = 1e-5  # EquiformerV2 is SO(3)-only: mirror images give different outputs
 SMALL = EqV2Cfg(num_layers=2, sphere_channels=16, attn_hidden_channels=16, num_heads=2, attn_alpha_channels=8, attn_value_channels=4, ffn_hidden_channels=16,

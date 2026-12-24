@@ -24,7 +24,7 @@ def build_command(
     forces_weight: float = 100.0, eval_interval: int = 1, e0s: str = "average", dtype: str = "float64", name: str = MODEL_NAME, ema: bool = True,
     extra: list[str] | None = None,
 ) -> list[str]:
-    # The 128x0e+128x1o (+128x2e) hidden_irreps follow from num_channels and max_l inside MACE
+    # hidden_irreps follow from num_channels and max_l inside MACE
     if num_interactions < 2:
         # mace-torch 0.3.9 trains a 1-interaction model but then crashes saving it
         raise ValueError("mace-torch 0.3.9 cannot save a model with num_interactions < 2; use 2 or more")
@@ -46,7 +46,7 @@ def build_command(
 
 
 def run(data_dir: str, run_dir: str, seed: int, dry_run: bool = False, train_fraction: float = 1.0, **kw) -> int:
-    # Already trained -> nothing to do, so `sbatch --dependency=afterany` chains end quietly.
+    # Already trained: nothing to do, so `sbatch --dependency=afterany` chains end.
     if os.path.exists(final_model_path(run_dir, kw.get("name", MODEL_NAME))):
         print(f"[mace] final model exists in {run_dir}; nothing to do")
         return 0

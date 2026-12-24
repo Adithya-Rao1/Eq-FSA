@@ -1,4 +1,4 @@
-# Tests for src/baselines/provenance/env_manifest.py: collected fields and the subprocess probes
+# Collected fields and subprocess probes of provenance/env_manifest.py.
 from __future__ import annotations
 
 import json
@@ -30,7 +30,7 @@ def test_collect_returns_json_serializable_dict_with_expected_keys(monkeypatch):
 
 def test_collect_field_types():
     manifest = env_manifest.collect()
-    # python_version() may append a build suffix ("3.12.3+"); compare the numeric prefix
+    # python_version() may append a build suffix ("3.12.3+"); compare the prefix
     assert manifest["python_version"].startswith(".".join(str(v) for v in sys.version_info[:3]))
     assert isinstance(manifest["hostname"], str) and manifest["hostname"]
     assert isinstance(manifest["cuda_available"], bool)

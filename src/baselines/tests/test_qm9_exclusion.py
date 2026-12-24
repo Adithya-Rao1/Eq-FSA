@@ -1,4 +1,4 @@
-# QM9 uncharacterized exclusion: real sizes checked arithmetically, load path on a scaled-down copy.
+# QM9 uncharacterized exclusion: real sizes by arithmetic, small-copy load path.
 from __future__ import annotations
 
 from pathlib import Path

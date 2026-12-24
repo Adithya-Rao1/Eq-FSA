@@ -14,7 +14,7 @@ from baselines.export.extxyz import ENERGY_KEY, FORCES_KEY, read_extxyz, write_e
 
 
 class OffsetCalc(Calculator):
-    # returns reference + de_eV and reference forces + df_eV_A, looked up by the first coordinate
+    # returns reference + de_eV and forces + df_eV_A, looked up by first coordinate
     implemented_properties = ["energy", "forces"]
 
     def __init__(self, truth, de=0.0, df=0.0, **kw):
@@ -112,7 +112,7 @@ def _grouped_frames(shifts):
 
 
 def test_group_key_removes_one_offset_per_group():
-    # Two molecules with different zeros (+5 eV, -3 eV) and +-1 meV scatter around each.
+    # Two molecules with different zeros (+5, -3 eV) and +-1 meV scatter.
     frames, pred = _grouped_frames([("a", 5.0, (-0.001, 0.001, -0.001, 0.001)), ("b", -3.0, (0.001, -0.001))])
     m = ev.score(frames, pred, None, relative=True, group_key="smiles")
     assert m["energy_relative_mae_meV"] == pytest.approx(1.0, abs=1e-9)

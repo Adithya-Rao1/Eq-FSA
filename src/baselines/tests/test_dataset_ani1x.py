@@ -24,7 +24,7 @@ def _energy_hartree(k: int) -> float:
 
 
 def _ani_conformers(first_k: int, n_atoms: int, slots: list[str]):
-    # slots: "ok" | "nan_energy" | "nan_forces" | "nan_coords"; only "ok" consumes a sample number k
+    # slots: "ok" | "nan_energy" | "nan_forces" | "nan_coords"; only "ok" counts
     coords, energies, forces = [], [], []
     k = first_k
     for slot in slots:
@@ -60,7 +60,7 @@ def _write_ani1x_fixture(path: Path) -> None:
         group_b.create_dataset(ANI_ENERGY_KEY, data=energies)
         group_b.create_dataset(ANI_FORCES_KEY, data=forces)
 
-        # Group C has energies but no forces dataset; group D has no energy dataset at all.
+        # Group C has energies but no forces; group D has no energy dataset.
         coords, energies, _, _ = _ani_conformers(100, 2, ["ok", "ok"])
         group_c = fh.create_group("C")
         group_c.create_dataset("atomic_numbers", data=np.array([1, 1], dtype=np.uint8))
@@ -85,7 +85,7 @@ def test_load_ani1x_skips_nonfinite_and_incomplete_groups_and_sums_to_ten(tmp_pa
     ani1x = _ani1x_module()
     _write_ani1x_fixture(tmp_path / "ani.h5")
     train, val, test = ani1x.load_ani1x(str(tmp_path / "ani.h5"))
-    # 10 conformers in 2 groups: round(2*0.8) = 2 train groups, so everything goes to train
+    # 10 conformers in 2 groups: round(2*0.8) = 2 train groups, all train
     assert (len(train), len(val), len(test)) == (10, 0, 0)
 
 
@@ -94,7 +94,7 @@ ANI_CONFORMERS_PER_GROUP = 3
 
 
 def _write_ani1x_many_group_fixture(path: Path) -> None:
-    # group g holds sample numbers 3g..3g+2, so _sample_k(item) // 3 recovers the group
+    # group g holds sample numbers 3g..3g+2, so _sample_k(item) // 3 gives the group
     h5py = pytest.importorskip("h5py")
     with h5py.File(path, "w") as fh:
         for g in range(ANI_GROUP_COUNT):
@@ -186,7 +186,7 @@ def test_load_ani1x_without_forces_key_yields_energy_only_samples(tmp_path):
     train, val, test = ani1x.load_ani1x(str(tmp_path / "ani.h5"), forces_key=None)
     # NaN forces keep a conformer (A 5, B 6, C 2 = 13); NaN energy or coords drop it
     assert len(train) + len(val) + len(test) == 13
-    # 3 groups: round(3*0.8) = 2 train, 0 val, 1 test; seed 0 orders A,C,B, so train = A + C = 7, test = B = 6
+    # 3 groups: round(3*0.8) = 2 train, 1 test; seed 0 gives A,C,B: train 7, test 6
     assert (len(train), len(val), len(test)) == (7, 0, 6)
     assert all("forces" not in d[i] for d in (train, val, test) for i in range(len(d)))
 

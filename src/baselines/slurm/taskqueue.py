@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-# File-based task queue on the shared filesystem: atomic renames, stale heartbeats reclaimed. Stdlib only.
+# File-based task queue on the shared filesystem: atomic renames, heartbeats.
 
 import json
 import os
