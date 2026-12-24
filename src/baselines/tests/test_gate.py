@@ -68,9 +68,11 @@ def test_g2_checks_energy_and_force_and_fails_on_either(tmp_path):
     assert _verdict("G2", _g2(tmp_path, 2.3, 12.0, "bad")) == DEVIATES
 
 
-def test_g2_unverified_nequip_is_refused(tmp_path):
+def test_g2_nequip_reference_is_verified_and_an_unverified_one_is_refused(tmp_path):
     run = write_run(str(tmp_path), "n", "nequip", ASPIRIN[1], ASPIRIN[2], {"energy_mae_meV": 2.3, "force_mae_meV_per_A": 8.2})
-    result = gate.run_gate("G2", run)
+    assert gate.run_gate("G2", run)["verdict"] == PASS
+    refs = write_references(str(tmp_path / "unver.yaml"), unverified=("G2-nequip-rmd17-aspirin-energy",))
+    result = gate.run_gate("G2", run, references=refs, reference_id="G2-nequip-rmd17-aspirin-energy")
     assert result["verdict"] == REFUSED and result["exit_code"] == 3 and "verified: False" in result["checks"][0]["reasons"][0]
 
 
@@ -101,10 +103,11 @@ def test_g4_ratio_factor_is_optional_and_enforced_when_given(tmp_path):
     assert _verdict("G4", lr, sr_run_dir=sr, ratio_factor=2.0) == DEVIATES
 
 
-def test_g5_reference_is_unverified_until_a_human_flips_it(tmp_path):
+def test_g5_references_are_verified_and_an_unverified_one_is_refused(tmp_path):
     run = _ko(tmp_path, 5.4, 33.0)
-    assert _verdict("G5", run, reference_id="G5-c10h2-4g-energy") == REFUSED
-    refs = write_references(str(tmp_path / "ok.yaml"), ("G5-c10h2-4g-energy", "G5-c10h2-4g-force"))
+    unver = write_references(str(tmp_path / "unver.yaml"), unverified=("G5-c10h2-4g-energy",))
+    assert _verdict("G5", run, references=unver, reference_id="G5-c10h2-4g-energy") == REFUSED
+    refs = write_references(str(tmp_path / "ok.yaml"))
     energy = gate.run_gate("G5", run, references=refs, reference_id="G5-c10h2-4g-energy")["checks"][0]
     assert energy["status"] == PASS and energy["measured"]["value"] == pytest.approx(0.45) and energy["measured"]["unit"] == "meV/atom"
     force = gate.run_gate("G5", run, references=refs, reference_id="G5-c10h2-4g-force")["checks"][0]
@@ -118,11 +121,12 @@ def test_g6_gaff_recomputed_and_gnn_band(tmp_path):
     assert result["verdict"] == PASS and result["checks"][0]["recomputed"]["n_structures"] == 642
     assert result["checks"][0]["recomputed"]["gaff_mae_kcal_per_mol"] == pytest.approx(0.4, abs=0.01)
     assert _verdict("G6", None, freesolv_file=write_database(str(tmp_path / "s.txt"), 5), reference_id="G6-gaff-recomputed") == REFUSED
-    refs = write_references(str(tmp_path / "ok.yaml"), ("G6-gnn-moleculenet-random",))
+    refs = write_references(str(tmp_path / "ok.yaml"))
     band = dict(references=refs, reference_id="G6-gnn-moleculenet-random")
     assert _verdict("G6", _gnn(tmp_path, 1.2), **band) == PASS
     assert _verdict("G6", _gnn(tmp_path, 4.0, "hi"), **band) == DEVIATES
-    assert _verdict("G6", _gnn(tmp_path, 1.2, "u"), reference_id="G6-gnn-moleculenet-random") == REFUSED
+    unver = write_references(str(tmp_path / "unver.yaml"), unverified=("G6-gnn-moleculenet-random",))
+    assert _verdict("G6", _gnn(tmp_path, 1.2, "u"), references=unver, reference_id="G6-gnn-moleculenet-random") == REFUSED
 
 
 def test_g6_gaff_run_numbers_are_compared_with_the_recomputation(tmp_path):

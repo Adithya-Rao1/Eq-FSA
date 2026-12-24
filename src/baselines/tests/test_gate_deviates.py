@@ -49,7 +49,7 @@ def test_much_better_than_the_reference_is_flagged_as_suspicious(tmp_path):
 
 
 def test_each_comparability_class_is_reported(tmp_path):
-    refs = write_references(str(tmp_path / "ok.yaml"), ("G5-c10h2-4g-force",))
+    refs = write_references(str(tmp_path / "ok.yaml"))
     by_class = {
         "comparable": gate.run_gate("G1", _g1(tmp_path, 30.0)),
         "partly_comparable": gate.run_gate("G2", write_run(str(tmp_path), "m", *ASPIRIN, {"energy_mae_meV": 2.3, "force_mae_meV_per_A": 12.0})),
@@ -119,7 +119,8 @@ def test_same_computation_checks_stay_fail_and_block(tmp_path):
 
 
 def test_unverified_reference_refuses_with_exit_3_but_does_not_block(tmp_path):
-    result = gate.run_gate("G5", _ko(tmp_path, 5.4, 33.0), reference_id="G5-c10h2-4g-energy")
+    unver = write_references(str(tmp_path / "unver.yaml"), unverified=("G5-c10h2-4g-energy",))
+    result = gate.run_gate("G5", _ko(tmp_path, 5.4, 33.0), references=unver, reference_id="G5-c10h2-4g-energy")
     assert result["verdict"] == REFUSED and result["exit_code"] == 3 and result["blocks_production"] is False
     check = result["checks"][0]
     assert check["blocks_production"] is False and check["refusal_kind"] == "reference_unverified" and "reference unverified: comparison skipped" in check["reasons"]

@@ -118,10 +118,10 @@ Reproduction gates G1-G7 (`python -m baselines.repro.gate`; collaborator on the 
 | Id | Reproduce | Reference | Pass rule and default tolerance |
 |---|---|---|---|
 | G1 | SchNet and PaiNN on QM9 U0 | original papers | within 15% (1 meV floor), proposed |
-| G2 | MACE and NequIP on rMD17 aspirin | original papers (NequIP unverified) | within 25%, proposed |
+| G2 | MACE and NequIP on rMD17 aspirin | original papers (all verified) | within 25%, proposed |
 | G3 | LES on the cace-lr-fit fits: evaluate the shipped checkpoint, then retrain | shipped scripts and checkpoints | evaluation equal to 1e-6 relative (plan default, FAIL on a miss); retrain within 25%, proposed; blocked until an evaluator for the shipped checkpoints exists |
 | G4 | RSA random charges and liquid NaCl, short range vs long range at equal receptive field | RSA Table 1, context only | qualitative: the long-range model beats the short-range one on force MAE |
-| G5 | 4G-HDNNP on the Ko et al. sets | Ko et al. table (unverified) | within 50%, proposed |
+| G5 | 4G-HDNNP on the Ko et al. sets | Ko et al. Table 1 (verified; DFT-optimized structures) | within 50%, proposed |
 | G6 | FreeSolv: bundled GAFF MAE and RMSE recomputed from the file; one standard GNN on the random split | file; MoleculeNet protocol | GAFF recomputed to 1e-9 relative (plan default, FAIL on a miss); GNN RMSE in the band 0.6 to 2.0 kcal/mol, proposed |
 | G7 | six baselines on QM9 and rMD17 aspirin, rerun after a refactor | `repro/g7_baselines/` (5-epoch seed-0 runs) | no test MAE more than 5% above the baseline (proposed from measured rerun noise); a miss is FAIL |
 
@@ -223,7 +223,7 @@ Done when: <PASS when column>. Report PASS or FAIL per check with the command an
 
 A. Caps for MD22 and SPICE (provisional in `config/caps.yaml`).
 B. Epoch counts and hyperparameters per family (set by the tuning phase); the G1 published recipe is not coded.
-C. Gate tolerances marked proposed in section 5; unverified references (G2 NequIP, all of G5, the G6 GNN band).
+C. Gate tolerances marked proposed in section 5; the G6 GNN band is a proposal (MoleculeNet Table 8 read: GNN test RMSE 1.15 to 1.63 kcal/mol).
 D. Whether the ORCA 6 license exists (COSMO-RS and xtb stay deferred).
 E. Licenses not yet verified: MD22, rMD17, the SPICE data record, fairchem, RSA paper text.
 F. G3 needs an evaluator for the shipped CACE checkpoints.

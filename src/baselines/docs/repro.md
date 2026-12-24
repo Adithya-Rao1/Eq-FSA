@@ -19,19 +19,18 @@ Each reference has `value`, `unit`, `source` (paper, table, link), `verified` an
 | G1 | SchNet QM9 U0 | 14 meV | SchNet JCP 2018, Table I | yes |
 | G1 | PaiNN QM9 U0 | 5.85 meV | PaiNN, Table II | yes |
 | G2 | MACE aspirin energy, force | 2.2 meV, 6.6 meV/A | MACE, Table 1 | yes |
-| G2 | NequIP aspirin energy, force | 2.3 meV, 8.2 meV/A | MACE Table 1 (NequIP column) | no |
+| G2 | NequIP aspirin energy, force | 2.3 meV, 8.2 meV/A | NequIP Nat. Commun. 2022, Table 2 (l = 3) | yes |
 | G3 | LES shipped checkpoints | computed on cluster | cace-lr-fit repository | yes (files exist) |
 | G4 | RSA random charges and NaCl, SR and LR (8 numbers) | see YAML | RSA Table I | yes |
-| G5 | 4G-HDNNP C10H2 and C10H3+ (4 numbers) | see YAML | Ko et al., arXiv v1 Table I | no |
+| G5 | 4G-HDNNP C10H2 and C10H3+ (4 numbers) | see YAML | Ko et al. Nat. Commun. 2021, Table 1 (DFT-optimized structures) | yes |
 | G5 | numbers from two later papers | not located | none | no |
 | G6 | GAFF MAE and RMSE | recomputed from file | FreeSolv v0.52 | yes |
-| G6 | GNN band, MoleculeNet random split | to be set | MoleculeNet | no |
+| G6 | GNN band, MoleculeNet random split | band 0.6 to 2.0 (proposed); published GNN test RMSE 1.15 to 1.63 | MoleculeNet, Table 8 | yes |
 
-## Unverified items a human must check
+## Still unverified
 
-- G2 NequIP: read the NequIP paper (Batzner et al., Nat. Commun. 2022) or its rMD17 supplement for the aspirin numbers and the recipe.
-- G5 4G-HDNNP: compare the arXiv v1 Table I values with the published Nat. Commun. Table 1 (the publisher site and PMC blocked automated access), and name the two later papers.
-- G6 GNN band: read the MoleculeNet FreeSolv table and the source of the 0.6 kcal/mol noise floor.
+- G5 numbers from two later papers: a placeholder, no gate uses it; the PLAN_WAVES text does not name the papers.
+- The G6 band 0.6 to 2.0 kcal/mol is a proposal; the paper gives GNN means, not a band, and the 0.6 kcal/mol FreeSolv uncertainty is a default value for most rows.
 
 ## Licenses
 
@@ -163,9 +162,9 @@ Tolerance precedence is the `--tolerances` file (source user), a `tolerance` fie
 | `provenance_problems` | `repro/checks/runs.py:91` | (refusals, warnings): missing block, no git sha or data checksum, dirty tree, train fraction below 1 |
 | `load_run` | `repro/checks/runs.py:114` | `Run` with its run-level refusals (provenance, empty or non-finite sections) |
 | `write_run` | `repro/checks/selftest.py:19` | synthetic run directory with a metrics.json |
-| `write_references` | `repro/checks/selftest.py:30` | references.yaml copy with chosen entries marked verified |
-| `write_database` | `repro/checks/selftest.py:43` | synthetic FreeSolv-format file |
-| `run_selftest` | `repro/checks/selftest.py:126` | every gate type with known verdicts, exit codes and `blocks_production`, including DEVIATES in each comparability class; exit 0 only if all match |
+| `write_references` | `repro/checks/selftest.py:30` | references.yaml copy with chosen entries marked verified or unverified |
+| `write_database` | `repro/checks/selftest.py:45` | synthetic FreeSolv-format file |
+| `run_selftest` | `repro/checks/selftest.py:129` | every gate type with known verdicts, exit codes and `blocks_production`, including DEVIATES in each comparability class; exit 0 only if all match |
 | `Spec.matches_dataset` | `repro/checks/specs.py:28` | dataset id fullmatches the spec's regex |
 | `Spec.matches_split` | `repro/checks/specs.py:31` | split name matches the spec's regex |
 | `specs_for` | `repro/checks/specs.py:62` | specs of one gate by reference id |

@@ -35,15 +35,15 @@ entries:
       - "Force errors depend strongly on the energy-to-force loss weighting, which differs between recipes."
   G2-nequip-rmd17-aspirin-energy:
     comparability: partly_comparable
-    comparability_note: "The value is the NequIP column of the MACE table, trained by the MACE authors; the entry is also unverified."
+    comparability_note: "Same molecule and 950/50 train/validation protocol as the NequIP paper's rMD17 Table 2 (l = 3); hyperparameters and split are not the paper's."
     caveats:
-      - "The reference was read only as a column of the MACE table, not in the NequIP paper; its recipe is unknown here."
-      - "Our NequIP hyperparameters (layers, features, epochs) are not the ones behind that column."
+      - "The paper samples its 950/50 split uniformly from the full 100k trajectory and tests on all remaining configurations; we use one fixed rMD17 split file and its test set."
+      - "Our NequIP hyperparameters (layers, features, epochs, loss weights) are not the paper's (5 interaction blocks, learning rate 0.01, batch size 5, l = 3)."
   G2-nequip-rmd17-aspirin-force:
     comparability: partly_comparable
     comparability_note: "Same as the NequIP energy entry."
     caveats:
-      - "The reference was read only as a column of the MACE table, not in the NequIP paper; its recipe is unknown here."
+      - "Same split and hyperparameter differences as the NequIP energy entry; the published force cell is 8.2 meV/A, the arXiv preprint prints 8.5."
       - "Force errors depend strongly on the energy-to-force loss weighting."
   G3-les-shipped-checkpoints:
     comparability: comparable
@@ -73,10 +73,10 @@ entries:
   G4-nacl-sr-force: *g4_nacl
   G5-c10h2-4g-energy: &g5
     comparability: apples_to_oranges
-    comparability_note: "The paper's errors are on DFT-optimized structures; ours are on a random 90/10 test split of the full data set, so the structures differ."
+    comparability_note: "The paper's Table 1 errors are on DFT-optimized structures; ours are on a random 90/10 test split of the full data set, so the structures differ."
     caveats:
       - "The reference is evaluated on DFT-optimized structures, which are low-energy and easy; our test set samples the whole data set, including strained geometries."
-      - "The reference is unverified and was read in the arXiv v1 preprint, not the published table."
+      - "The paper does not say whether the Table 1 energy and force errors are MAE or RMSE; ours are MAE. Its Supplementary Information gives test RMSE over the whole data set (C10: energy 1.194 meV/atom, forces 78.00 meV/A), several times higher than Table 1."
       - "Our force MAE is pooled over both charge states of the data set, while the paper reports one value per system."
       - "The hyperparameters, number of epochs and the charge-training stage of the paper are not reproduced."
   G5-c10h2-4g-force: *g5
@@ -88,8 +88,8 @@ entries:
     caveats: []
   G6-gnn-moleculenet-random:
     comparability: partly_comparable
-    comparability_note: "A band, not a published number: the bounds are proposed, MoleculeNet's table was not read, and FreeSolv's test set is tiny."
+    comparability_note: "A band, not a published number: the bounds are proposed; MoleculeNet Table 8 reports random-split GNN test RMSE of 1.15 to 1.63 kcal/mol (mean of three runs, std 0.12 to 0.28), inside the band."
     caveats:
       - "FreeSolv holds 642 molecules, so the random test split has about 64 molecules and the RMSE has a sampling noise of the same order as the band width."
-      - "The band bounds are a proposal around the 0.6 kcal/mol experimental noise floor; the MoleculeNet value was not read."
+      - "The lower bound follows the 0.6 kcal/mol experimental uncertainty, which in FreeSolv v0.52 is a default value for 459 of 642 rows, not a measured noise floor."
       - "Our model is a pooled-readout head on a fine-tuned backbone with placeholder hyperparameters, not a tuned MoleculeNet GNN."
