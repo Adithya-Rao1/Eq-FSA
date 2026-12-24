@@ -698,8 +698,8 @@ python3 -m baselines.repro.gate G2 --run-dir $S/runs/phase2_train_calibration/ma
 ```
 Expected: energy MAE near 2.2 meV and force MAE near 6.6 meV/A (950 train, 50 validation, `rmd17_split_0_val50`). Run the NequIP command as well, with `--reference-id G2-nequip-rmd17-aspirin-energy`: expect exit 3 and `reference unverified: comparison skipped`; **REPORT** it (not blocking).
 
-### G3: LES against the shipped cace-lr-fit checkpoints (needs the CACE code, not one of our images)
-Reference: the shipped `best_model.pth` evaluated by us, then a retrain with their script. Requires CC BY-NC code: academic use only (section 3.0). The gate itself exists (`--reference-metrics STORED --mode eval|retrain`); what is missing is the evaluation of the shipped checkpoint (gap 4), so there is nothing to compare yet.
+### G3: shipped cace-lr-fit checkpoints, evaluated with `repro/cace_eval.py` (needs the CACE code, not one of our images)
+Reference: the shipped `best_model.pth` or `model.pth`, evaluated on the frames its own fit held out. Requires CC BY-NC code: academic use only (section 3.0); the CACE checkouts and the checkpoints are never committed or put in an image. Two evaluation paths run on the same frames: CACE's own `EvaluateTask` writes the stored file, and `CACECalculator` driven by our shared ASE evaluator writes the run file; `--mode eval` checks that the two agree to 1e-6 relative (a miss is FAIL: a bug in our evaluation). A retrained LES run against the stored file is `--mode retrain` (25%, DEVIATES on a miss).
 ```bash
 git clone https://github.com/BingqingCheng/cace-lr-fit.git $S/cace-lr-fit
 ```
@@ -707,23 +707,29 @@ git clone https://github.com/BingqingCheng/cace-lr-fit.git $S/cace-lr-fit
 git -C $S/cace-lr-fit checkout c009da6edf720b9302b7eadfe2a00b6694dfd70c
 ```
 ```bash
-mkdir -p $S/gates/G3/work/fit && git clone https://github.com/BingqingCheng/cace.git $S/gates/G3/work/cace
+git clone https://github.com/BingqingCheng/cace.git $S/cace
 ```
+The fits came from two different CACE states (evidence in `docs/repro.md`, commits in `repro/references.yaml`): the dimer fits need `459e226`, the Ko-set fits (NaCl, carbon chain, Au-MgO) need `f6f6afd`; `ad93b84` evaluates both to float noise.
 ```bash
-git -C $S/gates/G3/work/cace log -1 --format=%H
+git -C $S/cace worktree add --detach $S/cace-459e226 459e226 && git -C $S/cace worktree add --detach $S/cace-f6f6afd f6f6afd
 ```
-Expected: `3f1a66552684d7f31710d5f9b98e8d56d53eb6a0` (the head on the day this was written; the commit used by cace-lr-fit is not recorded anywhere: open item 9). The training script expects `../cace/` and `../NaCl.xyz` relative to the folder it runs in, so lay it out like this:
+CACE runs in a plain virtual environment (`numpy<2` and `ase<=3.22.1` are its own pins; `cace.tasks` imports `lightning`):
 ```bash
-cp $S/data/longrange/e2e_ko/NaCl.xyz $S/gates/G3/work/NaCl.xyz && cp $S/cace-lr-fit/fit-4hdnnp-NaCl/fit-cace-nnp.py $S/gates/G3/work/fit/
+python3 -m venv $S/venvs/mlip-cace && $S/venvs/mlip-cace/bin/pip install torch==2.5.0 "numpy<2" ase==3.22.1 matscipy "lightning==2.4.0" pyyaml
 ```
+Expected: pip finishes without a resolver error. **REPORT** any import error of `import cace` (open item 9). The evaluator reads our exports, so export the dimers and the NaCl set first (section 5.2). One class, stored file and run file:
 ```bash
-cd $S/gates/G3/work/fit && srun -p $GPU_PART --gres=gpu:1 -c 8 --mem 40G -t 1-00:00:00 $SING $S/mlip-mpnn.sif python3 fit-cace-nnp.py
+PYTHONPATH=$S/Eq-FSA/src $S/venvs/mlip-cace/bin/python -m baselines.repro.cace_eval --recipe dimer_CC --lr-fit-dir $S/cace-lr-fit --data-dir $S/exports/dimer_CC_fixed_train_test --cace-src $S/cace-459e226 --out $S/gates/G3/dimer_CC.stored.json --calculator-out $S/gates/G3/dimer_CC.run/metrics.json --device cpu
 ```
-Expected: training logs, then `best_model.pth` and `hydrocarbon-model.pth` in `$S/gates/G3/work/fit` (the script is hard-wired to `cuda`; `import cace` works in the `mlip-mpnn` Python with the clone on the path, which the script sets itself). The shipped checkpoint to compare with is `$S/cace-lr-fit/fit-4hdnnp-NaCl/best_model.pth` (78,242 bytes); the dimer checkpoints are `$S/cace-lr-fit/fit-lode/fit-lode-<class>-r5/model.pth` (classes AA, CA, CC, CP, PA, PP; `-sr` folders are the short-range fits). There is no command that evaluates a shipped checkpoint (gap 4). Do the clone and retrain only if Adithya asks; otherwise **REPORT** that G3 is blocked on gap 4. When the evaluation script exists, the two comparisons are:
+Expected: the printed `stored`, `cace_metrics` and `calculator` blocks agree (stored and calculator exactly, CACE's own metric to about 1e-7 relative, float32). Recipes are `dimer_<CC|CA|PA|CP|PP|AA>` (and `_sr` for the short-range fits), `nacl`, `carbon_chain`, `aumgo`, `aumgo_sr`; `nacl` is slow on CPU (about 5 s a frame), so run it on a GPU node with `--cace-src $S/cace-f6f6afd --device cuda`. The evaluator stops if a held-out frame is also a training frame of the shipped fit, or is missing from the export. Then the gate:
 ```bash
-python3 -m baselines.repro.gate G3 --run-dir RUN --reference-metrics STORED_EVAL_METRICS --mode eval --out $S/gates/G3_eval.json
+python3 -m baselines.repro.gate G3 --run-dir $S/gates/G3/dimer_CC.run --reference-metrics $S/gates/G3/dimer_CC.stored.json --mode eval --out $S/gates/G3/dimer_CC_eval.json
 ```
-Evaluation against the stored evaluation must match to 1e-6 relative: a miss is FAIL (exit 1, blocking). The retrain comparison (`--mode retrain`, 25% proposal) is DEVIATES on a miss.
+Expected: PASS, exit 0. The E2a export holds the total energy, while the shipped dimer fits learn `inter_energy`, so a retrained LES run on the E2a export is not comparable to the stored dimer numbers until it trains on `inter_energy`; the NaCl and Ko sets use the same energy in both. The retrain comparison is:
+```bash
+python3 -m baselines.repro.gate G3 --run-dir RUN --reference-metrics $S/gates/G3/nacl.stored.json --mode retrain --out $S/gates/G3/nacl_retrain.json
+```
+The retraining script of the shipped NaCl fit (`fit-4hdnnp-NaCl/fit-cace-nnp.py`) expects `../cace/` and `../NaCl.xyz` next to its folder and is hard-wired to `cuda`; run it only if Adithya asks.
 
 ### G4: RSA random charges and liquid NaCl, short range (SR) against long range (LR) at equal receptive field
 Qualitative (decision of 2026-12-23): PASS when the long-range model has the lower force MAE than the short-range model on both data sets. RSA's published numbers are context only (comparability: partly). The four runs are direct commands (6 A cutoff and two message-passing layers: mace-torch 0.3.9 cannot save a model with one layer, so RSA's one-layer setting cannot be matched). MACE is the short-range model and `mace_rsa` the long-range one; `EP` is Adithya's epoch count. Needs the exports of section 5.2.
@@ -1101,12 +1107,12 @@ Save for any report: the last 60 lines of the log, the queue `status` line of se
 | 1 | Hyperparameters, epochs and loss weights are placeholders (`--epochs` defaults to 1; the E2 and E4 settings were never tuned) | Adithya | after section 8; send `EP` per family |
 | 2 | The six images are built and verified on the test box (`docs/images.md`), not on this cluster; `mlip-lorem` needs a CUDA 13 driver | collaborator | section 2; **REPORT** the driver line and each build result |
 | 3 | G1 "published recipe" (epochs, schedule, batch size for SchNet and PaiNN on QM9) is not coded; the wrappers run placeholder defaults | Adithya | give the recipe or accept the defaults for the gate |
-| 4 | Gate tolerances are proposals (section 7), not decisions; unverified references cannot gate (G2 NequIP, all of G5, G6 GNN band: reported, not blocking); G3 is blocked on gap 4 | Adithya | read the numbers the gates print, confirm or change the tolerances (`--tolerances`) |
+| 4 | Gate tolerances are proposals (section 7), not decisions; unverified references cannot gate (G2 NequIP, all of G5, G6 GNN band: reported, not blocking); G3 runs with `repro/cace_eval.py` (section 7) | Adithya | read the numbers the gates print, confirm or change the tolerances (`--tolerances`) |
 | 5 | Closed: gate runner merged; the document uses its interface (`--run-dir`, `--reference-id`, `--out`, `--selftest`; G4 takes the folder with `sr/` and `lr/`) | | |
 | 6 | Closed: G7 threshold is 5% (proposed, from measured rerun noise) and the 12 reference files are in `repro/g7_baselines/` | | |
 | 7 | Image digest: queue and sbatch jobs now bind `<image>.sif.sha256` to `/opt/image_digest.txt`, but this was never seen in a real container; until then `provenance.image_digest` may still be empty or `UNVERIFIED-BUILD` | collaborator | section 9.1: check the digest after the first real run |
 | 8 | 4G-HDNNP: the CUDA path is merged and the launcher passes `--device cuda`; job class is 1 GPU, 8 CPUs, 32 GB, two days (placeholders); no GPU walltime was measured (on CPU one epoch on `ko_c10_random_90_10`, 8,115 frames, ran for over 25 minutes on 20 busy cores); it needs per-atom reference charges, so only E2e sets run it | Adithya | time one gate run (G5) before queueing E2e |
-| 9 | CACE: the commit used by cace-lr-fit is not recorded; its dependencies (`numpy<2`, `ase<=3.22.1`) were not checked against the images | collaborator | **REPORT** import errors when trying G3 |
+| 9 | CACE: commits found (`459e226` for the dimer fits, `f6f6afd` for the Ko-set fits, `ad93b84` for both; `repro/references.yaml`, `docs/repro.md`); CACE runs in its own virtual environment, not in an image (`numpy<2`, `ase==3.22.1`, `lightning==2.4.0`, torch 2.5.0) | collaborator | **REPORT** import errors when trying G3 on the cluster |
 | 10 | Tuning has no grids for E2 and E4 (the campaign says so and renders nothing); the estimate covers them only with `--timing` numbers | Adithya | after the first E2 timings |
 | 11 | E2h (phosphorene exfoliation) is dropped unless Adithya supplies the paper's source data; SN2 uses the whole data set including fragments and all halogens; G4 is qualitative | Adithya | nothing now |
 | 12 | Licenses unknown or unverified: MD22, rMD17, the SPICE data record, fairchem, Ewald-MP code (Hippocratic 3.0, nothing copied), RSA paper text; Solv@TUM is CC-BY-SA-4.0 (decided 2026-12-23; `references.yaml` keeps `verified: false`, share-alike applies to derived data); ORCA 6 and openCOSMO-RS (deferred) | Adithya | section 3.0 stop lines |
@@ -1167,10 +1173,10 @@ Save for any report: the last 60 lines of the log, the queue `status` line of se
 | 7 | G5 gate on a fixture `ko_c10` run | partially | exit 3 `reference unverified`, `blocks_production` false; four reference entries listed; `--tolerances` file marks the source `user`; `ko_ag3` fixture answers `match no G5 reference`; `hdnnp4g_wrapper --device cuda --dry-run` printed the configuration; no timed GPU run |
 | 7 | G6 GAFF with the real `database.txt` and `--freesolv-file` | yes | PASS, exit 0; with a fixture run lacking `gaff_column_test` the answer is a refusal |
 | 7 | G6 GNN on a fixture `solvation_schnet` run | partially | exit 3 (band unverified) |
-| 7 | G1, G2, G3 and G7 gate commands | partially | each gate id is covered by the selftest; no real run was gated; G3 cannot run (gap 4) |
+| 7 | G1, G2 and G7 gate commands | partially | each gate id is covered by the selftest; no real run was gated |
 | 7 | G5 training and evaluation (4G-HDNNP, Ko C10, 2% of the training set, 1 epoch, CPU) | yes | earlier session: train 431 s and evaluation 37 s, exit 0; a full epoch on the 8,115 frames was not finished; the GPU path was not timed |
 | 7 | G4 training and evaluation commands (MACE and MACE-RSA, random charges) | yes | earlier session: 1 epoch on 20% of the training set, batch size 4, 2 layers: SR run 65 s and LR run 74 s plus evaluations |
-| 7 | G3 | no | blocked, gap 4; `import cace` and the cace-lr-fit clone worked earlier |
+| 7 | G3 stored evaluation and `--mode eval` gate on the test box | yes | see the G3 section; the cluster still needs the `mlip-cace` environment and the two CACE checkouts |
 | 8 | `campaign --phase phase1b_tune` render, `estimate`, `tuning` | yes | render (90 tasks; 80 for `mace_les lode`), `estimate` with E2 and E4 families and `--timing`, `tuning` with no runs; the skip message for E2 and E4 data sets; no tuning runs |
 | 9 | `experiments.run --list`, dry-run of every id, E3 and E5 lines | yes | |
 | 9.1 | campaign render of `phase5_e2_export`, `phase5_e2g`, `e2c`, `e2d`, `e2a`, `e2b`, `e2e`, `e2f`, `e2k`, `e2f_curve`, `e2k_sweep`, with `--queue-dir` | yes | every task count equals the table (16, 70, 70, 70, 420, 80, 320, 1120, 480, 28, 4); `--only mace_rsa` gives 1 task |
@@ -1199,7 +1205,7 @@ Closed gaps stay in the table with what closed them; open ones name the module a
 | 1 | Export of the E2 data sets from the command line | closed | `baselines.export.longrange_cli` (commit c941395, `docs/export_longrange_cli.md`); also a queue phase (2b6809b) |
 | 2 | Queueing E2, E2k (and E3, E5) tasks | closed | campaign phases `phase5_e2*`, `slurm/e2_phases.py` (commit 2b6809b, `docs/slurm_wave5b.md`) |
 | 3 | Running the E2 evaluation protocols after training | closed | `baselines.experiments.protocols.cli` (c941395) and the post-steps of the train tasks and group phases (2b6809b) |
-| 4 | G3: evaluate the shipped cace-lr-fit checkpoint and retrain-versus-shipped comparison | OPEN | `baselines/repro` has the gate (`--reference-metrics`, `--mode`) but nothing writes the stored evaluation: a script that loads `best_model.pth` or `model.pth` with CACE's `cace.tasks.EvaluateTask`, scores the cace-lr-fit test split and writes a `metrics.json` the gate can read; the shipped fit scripts also expect a different folder layout (`../cace`, `../NaCl.xyz`), see G3 |
+| 4 | G3: evaluate the shipped cace-lr-fit checkpoint and retrain-versus-shipped comparison | closed on the test box | `repro/cace_eval.py` writes the stored evaluation and the calculator-path run file, the gate compares them (`docs/repro.md`); the retrain comparison for the dimers needs a LES run on `inter_energy` (the E2a export holds the total energy) |
 | 5 | E2 and E4 tables and figures from the command line | closed | `baselines.report.cli` (c941395, `docs/report.md`) |
 | 6 | Image digests in queue-mode jobs | closed in code, unverified | `slurm/launch.py` and `slurm/run_local.py` bind the sidecar (2b6809b); see gap 10 |
 | 7 | Smoke test of `mlip-lode` and `mlip-lorem` | closed | `slurm/launch.py: SMOKE_IMAGES` now has six images (58453c3) |
@@ -1213,7 +1219,7 @@ Closed gaps stay in the table with what closed them; open ones name the module a
 | 15 | SPICE file on the box is 37,485,904,252 bytes, not the 37,479,271,148 of SPICE-2.0.1 | OPEN | section 3.5 md5 check |
 | 16 | NaCl export split | closed | `datasets/vasp_mlab.py: MLAB_SPLIT` gives 811 / 101 / 102 (80/10/10); the export carves nothing from the training part |
 | 17 | Solv@TUM license | closed | `repro/references.yaml` records CC-BY-SA-4.0 with `verified: false`; share-alike applies to anything derived from it |
-| 18 | The commit of cace-lr-fit's CACE dependency is not recorded | OPEN | open item 9 |
+| 18 | The commit of cace-lr-fit's CACE dependency is not recorded | closed | found from the pickled attributes of the checkpoints: `459e226` (dimers), `f6f6afd` (Ko sets); `repro/references.yaml` |
 | 19 | `experiments/protocols/cli.py: build_parser` defaults `--device` to `cuda`, so a protocol step on a CPU-only machine needs `--device cpu` | OPEN | minor; the queue runs the steps on GPU nodes |
 | 20 | `report/aggregate.py: collect` and E2 and E4 runs | closed | they are listed under "Runs of other experiments" with the `report.cli` command that builds their tables |
 | 21 | Flaky resume tests | closed | LOREM `kill_then_rerun` polled for a checkpoint that was still being written (fixed in the test); the 4G-HDNNP kill test now kills at a deterministic marker, root cause of the one failure unproven |
