@@ -1,23 +1,12 @@
-# Singularity 3.7 definition file for the message-passing MLIP family: NequIP, Allegro, MACE.
-# Def-file syntax/sections: https://docs.sylabs.io/guides/3.7/user-guide/definition_files.html
-# Build command: https://docs.sylabs.io/guides/3.7/user-guide/build_a_container.html
-#
-# CityUHK Burgundy facts baked into this file's design (see this project's Burgundy task brief):
-# no sudo anywhere on the cluster (build elsewhere with sudo, SFTP the .sif to $HOME/scratch/),
-# Singularity 3.7 at the fixed path /usr/bin/singularity on compute nodes, no outbound internet
-# from a running job. Code at src/baselines/codebases/{nequip,allegro,mace} is added as git
-# submodules by a sibling agent on another branch -- not present in this worktree, referenced
-# here only by the path it is documented to land at.
+# Singularity definition of the message-passing MLIP baseline image: NequIP, Allegro, MACE on torch 2.5.0 (cu124 wheel); pins mirror the Lambda box venv mlip-mpnn.
 
 Bootstrap: docker
-From: nvcr.io/nvidia/pytorch:24.08-py3
-# Same base-image pin as mlip-legacy.def, for the same reason (don't fight the NGC image's own
-# CUDA-matched torch build) -- but this is still an independently pinned, isolated environment
-# from mlip-legacy.def; it does not need to match it, only be internally consistent with its own
-# NequIP/Allegro/MACE version set.
+From: python:3.10-slim-bookworm
 
 %post
     set -eu
+
+    pip install --no-cache-dir "torch==2.5.0+cu124" --index-url https://download.pytorch.org/whl/cu124 --extra-index-url https://pypi.org/simple
 
     pip install --no-cache-dir \
         numpy==1.26.4 \
@@ -27,25 +16,8 @@ From: nvcr.io/nvidia/pytorch:24.08-py3
         nequip==0.6.1 \
         mace-torch==0.3.9
 
-    # Allegro has no official PyPI release as of writing (it's a NequIP extension distributed
-    # via git) -- pinned to a tag rather than a floating branch so this image is reproducible.
-    # NOTE: this exact tag was chosen for shape/plausibility without network access to verify
-    # against the real Allegro repo from this sandbox -- confirm the tag still exists and is
-    # compatible with nequip==0.6.1 before the first real build (flagged in this agent's report).
-    pip install --no-cache-dir "git+https://github.com/mir-group/allegro.git@v0.3.0"
+    pip install --no-cache-dir https://github.com/mir-group/allegro/archive/refs/tags/v0.3.0.tar.gz
 
-    # ---- this project's own package (src/baselines) -------------------------------------------
-    # Not installed here -- see mlip-legacy.def's %post comment for the full rationale (repo is
-    # bind-mounted at run time, not baked into the image; PYTHONPATH substitutes for `pip install
-    # -e .` below in %environment).
-
-    # ---- image digest: build-time placeholder only --------------------------------------------
-    # See mlip-legacy.def's %post comment for the full timing-order explanation: a .sif cannot
-    # know its own digest while it is still being built. The real sha256 is written by
-    # containers/build_and_verify.sh to a host-side sidecar file (<image>.sif.sha256) after the
-    # build finishes, and bind-mounted over this exact path at job run time by every
-    # slurm/templates/*.sbatch.tmpl -- baselines/provenance/env_manifest.py's
-    # `_CONTAINER_DIGEST_FILE` constant needs no change for this.
     mkdir -p /opt
     echo "UNVERIFIED-BUILD" > /opt/image_digest.txt
 
@@ -58,7 +30,7 @@ From: nvcr.io/nvidia/pytorch:24.08-py3
 %labels
     Project EqFSA
     Family mlip-mpnn
-    Contains nequip-0.6.1 allegro-v0.3.0 mace-torch-0.3.9
+    Contains nequip-0.6.1 allegro-v0.3.0 mace-torch-0.3.9 torch-2.5.0+cu124
 
 %help
     EqFSA baseline container: NequIP + Allegro + MACE.
