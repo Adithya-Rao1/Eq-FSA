@@ -14,7 +14,7 @@ GATE_REASONS = {
     "G2": ["our hyperparameters are not the paper's", "one split and one seed here against an average in the paper"],
     "G3": ["retrain mode: a new fit with our seed and optimizer settings, not the run behind the shipped checkpoint"],
     "G4": ["receptive field, layer count and unpublished hyperparameters differ from the paper's", "our test set is a different, smaller carve of the file"],
-    "G5": ["the reference is on DFT-optimized structures and ours on a random test split", "our force MAE pools both charge states", "the paper's hyperparameters and charge-training stage are not reproduced"],
+    "G5": ["Table 1 entries: the reference is on DFT-optimized structures and ours on a random test split", "RMSE entries: the paper's test split is not the same as ours", "our force MAE pools both charge states", "the paper's hyperparameters and charge-training stage are not reproduced"],
     "G6": ["the test set is small, so the metric has a large sampling noise", "placeholder hyperparameters of our solvation head"],
 }
 WORSE = ["training budget shorter than the reference's (epochs, early stopping)", "hyperparameters not tuned for this data set",

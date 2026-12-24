@@ -62,6 +62,16 @@ def test_each_comparability_class_is_reported(tmp_path):
     assert "DFT-optimized" in " ".join(by_class["apples_to_oranges"]["possible_reasons"])
 
 
+def test_g5_rmse_entries_are_partly_comparable_and_say_what_differs(tmp_path):
+    refs = write_references(str(tmp_path / "ok.yaml"))
+    run = write_run(str(tmp_path), "kr", "hdnnp4g", "ko_nacl", "random_90_10", {"energy_rmse_meV_per_atom": 0.48, "force_rmse_meV_per_A": 150.0})
+    result = gate.run_gate("G5", run, references=refs, reference_id="G5-nacl-4g-rmse-force")
+    check = result["checks"][0]
+    assert result["verdict"] == DEVIATES and check["comparability"] == "partly_comparable" and result["blocks_production"] is False
+    text = " ".join(check["possible_reasons"])
+    assert "unpublished hyperparameters" in text and "split" in text
+
+
 def test_custom_comparability_file_and_unclassified_fallback(tmp_path):
     custom = tmp_path / "c.yaml"
     custom.write_text(yaml.safe_dump({"entries": {"G1-schnet-qm9-u0": {"comparability": "apples_to_oranges", "comparability_note": "n", "caveats": ["my caveat"]}}}))

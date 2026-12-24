@@ -197,7 +197,7 @@ gates:
           table: "Table 1 (4G-HDNNP rows; caption: Energy error (meV/atom) and mean errors of the atomic charges (10^-3 e) and forces (eV/A) of C10H2 and C10H3+ with respect to DFT ... for the DFT-optimized structures)"
           link: https://doi.org/10.1038/s41467-020-20427-2
         verified: true
-        notes: "Read in the published article (CC BY 4.0, pdf of 12:398). The paper does not say whether the energy and force errors are MAE or RMSE, and they are for the DFT-optimized structures only, not a test set. For context, Supplementary Table 1 gives the 4G test RMSE over the whole C10H2/C10H3+ data set (984 test structures): energy 1.194 meV/atom, forces 78.00 meV/A."
+        notes: "Read in the published article (CC BY 4.0, pdf of 12:398). The paper does not say whether the energy and force errors are MAE or RMSE, and they are for the DFT-optimized structures only, not a test set. The G5-c10-4g-rmse entries below hold the test RMSE over the whole data set."
       - id: G5-c10h2-4g-force
         model: 4G-HDNNP
         dataset: C10H2 (DFT-optimized structures)
@@ -224,7 +224,82 @@ gates:
         unit: eV/Angstrom
         source: *ko
         verified: true
-        notes: "Table 1, 4G-HDNNP row of C10H3+, forces column. Not gated, context from the Supplementary Information (test RMSE over the whole data set, 4G): Ag3+/- 1.323 meV/atom and 31.69 meV/A (1083 test structures); Na8/9Cl8+ 0.481 meV/atom and 32.78 meV/A (507); Au2-MgO 0.219 meV/atom and 66.00 meV/A (532). Main text for Ag3: 4G energy errors 1.166 meV/atom (Ag3-) and 0.320 meV/atom (Ag3+); the 2G numbers in the same sentence carry a unit typo (eV/atom)."
+        notes: "Table 1, 4G-HDNNP row of C10H3+, forces column. Main text for Ag3: 4G energy errors 1.166 meV/atom (Ag3-) and 0.320 meV/atom (Ag3+), not gated; the 2G numbers in the same sentence carry a unit typo (eV/atom)."
+      - id: G5-c10-4g-rmse-energy
+        model: 4G-HDNNP
+        dataset: C10H2/C10H3+ (whole data set)
+        quantity: test energy RMSE
+        value: 1.194
+        unit: meV/atom
+        source: &ko_si
+          paper: "Ko et al., Nat. Commun. 12, 398 (2021), Supplementary Information (41467_2020_20427_MOESM1_ESM.pdf)"
+          table: "Supplementary Tables 1, 5, 9 and 12 (4G rows, test; RMSE of energies in meV/atom and forces in meV/A)"
+          link: https://doi.org/10.1038/s41467-020-20427-2
+        verified: true
+        notes: "Supplementary Table 1, 4G row, test, energy column, read in the SI PDF. The data set has 9035 training and 984 test structures; how the test structures were chosen is not stated. Pooled over all frames of the data set, not per charge state."
+      - id: G5-c10-4g-rmse-force
+        model: 4G-HDNNP
+        dataset: C10H2/C10H3+ (whole data set)
+        quantity: test force RMSE
+        value: 78.00
+        unit: meV/Angstrom
+        source: *ko_si
+        verified: true
+        notes: "Supplementary Table 1, 4G row, test, forces column, read in the SI PDF. The data set has 9035 training and 984 test structures; how the test structures were chosen is not stated. Pooled over all frames of the data set, not per charge state."
+      - id: G5-ag3-4g-rmse-energy
+        model: 4G-HDNNP
+        dataset: Ag3+/- (whole data set)
+        quantity: test energy RMSE
+        value: 1.323
+        unit: meV/atom
+        source: *ko_si
+        verified: true
+        notes: "Supplementary Table 5, 4G row, test, energy column, read in the SI PDF. The data set has 9930 training and 1083 test structures; how the test structures were chosen is not stated. Pooled over all frames of the data set, not per charge state."
+      - id: G5-ag3-4g-rmse-force
+        model: 4G-HDNNP
+        dataset: Ag3+/- (whole data set)
+        quantity: test force RMSE
+        value: 31.69
+        unit: meV/Angstrom
+        source: *ko_si
+        verified: true
+        notes: "Supplementary Table 5, 4G row, test, forces column, read in the SI PDF. The data set has 9930 training and 1083 test structures; how the test structures were chosen is not stated. Pooled over all frames of the data set, not per charge state."
+      - id: G5-nacl-4g-rmse-energy
+        model: 4G-HDNNP
+        dataset: Na8/9Cl8+ (whole data set)
+        quantity: test energy RMSE
+        value: 0.481
+        unit: meV/atom
+        source: *ko_si
+        verified: true
+        notes: "Supplementary Table 9, 4G row, test, energy column, read in the SI PDF. The data set has 4493 training and 507 test structures; how the test structures were chosen is not stated. Pooled over all frames of the data set, not per charge state."
+      - id: G5-nacl-4g-rmse-force
+        model: 4G-HDNNP
+        dataset: Na8/9Cl8+ (whole data set)
+        quantity: test force RMSE
+        value: 32.78
+        unit: meV/Angstrom
+        source: *ko_si
+        verified: true
+        notes: "Supplementary Table 9, 4G row, test, forces column, read in the SI PDF. The data set has 4493 training and 507 test structures; how the test structures were chosen is not stated. Pooled over all frames of the data set, not per charge state."
+      - id: G5-aumgo-4g-rmse-energy
+        model: 4G-HDNNP
+        dataset: Au2-MgO (whole data set)
+        quantity: test energy RMSE
+        value: 0.219
+        unit: meV/atom
+        source: *ko_si
+        verified: true
+        notes: "Supplementary Table 12, 4G row, test, energy column, read in the SI PDF. The data set has 4468 training and 532 test structures; how the test structures were chosen is not stated. Pooled over all frames of the data set, not per charge state."
+      - id: G5-aumgo-4g-rmse-force
+        model: 4G-HDNNP
+        dataset: Au2-MgO (whole data set)
+        quantity: test force RMSE
+        value: 66.00
+        unit: meV/Angstrom
+        source: *ko_si
+        verified: true
+        notes: "Supplementary Table 12, 4G row, test, forces column, read in the SI PDF. The data set has 4468 training and 532 test structures; how the test structures were chosen is not stated. Pooled over all frames of the data set, not per charge state."
       - id: G5-later-papers
         model: 4G-HDNNP
         dataset: Ko et al. set
