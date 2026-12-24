@@ -729,11 +729,18 @@ The evaluator stops if a held-out frame is also a training frame of the shipped 
 ```bash
 python3 -m baselines.repro.gate G3 --run-dir $S/gates/G3/dimer_CC.run --reference-metrics $S/gates/G3/dimer_CC.stored.json --mode eval --out $S/gates/G3/dimer_CC_eval.json
 ```
-Expected: PASS, exit 0. The E2a export holds the total energy, while the shipped dimer fits learn `inter_energy`, so a retrained LES run on the E2a export is not comparable to the stored dimer numbers until it trains on `inter_energy`; the NaCl and Ko sets use the same energy in both. The retrain comparison is:
+Expected: PASS, exit 0. The retrain comparison for NaCl is:
 ```bash
 python3 -m baselines.repro.gate G3 --run-dir RUN --reference-metrics $S/gates/G3/nacl.stored.json --mode retrain --out $S/gates/G3/nacl_retrain.json
 ```
-The retraining script of the shipped NaCl fit (`fit-4hdnnp-NaCl/fit-cace-nnp.py`) expects `../cace/` and `../NaCl.xyz` next to its folder and is hard-wired to `cuda`; run it only if Adithya asks.
+For the dimers the E2a runs train on the total energy (all-electron, about -5,400 to -14,000 eV) while the shipped fits learn `inter_energy`; the export carries `energyA`, `energyB` and `inter_energy` as frame tags. Score the finished run on the binding scale (predicted total minus energyA minus energyB against `inter_energy`, 3 test frames), then run the gate on that file:
+```bash
+PYTHONPATH=$S/Eq-FSA/src python3 -m baselines.repro.dimer_binding --model mace_les --data-dir $S/exports/dimer_CC_fixed_train_test --run-dir RUN --out RUN/binding/metrics.json --device cuda
+```
+```bash
+python3 -m baselines.repro.gate G3 --run-dir RUN/binding --reference-metrics $S/Eq-FSA/src/baselines/repro/g3_stored/dimer_CC.stored.json --mode retrain --out $S/gates/G3/dimer_CC_retrain.json
+```
+Expected: exit 0 or 4 (DEVIATES), energy errors in meV/atom of the binding energy and forces in meV/A, with the possible reasons (our target is the total energy, the shipped fit used `inter_energy`; hyperparameters differ). The gate refuses a dimer retrain whose `--run-dir` is not the binding file (exit 3). The binding-scale energy errors equal the total-energy errors of the run's own `metrics.json` frame by frame. A 2-epoch test run on the box (9 training frames, batch size 5 because MACE rejects a batch larger than the training set) gave 23.8 meV/atom and 17.4 meV/A against the shipped 0.66 and 4.63: DEVIATES, as expected for 4 optimizer steps. The retraining script of the shipped NaCl fit (`fit-4hdnnp-NaCl/fit-cace-nnp.py`) expects `../cace/` and `../NaCl.xyz` next to its folder and is hard-wired to `cuda`; run it only if Adithya asks.
 
 ### G4: RSA random charges and liquid NaCl, short range (SR) against long range (LR) at equal receptive field
 Qualitative (decision of 2026-12-23): PASS when the long-range model has the lower force MAE than the short-range model on both data sets. RSA's published numbers are context only (comparability: partly). The four runs are direct commands (6 A cutoff and two message-passing layers: mace-torch 0.3.9 cannot save a model with one layer, so RSA's one-layer setting cannot be matched). MACE is the short-range model and `mace_rsa` the long-range one; `EP` is Adithya's epoch count. Needs the exports of section 5.2.
@@ -1209,7 +1216,7 @@ Closed gaps stay in the table with what closed them; open ones name the module a
 | 1 | Export of the E2 data sets from the command line | closed | `baselines.export.longrange_cli` (commit c941395, `docs/export_longrange_cli.md`); also a queue phase (2b6809b) |
 | 2 | Queueing E2, E2k (and E3, E5) tasks | closed | campaign phases `phase5_e2*`, `slurm/e2_phases.py` (commit 2b6809b, `docs/slurm_e2_phases.md`) |
 | 3 | Running the E2 evaluation protocols after training | closed | `baselines.experiments.protocols.cli` (c941395) and the post-steps of the train tasks and group phases (2b6809b) |
-| 4 | G3: evaluate the shipped cace-lr-fit checkpoint and retrain-versus-shipped comparison | closed on the test box | `repro/cace_eval.py` writes the stored evaluation and the calculator-path run file, the gate compares them (`docs/repro.md`); the retrain comparison for the dimers needs a LES run on `inter_energy` (the E2a export holds the total energy) |
+| 4 | G3: evaluate the shipped cace-lr-fit checkpoint and retrain-versus-shipped comparison | closed on the test box | `repro/cace_eval.py` writes the stored evaluation and the calculator-path run file, the gate compares them (`docs/repro.md`); the dimer retrain comparison scores the run trained on the total energy on the binding scale with `repro/dimer_binding.py` (`docs/repro.md`) |
 | 5 | E2 and E4 tables and figures from the command line | closed | `baselines.report.cli` (c941395, `docs/report.md`) |
 | 6 | Image digests in queue-mode jobs | closed in code, unverified | `slurm/launch.py` and `slurm/run_local.py` bind the sidecar (2b6809b); see gap 10 |
 | 7 | Smoke test of `mlip-lode` and `mlip-lorem` | closed | `slurm/launch.py: SMOKE_IMAGES` now has six images (58453c3) |

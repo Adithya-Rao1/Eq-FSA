@@ -68,7 +68,8 @@ def test_database_matches_exported_files(tmp_path, monkeypatch):
     ref = read_extxyz(os.path.join(data, "test.xyz"))[1]
     row = list(ase.db.connect(s["paths"]["test"]).select())[1]
     atoms = row.toatoms(add_additional_information=False)
-    assert atoms.pbc.all() and atoms.get_potential_energy() == ref.info[ENERGY_KEY]  # exact float64
+    shift = fw.reference_shift(ref, s["atomrefs"])
+    assert atoms.pbc.all() and atoms.get_potential_energy() + shift == pytest.approx(ref.info[ENERGY_KEY], abs=1e-9, rel=0)  # float64 sum, not bit-exact
     np.testing.assert_array_equal(atoms.get_forces(), ref.arrays[FORCES_KEY])
     assert atoms.get_atomic_numbers().tolist() == ref.get_atomic_numbers().tolist()
 
@@ -91,6 +92,7 @@ def test_forces_config_and_fixed_composition(tmp_path, monkeypatch):
     t = c["dataset"]["train"]["transforms"]
     assert "element_references" not in t and t["normalizer"]["fit"]["override_values"] == {"forces": {"mean": 0.0}}
     assert c["model"]["backbone"]["avg_num_nodes"] == 3.0 and c["task"]["prediction_dtype"] == "float32"
+    assert c["dataset"]["val"]["no_shuffle"] and c["dataset"]["test"]["no_shuffle"] and "no_shuffle" not in c["dataset"]["train"]  # one-frame val split crashes create_dataset
 
 
 def test_scheduler_milestones_respect_the_library_100_step_minimum(tmp_path, monkeypatch):
@@ -178,7 +180,8 @@ def test_equiformerv2_uses_the_direct_force_head_and_the_stock_forces_trainer(tm
     run = str(tmp_path / "run")
     assert fw.run(data, run, 0, dry_run=True, cutoff=3.0, epochs=1, batch_size=3) == 0
     import json
-    assert json.load(open(os.path.join(run, "wrapper.json"))) == {"cutoff": 3.0, "has_forces": True}
+    meta = json.load(open(os.path.join(run, "wrapper.json")))
+    assert {k: meta[k] for k in ("cutoff", "has_forces")} == {"cutoff": 3.0, "has_forces": True} and set(meta["atomrefs"]) == {"1", "8"}
     assert "fairchem_conservative" not in " ".join(fw.build_command("c.yml", run, 0, "cpu", False))
     assert not hasattr(fw, "trainer_name") and "--conservative" not in fw.build_parser().format_help()
 
@@ -197,3 +200,33 @@ def test_resume_patch_restores_training_state_by_default():
     assert t.seen is False
     t.load_checkpoint("p", inference_only=True)
     assert t.seen is True
+
+
+def _total_energy_export(tmp_path, n=(9, 3, 3)):
+    from baselines.export.longrange_export import write_splits
+
+    rng = np.random.default_rng(0)
+    frames = {}
+    for name, count in zip(("train", "val", "test"), n):
+        frames[name] = [{"atomic_numbers": [8, 1, 1], "positions": rng.normal(size=(3, 3)), "energy": -14000.123456789 + 1e-4 * k,
+                         "forces": rng.normal(size=(3, 3)), "charge": 0.0} for k in range(count)]
+    out = str(tmp_path / "tot")
+    os.makedirs(out)
+    write_splits(frames, out, "tot", "tot")
+    return out, frames
+
+
+def test_totals_of_1e4_eV_keep_sub_0p1_meV_resolution_through_the_library_float32_cast(tmp_path):
+    import ase.db
+    import torch
+    from ase import Atoms
+
+    out, frames = _total_energy_export(tmp_path)
+    s = fw.build_databases(out, str(tmp_path / "db"), 3.0)
+    ref = np.array([f["energy"] for f in frames["test"]])
+    stored = np.array([row.energy for row in ase.db.connect(s["paths"]["test"]).select()])
+    seen_by_library = torch.tensor(stored, dtype=torch.float32).double().numpy()  # fairchem batches the target as float32
+    shift = fw.reference_shift(Atoms("OH2"), s["atomrefs"])
+    assert np.abs(seen_by_library + shift - ref).max() < 1e-5  # 0.01 meV; a raw float32 total is off by up to 0.5 meV
+    assert np.abs(stored).max() < 1.0
+    assert np.abs(np.float32(ref) - ref).max() > 1e-4  # the unshifted totals would not survive the cast

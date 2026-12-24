@@ -51,6 +51,7 @@ entries:
     caveats:
       - "Retrain mode: our fit script, optimizer settings and seed differ from the cace-lr-fit run behind the shipped checkpoint."
       - "Retrain mode: the shipped checkpoint may come from a different train/test split of the same file."
+      - "Dimers, retrain mode: our fit trains on the total energy, the shipped fit on inter_energy (the total minus the two isolated-monomer energies); the comparison scores our predicted total minus energyA minus energyB against inter_energy, so the target and its loss weighting differ from the shipped fit."
   G4-random-charges-lr-energy: &g4_rc
     comparability: partly_comparable
     comparability_note: "Same data file and the LR-versus-SR question; the paper's hyperparameters beyond cutoff and layer count are not published, and the pass rule is qualitative."

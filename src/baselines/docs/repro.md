@@ -100,7 +100,7 @@ A deviation never removes a model/dataset pair from the queue; read possible_rea
 | Gate | Rule | Needs |
 |---|---|---|
 | G1, G2, G5 | measured value within the tolerance of the reference value, both in the reference's unit; a miss is DEVIATES | `--run-dir` |
-| G3 | every common MAE and RMSE key of the run equals the stored evaluation (`--mode eval`, a miss is FAIL) or is within the retrain tolerance (`--mode retrain`, a miss is DEVIATES) | `--reference-metrics` |
+| G3 | every common MAE and RMSE key of the run equals the stored evaluation (`--mode eval`, a miss is FAIL) or is within the retrain tolerance (`--mode retrain`, a miss is DEVIATES); a dimer retrain is REFUSED until the run is scored on the binding scale | `--reference-metrics` |
 | G4 | LR force MAE below SR force MAE on the same dataset and split, else DEVIATES; the RSA values and their SR/LR ratio are context only (`--ratio-factor F` adds a ratio band) | `--sr-run-dir`, or `--run-dir` with `lr/` and `sr/` |
 | G6 GAFF | MAE and RMSE recomputed from the file agree with an independent formula and with the run's `gaff_column_test`; the file must hold 642 rows | `--freesolv-file` |
 | G6 GNN | test RMSE inside a band, else DEVIATES | `--run-dir` |
@@ -147,8 +147,8 @@ Tolerance precedence is the `--tolerances` file (source user), a `tolerance` fie
 | `band` | `repro/checks/rules.py:97` | measured value inside a lower and upper bound (G6 GNN) |
 | `compare_keys` | `repro/checks/rules.py:113` | common MAE and RMSE keys of two runs |
 | `exact` | `repro/checks/rules.py:128` | all common keys equal within a relative tolerance (G3 evaluation and retrain) |
-| `regression` | `repro/checks/rules.py:153` | no key above the baseline by more than the relative threshold (G7) |
-| `paired` | `repro/checks/rules.py:170` | LR force MAE below SR force MAE, optional ratio factor, reference ratio as context (G4) |
+| `regression` | `repro/checks/rules.py:155` | no key above the baseline by more than the relative threshold (G7) |
+| `paired` | `repro/checks/rules.py:172` | LR force MAE below SR force MAE, optional ratio factor, reference ratio as context (G4) |
 | `Run.model` | `repro/checks/runs.py:24` | model name of the metrics file |
 | `Run.dataset` | `repro/checks/runs.py:28` | dataset id of the metrics file |
 | `Run.split` | `repro/checks/runs.py:32` | split name, or `split_kind` for solvation runs |
@@ -204,6 +204,12 @@ Tolerance precedence is the `--tolerances` file (source user), a `tolerance` fie
 | `write_json` | `repro/cace_eval.py:210` | JSON file, directories created |
 | `build_parser` | `repro/cace_eval.py:216` | CLI flags of the evaluator |
 | `main` | `repro/cace_eval.py:231` | CLI: stored file from `EvaluateTask`, run file from `CACECalculator` and the shared ASE evaluator |
+| `monomer_sum` | `repro/dimer_binding.py:18` | energyA + energyB of a dimer frame (constant within a class) |
+| `binding_frames` | `repro/dimer_binding.py:22` | copies of the test frames with `inter_energy` as the reference; raises when total - energyA - energyB disagrees with it by more than 1e-6 eV |
+| `binding_scores` | `repro/dimer_binding.py:35` | scores predicted totals on the binding scale (predicted total - energyA - energyB against `inter_energy`) |
+| `evaluate_binding` | `repro/dimer_binding.py:41` | runs the trained model on the export's test frames and writes the binding `metrics.json` |
+| `build_parser` | `repro/dimer_binding.py:57` | CLI flags of the binding evaluator |
+| `main` | `repro/dimer_binding.py:67` | CLI: binding `metrics.json` of a dimer run |
 
 ## G3 stored evaluation
 
@@ -223,11 +229,25 @@ The two files score the same frames by two code paths: `EvaluateTask` for the st
 
 | Recipe | Checkpoint | Held-out frames | Energy target |
 |---|---|---|---|
-| `dimer_<CC,CA,PA,CP,PP,AA>`, `_sr` | `fit-lode/fit-lode-<class>-r5[-sr]/model.pth` | the shipped `test-id<N>.xyz` (3 frames); the fit's validation set was the same file | `inter_energy` (the export holds the total energy; the evaluator substitutes it) |
+| `dimer_<CC,CA,PA,CP,PP,AA>`, `_sr` | `fit-lode/fit-lode-<class>-r5[-sr]/model.pth` | the shipped `test-id<N>.xyz` (3 frames); the fit's validation set was the same file | `inter_energy` (the export holds the total energy and the tags `energyA`, `energyB`, `inter_energy`; the evaluator substitutes the shipped value) |
 | `nacl` | `fit-4hdnnp-NaCl/best_model.pth` | the 500 validation frames of the shipped fit (`valid_fraction=0.1`, `seed=1`) | `energy` minus the script's per-element averages, added back |
 | `carbon_chain`, `aumgo`, `aumgo_sr` | `fit-4hdnnp-carbon-chain`, `fit-4hdnnp-Au2-MgO-Al/{lr,sr}` | validation part of the same split rule (the Au-MgO file is zipped in the clone: unzip it and pass `--source-xyz`) | as `nacl` |
 
 The shipped Ko fits have no test set, so the held-out frames are their validation frames (used for model selection, never for gradient steps). Those frames are spread over the export's train, val and test files (the export draws its own random 90/10 split); the counts are in `held_out` of each metrics file.
+
+### Dimer retrain on the binding scale
+
+Our E2a runs train on the total energy (all-electron, about -5,400 to -14,000 eV per dimer); the shipped fits learn `inter_energy`, with total = energyA + energyB + `inter_energy` and energyA + energyB constant within a class. The E2a export keeps `energyA`, `energyB` and `inter_energy` as frame tags, and `repro/dimer_binding.py` scores our trained model on the test frames as predicted total minus (energyA + energyB) against `inter_energy`, in float64. The gate reads that file as `--run-dir`.
+
+```
+python -m baselines.repro.dimer_binding --model mace_les --data-dir $S/exports/dimer_CC_fixed_train_test --run-dir <run> --out <run>/binding/metrics.json --device cuda
+```
+
+```
+python -m baselines.repro.gate G3 --run-dir <run>/binding --reference-metrics repro/g3_stored/dimer_CC.stored.json --mode retrain
+```
+
+Because energyA + energyB is the same constant in the prediction and in the reference, the energy errors equal the errors of the total energy frame by frame (the run's own `test` numbers); the step adds the per-frame identity check, the binding scale label and the `inter_energy` reference values. The reported errors are meV/atom of the binding energy and meV/A of the force, against the stored evaluation of the shipped fit. A miss is DEVIATES, with the G3 reasons plus the dimer caveat (our target is the total energy, the shipped fit used `inter_energy`; hyperparameters differ); the experiment is never dropped. The tolerance stays 25% (proposed).
 
 ### Which CACE commit
 

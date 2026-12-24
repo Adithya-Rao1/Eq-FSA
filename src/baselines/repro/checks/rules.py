@@ -130,6 +130,8 @@ def exact(ref: dict, spec: Spec, run: Run, ref_run: Run, tolerance: dict, label:
     if ref_run.dataset != run.dataset:
         refusals.append(f"reference metrics dataset {ref_run.dataset!r} differs from the run dataset {run.dataset!r}")
     refusals += [f"reference metrics: {r}" for r in ref_run.refusals]
+    if label == "retrain" and run.dataset == "e2a_dimers" and run.metrics.get("energy_scale") != "binding":
+        refusals.append("dimer runs train on the total energy: score them on the binding scale first (python -m baselines.repro.dimer_binding) and pass that metrics.json as --run-dir")
     check = base_check(ref["id"], refusals, ref, rule={"kind": f"exact ({label})", "metric": spec.key}, tolerance=tolerance_block(tolerance),
                        reference_metrics=ref_run.summary())
     if refusals:

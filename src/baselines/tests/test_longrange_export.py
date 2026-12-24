@@ -71,7 +71,8 @@ def test_dimer_export_keeps_class_tags_charge_and_cell(tmp_path):
     (root / "d").mkdir(parents=True)
     box = np.diag([30.0] * 3)
     for split, n in (("train", 6), ("test", 3)):
-        frames = [_atoms(i, cell=box, label="CC", chargeA=1.0, chargeB=-1.0 + (i % 2), distance=3.0 + i) for i in range(n)]
+        frames = [_atoms(i, cell=box, label="CC", chargeA=1.0, chargeB=-1.0 + (i % 2), distance=3.0 + i,
+                         energyA=-7741.80993019298, energyB=-6221.39955938734, inter_energy=0.5 - 0.1 * i) for i in range(n)]
         write(root / f"d/{split}-id0.xyz", frames, format="extxyz")
     manifest = _manifest("d/train-id0.xyz", "d/test-id0.xyz")
     out = tmp_path / "out"
@@ -81,6 +82,7 @@ def test_dimer_export_keeps_class_tags_charge_and_cell(tmp_path):
     assert sorted(rec["charge_states"]) == [0.0, 1.0]
     assert all(np.array_equal(a.cell.array, box) and a.info["label"] == "CC" for a in train)
     assert rec["splits"]["test"]["n"] == 3
+    assert all(float(a.info["energyA"]) == -7741.80993019298 and float(a.info["energyB"]) == -6221.39955938734 and "inter_energy" in a.info for a in train)
 
 
 def test_nacl_export_uses_the_loader_cell_and_zero_charge(tmp_path, monkeypatch):

@@ -2,7 +2,8 @@ from __future__ import annotations
 
 # fairchem-core 1.2.0:
 #  - non-periodic graphs run through radius_graph in a vacuum cell padded by `pad = cutoff`, so periodic images never interact; the evaluation calculator pads the same way
-#  - per-element reference energies and normalizers are fitted by the trainer from the training set
+#  - the library casts the target energy to float32 before normalizing (1 meV grid at 1e4 eV), so the wrapper subtracts per-element reference energies fitted in float64 on
+#    the training set before writing the databases, and the calculator adds them back in float64
 #  - avg_num_nodes / avg_degree default to OC20 constants and measured from the training frames here.
 
 import argparse
@@ -16,6 +17,7 @@ import yaml
 
 from baselines.trainers import train_fraction as tf
 from baselines.trainers.ckpt_guard import drop_unreadable
+from baselines.trainers.schnetpack_wrapper import fit_atomrefs
 
 TIMESTAMP_ID = "run"
 TRAIN_DONE = "TRAIN_DONE"
@@ -37,6 +39,10 @@ def read_split_record(data_dir: str) -> dict:
     if missing:
         raise KeyError(f"{data_dir}/split.json lacks {missing}; re-export with the current export_splits")
     return rec
+
+
+def reference_shift(atoms, atomrefs: dict) -> float:
+    return float(sum(atomrefs.get(str(int(z)), 0.0) for z in atoms.get_atomic_numbers()))
 
 
 def pad_cell(atoms, pad: float):
@@ -72,6 +78,8 @@ def build_databases(data_dir: str, out_dir: str, cutoff: float) -> dict:
     rec = read_split_record(data_dir)
     frames = {name: read_extxyz(os.path.join(data_dir, f"{name}.xyz")) for name in ("train", "val", "test")}
     has_forces = all(FORCES_KEY in a.arrays for k in frames for a in frames[k])
+    refs = fit_atomrefs(frames["train"])
+    atomrefs = {str(z): r for z, r in enumerate(refs) if r != 0.0}
     os.makedirs(out_dir, exist_ok=True)
     paths = {}
     for name, items in frames.items():
@@ -81,7 +89,7 @@ def build_databases(data_dir: str, out_dir: str, cutoff: float) -> dict:
         with ase.db.connect(path) as db:
             for a in items:
                 padded = pad_cell(a, cutoff)
-                results = {"energy": float(a.info[ENERGY_KEY])}
+                results = {"energy": float(a.info[ENERGY_KEY]) - reference_shift(a, atomrefs)}
                 if has_forces:
                     results["forces"] = np.asarray(a.arrays[FORCES_KEY], dtype=np.float64)
                 clean = padded.copy()
@@ -91,7 +99,7 @@ def build_databases(data_dir: str, out_dir: str, cutoff: float) -> dict:
                 clean.calc = SinglePointCalculator(clean, **results)
                 db.write(clean)
         paths[name] = path
-    return {"paths": paths, "has_forces": has_forces, "fixed_composition": rec["fixed_composition"],
+    return {"paths": paths, "atomrefs": atomrefs, "has_forces": has_forces, "fixed_composition": rec["fixed_composition"],
             "counts": {k: len(v) for k, v in frames.items()}, **measure_graph_stats(frames["train"], cutoff)}
 
 
@@ -107,6 +115,7 @@ def build_config(
     transforms["normalizer"]["fit"]["override_values"] = {FORCES: {"mean": 0.0}} if has_forces else {}  # forces: zero mean by symmetry
     if not fixed:
         transforms["element_references"] = {"fit": {"targets": [ENERGY], "batch_size": batch_size}}
+    # no_shuffle on val/test: create_dataset indexes a numpy array with a 1-element tensor on a one-frame split (the E2a val split) and crashes
     split = lambda name: {"format": "ase_db", "src": summary["paths"][name], "a2g_args": a2g}  # noqa: E731
     backbone = {
         "model": "equiformer_v2_backbone", "use_pbc": True, "use_pbc_single": False, "regress_forces": has_forces, "otf_graph": True,
@@ -141,7 +150,7 @@ def build_config(
         del optim["eval_every"]
     return {
         "trainer": "forces" if has_forces else "energy",
-        "dataset": {"train": {**split("train"), "transforms": transforms}, "val": split("val"), "test": split("test")},
+        "dataset": {"train": {**split("train"), "transforms": transforms}, "val": {**split("val"), "no_shuffle": True}, "test": {**split("test"), "no_shuffle": True}},
         "outputs": outputs, "loss_functions": losses,
         "evaluation_metrics": {"metrics": metrics, "primary_metric": "forces_mae" if has_forces else "energy_mae"},
         "model": {"name": "hydra", "backbone": backbone, "heads": heads},
@@ -181,7 +190,7 @@ def run(data_dir: str, run_dir: str, seed: int, dry_run: bool = False, cutoff: f
     cfg = build_config(summary, run_dir, device=device, cutoff=cutoff, **kw)
     cfg_path = write_config(cfg, run_dir)
     with open(os.path.join(run_dir, "wrapper.json"), "w") as f:
-        json.dump({"cutoff": cutoff, "has_forces": summary["has_forces"], **tf.record_fields(run_dir, train_fraction)}, f)
+        json.dump({"cutoff": cutoff, "has_forces": summary["has_forces"], "atomrefs": summary["atomrefs"], **tf.record_fields(run_dir, train_fraction)}, f)
     drop_unreadable(os.path.join(checkpoint_dir(run_dir), "*.pt"))
     resume = os.path.exists(os.path.join(checkpoint_dir(run_dir), "checkpoint.pt"))
     cmd = build_command(cfg_path, run_dir, seed, device, resume)
@@ -203,7 +212,7 @@ def load_calculator(run_dir: str, device: str = "cpu"):
     # The checkpoint stores a legacy trainer name ("s2ef") that this release's registry rejects, so the trainer is passed explicitly.
     inner = OCPCalculator(checkpoint_path=best_checkpoint_path(run_dir), cpu=not device.startswith("cuda"), seed=0,
                           trainer="forces" if meta["has_forces"] else "energy", cutoff=int(np.ceil(meta["cutoff"])))
-    pad = meta["cutoff"]
+    pad, atomrefs = meta["cutoff"], meta.get("atomrefs", {})
 
     class PaddedCellCalculator(Calculator):
         implemented_properties = ["energy", "forces"]
@@ -212,9 +221,8 @@ def load_calculator(run_dir: str, device: str = "cpu"):
             super().calculate(atoms, properties, system_changes)
             padded = pad_cell(atoms, pad)
             padded.calc = inner
-            self.results = {"energy": float(padded.get_potential_energy()),
-                            "forces": np.asarray(padded.get_forces(), dtype=np.float64)} if meta["has_forces"] else \
-                {"energy": float(padded.get_potential_energy())}
+            energy = float(padded.get_potential_energy()) + reference_shift(atoms, atomrefs)
+            self.results = {"energy": energy, "forces": np.asarray(padded.get_forces(), dtype=np.float64)} if meta["has_forces"] else {"energy": energy}
 
     calc = PaddedCellCalculator()
     calc.inner = inner  # tests can inspect the underlying trainer / model dtype
