@@ -217,6 +217,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Evaluate a shipped CACE checkpoint on the held-out frames of its fit and write the G3 stored metrics.")
     p.add_argument("--recipe", required=True, choices=sorted(RECIPES))
     p.add_argument("--lr-fit-dir", required=True, help="clone of cace-lr-fit")
+    p.add_argument("--source-xyz", help="data file of the shipped fit when it is not in the clone (the Au-MgO file is shipped zipped)")
     p.add_argument("--data-dir", required=True, help="export directory of the same data set (split.json, train/val/test.xyz)")
     p.add_argument("--out", required=True, help="stored evaluation: CACE's own EvaluateTask predictions scored with the shared scorer")
     p.add_argument("--calculator-out", help="same frames through CACECalculator and the shared ASE evaluator (the run-dir side of the G3 eval check)")
@@ -242,7 +243,7 @@ def main(argv: list[str] | None = None) -> int:
     root = args.lr_fit_dir
     ckpt = os.path.join(root, recipe["checkpoint"])
     train_xyz = os.path.join(root, recipe["train_source"]) if recipe.get("train_source") else None
-    source, frames, bookkeeping = held_out_frames(recipe, os.path.join(root, recipe["source"]), train_xyz, args.data_dir)
+    source, frames, bookkeeping = held_out_frames(recipe, args.source_xyz or os.path.join(root, recipe["source"]), train_xyz, args.data_dir)
     with open(os.path.join(args.data_dir, "split.json")) as f:
         record = json.load(f)
     cace_git = git_head(args.cace_src) if args.cace_src else {"commit": None, "dirty": None}

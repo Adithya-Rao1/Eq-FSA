@@ -203,7 +203,7 @@ Tolerance precedence is the `--tolerances` file (source user), a `tolerance` fie
 | `metrics_block` | `repro/cace_eval.py:205` | metrics.json dictionary with test scores, environment and provenance (checkpoint sha256, CACE commit) |
 | `write_json` | `repro/cace_eval.py:210` | JSON file, directories created |
 | `build_parser` | `repro/cace_eval.py:216` | CLI flags of the evaluator |
-| `main` | `repro/cace_eval.py:230` | CLI: stored file from `EvaluateTask`, run file from `CACECalculator` and the shared ASE evaluator |
+| `main` | `repro/cace_eval.py:231` | CLI: stored file from `EvaluateTask`, run file from `CACECalculator` and the shared ASE evaluator |
 
 ## G3 stored evaluation
 
@@ -219,13 +219,13 @@ python -m baselines.repro.cace_eval --recipe dimer_CC --lr-fit-dir $S/cace-lr-fi
 python -m baselines.repro.gate G3 --run-dir $S/gates/G3/dimer_CC.run --reference-metrics $S/gates/G3/dimer_CC.stored.json --mode eval
 ```
 
-The two files score the same frames by two code paths: `EvaluateTask` for the stored file, `CACECalculator` through `baselines.evaluation.evaluate` for the run file. The stored file also carries `cace_validation_metrics` (CACE's own `Metrics` class), which agrees to float32 rounding (about 1e-7 relative). Both CACE entry points (`EvaluateTask` and `CACECalculator`) add the per-element reference energies to the model output in float32: on NaCl, where |E| is about 1.4e5 eV, that rounds every energy to about 0.016 eV and inflated the energy MAE roughly two- to threefold in the first run, with a different value on each path. The evaluator therefore asks CACE for the model output only and adds the reference energies in float64 (`WithReferenceEnergies` for the calculator path). On CUDA the evaluator switches on deterministic algorithms: with the default scatter-add two repeats of the same evaluation differ in the sixth digit (energy and force MAE by about 2e-6 relative), which would break the 1e-6 check without any bug in the evaluation. The tests (`tests/test_cace_eval.py`) run with a stub and skip the CACE-specific check when `cace` is not installed.
+The two files score the same frames by two code paths: `EvaluateTask` for the stored file, `CACECalculator` through `baselines.evaluation.evaluate` for the run file. The stored file also carries `cace_validation_metrics` (CACE's own `Metrics` class), which agrees to float32 rounding (about 1e-7 relative). Both CACE entry points (`EvaluateTask` and `CACECalculator`) add the per-element reference energies to the model output in float32: on NaCl, where |E| is about 1.4e5 eV, that rounds every energy to about 0.016 eV and inflated the energy MAE roughly two- to threefold in the first run, with a different value on each path. The evaluator therefore asks CACE for the model output only and adds the reference energies in float64 (`WithReferenceEnergies` for the calculator path). On CUDA the evaluator switches on deterministic algorithms: with the default scatter-add two repeats of the same evaluation differ in the sixth digit (energy and force MAE by about 2e-6 relative), which would break the 1e-6 check without any bug in the evaluation. The tests (`tests/test_cace_eval.py`) run with a stub and skip the CACE-specific check when `cace` is not installed. The stored and run files produced on the test box are in `repro/g3_stored/` (`<recipe>.stored.json`, `<recipe>.run.json`; only metrics, no checkpoints or data); `tests/test_g3_stored.py` runs the exact gate on each pair.
 
 | Recipe | Checkpoint | Held-out frames | Energy target |
 |---|---|---|---|
 | `dimer_<CC,CA,PA,CP,PP,AA>`, `_sr` | `fit-lode/fit-lode-<class>-r5[-sr]/model.pth` | the shipped `test-id<N>.xyz` (3 frames); the fit's validation set was the same file | `inter_energy` (the export holds the total energy; the evaluator substitutes it) |
 | `nacl` | `fit-4hdnnp-NaCl/best_model.pth` | the 500 validation frames of the shipped fit (`valid_fraction=0.1`, `seed=1`) | `energy` minus the script's per-element averages, added back |
-| `carbon_chain`, `aumgo`, `aumgo_sr` | `fit-4hdnnp-carbon-chain`, `fit-4hdnnp-Au2-MgO-Al/{lr,sr}` | validation part of the same split rule | as `nacl` |
+| `carbon_chain`, `aumgo`, `aumgo_sr` | `fit-4hdnnp-carbon-chain`, `fit-4hdnnp-Au2-MgO-Al/{lr,sr}` | validation part of the same split rule (the Au-MgO file is zipped in the clone: unzip it and pass `--source-xyz`) | as `nacl` |
 
 The shipped Ko fits have no test set, so the held-out frames are their validation frames (used for model selection, never for gradient steps). Those frames are spread over the export's train, val and test files (the export draws its own random 90/10 split); the counts are in `held_out` of each metrics file.
 

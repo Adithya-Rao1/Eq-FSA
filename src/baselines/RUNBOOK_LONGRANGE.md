@@ -721,7 +721,11 @@ Expected: pip finishes without a resolver error. **REPORT** any import error of 
 ```bash
 PYTHONPATH=$S/Eq-FSA/src $S/venvs/mlip-cace/bin/python -m baselines.repro.cace_eval --recipe dimer_CC --lr-fit-dir $S/cace-lr-fit --data-dir $S/exports/dimer_CC_fixed_train_test --cace-src $S/cace-459e226 --out $S/gates/G3/dimer_CC.stored.json --calculator-out $S/gates/G3/dimer_CC.run/metrics.json --device cpu
 ```
-Expected: the printed `stored`, `cace_metrics` and `calculator` blocks agree (stored and calculator exactly, CACE's own metric to about 1e-7 relative, float32). Recipes are `dimer_<CC|CA|PA|CP|PP|AA>` (and `_sr` for the short-range fits), `nacl`, `carbon_chain`, `aumgo`, `aumgo_sr`; `nacl` is slow on CPU (about 5 s a frame), so run it on a GPU node with `--cace-src $S/cace-f6f6afd --device cuda`. The evaluator stops if a held-out frame is also a training frame of the shipped fit, or is missing from the export. Then the gate:
+Expected: the printed `stored`, `cace_metrics` and `calculator` blocks agree (stored and calculator exactly, CACE's own metric to about 1e-7 relative, float32). Recipes are `dimer_<CC|CA|PA|CP|PP|AA>` (and `_sr` for the short-range fits), `nacl`, `carbon_chain`, `aumgo` and `aumgo_sr`. `nacl` takes about 5 s a frame on CPU, so it runs on a GPU node (the evaluator switches CUDA to deterministic algorithms, otherwise two repeats differ in the sixth digit):
+```bash
+PYTHONPATH=$S/Eq-FSA/src $S/venvs/mlip-cace/bin/python -m baselines.repro.cace_eval --recipe nacl --lr-fit-dir $S/cace-lr-fit --data-dir $S/exports/ko_nacl_random_90_10 --cace-src $S/cace-f6f6afd --out $S/gates/G3/nacl.stored.json --calculator-out $S/gates/G3/nacl.run/metrics.json --device cuda
+```
+The evaluator stops if a held-out frame is also a training frame of the shipped fit, or is missing from the export. Then the gate:
 ```bash
 python3 -m baselines.repro.gate G3 --run-dir $S/gates/G3/dimer_CC.run --reference-metrics $S/gates/G3/dimer_CC.stored.json --mode eval --out $S/gates/G3/dimer_CC_eval.json
 ```
