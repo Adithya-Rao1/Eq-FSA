@@ -42,7 +42,7 @@ The conformance file needs rdkit and ase (the `mlip-mpnn` environment); without 
 | Lattice-vector shift, partial pbc (slab T T F) | FAIL (xfail) | `make_test_batch`: E 4.6e-2, F 9.0e-3 (float32 5.8e-3, 2.2e-2); the model has one box and minimum image on all three axes, no per-axis pbc |
 | Total charge as an input | FAIL (xfail) | max change of E for q = +1 and -1: 0.0; no charge input anywhere in `EnergyModel`, `LREnergyModel` or `SPICEEnergyForceModel` |
 | Batch independence, graphs of different sizes | PASS | graph in a padded batch vs alone: dE 0.0, dF 1.1e-16 |
-| Species coverage (22 elements) | PASS for E1 (QM9, rMD17, MD22, ANI-1x, SPICE), E2b (H C F Cl Br I), E2d (Na Cl), E2f (H O), E2h (P) | `ATOM_TYPE_MAP`: H C N O S P F Cl Br I B Si Se Na K Mg Ca Zn Fe Cu Mn Li |
+| Species coverage (22 elements) | PASS for E1 (QM9, rMD17, MD22, ANI-1x, SPICE), E2b (H C F Cl Br I), E2d (Na Cl), E2f (H O) | `ATOM_TYPE_MAP`: H C N O S P F Cl Br I B Si Se Na K Mg Ca Zn Fe Cu Mn Li |
 | Species coverage for E2e (Ag3+/-, Au2 on MgO) | FAIL (xfail) | no Ag, no Au in `ATOM_TYPE_MAP` |
 | Unsupported element is loud | PASS in the adapter | He raises `ValueError`; NOT the dataset code: `md17_dataset.py` and `spice_dataset.py` map an unknown element to type 0, the padding index, silently |
 | Direct force head vs conservative forces | NOT-APPLICABLE | the contract wants autograd forces and the adapter uses them; the direct head (`force_mode="direct"`) is a separate, non-conservative output: |F_autograd - F_direct| 0.45 eV/A with untrained weights |

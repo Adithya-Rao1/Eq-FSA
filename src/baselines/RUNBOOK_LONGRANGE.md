@@ -160,7 +160,7 @@ mkdir -p $S/data/qm9 $S/data/ani1x $S/data/md22 $S/data/spice $S/data/freesolv
 
 ### 3.0 License and approval gates (read before downloading)
 - cace-lr-fit and LES-BEC files (E2a, c, e, f, g) are CC BY-NC 4.0: academic research use only. If any use beyond academic research is planned, **STOP** and ask Adithya. The LES algorithm has a provisional patent with no restriction on academic use.
-- MACE-OFF23 weights (ASL, non-commercial) are optional for `solvation_mace`; the default backbone starts fresh. Do not download or pass weights unless Adithya approves in writing.
+- MACE-OFF23 weights (ASL, non-commercial) are optional for `solvation_mace`; the default backbone starts fresh. Their use is approved (2026-12-23).
 - Ewald message-passing: the reference code is under the Hippocratic License 3.0. We implemented from the paper and copied nothing; do not clone that repository into `$S`.
 - ORCA 6, openCOSMO-RS and xtb (COSMO-RS comparison) are deferred: do not install or run ORCA until Adithya confirms a license.
 - Licenses recorded as unknown in `repro/references.yaml` (MD22, rMD17, SPICE data record, fairchem): if a download page asks you to accept terms or register, **STOP** and report the wording instead of clicking through.
@@ -609,7 +609,7 @@ scontrol show config | grep -i RequeueExit
 Report that line too: it says whether Slurm lets a user requeue their own batch job.
 **REPORT** the answer to each of these, which the simulation cannot settle: (1) the signal reaches the batch shell and the bash trap forwards it to the worker; (2) a job may requeue itself from inside the running job; (3) the requeued job keeps its id, `SLURM_RESTART_COUNT` goes up and `SLURM_JOB_END_TIME` (or the EndTime of the job display) is present; (4) a walltime kill takes every process of the job's cgroup; (5) a task that outlives SIGTERM is killed after the 120 s grace; (6) the queue shows no stale `running` entry after the requeue.
 
-### 6c. New models (optional, 30 minutes; not run anywhere): resume of the add-ons and standalone models
+### 6c. New models (optional, 30 minutes; not run through the queue): resume of the add-ons and standalone models
 Same as 6a with `--models mace_les painn_rsa lode lorem hdnnp4g` on the same pilot. These trainers write their own checkpoints (`checkpoint_latest.pt` for 4G-HDNNP, metatrain `model_<epoch>.ckpt` for LOREM); their resume was verified on the test box by killing a single run but never through the queue.
 
 ### 6d. Clean up
@@ -780,21 +780,35 @@ python3 -m baselines.repro.gate G6 --run-dir $S/runs/phase4_e4_heads/solvation_s
 Expected: the first exits 0 (the GAFF MAE and RMSE recomputed from `database.txt` over its 642 molecules agree with an independent formula and with the run's `gaff_column_test` block); a mismatch is FAIL (exit 1, blocking) and means a bug in our GAFF column. The second exits 3 (band unverified, not blocking); the test RMSE it would compare is printed in the report.
 
 ### G7: the six baselines on QM9 and rMD17 after the refactor (regression smoke)
-Starts from a base where QM9 exclusion, resume after a kill and the walltime signal have not been verified on this cluster (sections 3.2 and 6). No reference values are stored in `references.yaml` for G7 (open item 6): the comparison is against the `metrics.json` of the earlier one-epoch pilot runs, which Adithya supplies (none is stored in the repo).
+Starts from a base where QM9 exclusion, resume after a kill and the walltime signal have not been verified on this cluster (sections 3.2 and 6). The reference is `repro/g7_baselines/<model>_<dataset>.json` (`qm9`, `rmd17-aspirin`): the 5-epoch seed-0 smoke runs described in `docs/repro.md`, on a 5,000/500/500 QM9 subset and rMD17 aspirin with the wrapper defaults (an empty hparams directory). Rerun that recipe exactly; a rerun with tuned hyperparameters is a different experiment.
 ```bash
-python3 -m baselines.slurm.campaign --phase phase2_train_calibration --datasets rmd17 qm9 --pilot --epochs 1 --models mace nequip allegro schnet painn equiformerv2 $COMMON
+mkdir -p $S/hp_none
+```
+```bash
+python3 -m baselines.slurm.campaign --phase phase1_export --datasets rmd17 qm9 --only qm9 rmd17:aspirin --cap qm9=5000,500,500 --hparams-dir $S/hp_none $COMMON
+```
+```bash
+bash $O/submit_workers_phase1_export.sh
+```
+Wait until the export tasks are done:
+```bash
+python3 -m baselines.slurm.taskqueue --queue $Q status
+```
+Then:
+```bash
+python3 -m baselines.slurm.campaign --phase phase2_train_calibration --datasets rmd17 qm9 --only qm9 rmd17:aspirin --cap qm9=5000,500,500 --epochs 5 --seeds 0 --hparams-dir $S/hp_none --models mace nequip allegro schnet painn equiformerv2 $COMMON
 ```
 ```bash
 bash $O/submit_workers_phase2_train_calibration.sh
 ```
 Expected: 12 runs (six on rMD17 aspirin, six on QM9; seed 0). Then:
 ```bash
-python3 -m baselines.slurm.check_outputs --phase phase2_train_calibration --datasets rmd17 qm9 --pilot --models mace nequip allegro schnet painn equiformerv2 --scratch-root $S --log-dir $O/logs $Q/logs
+python3 -m baselines.slurm.check_outputs --phase phase2_train_calibration --datasets rmd17 qm9 --only qm9 rmd17:aspirin --cap qm9=5000,500,500 --seeds 0 --models mace nequip allegro schnet painn equiformerv2 --scratch-root $S --log-dir $O/logs $Q/logs
 ```
 ```bash
-python3 -m baselines.repro.gate G7 --run-dir $S/runs/phase2_train_calibration/schnet_rmd17-aspirin_rmd17_split_0_val50_s0 --baseline-metrics PILOT_METRICS_JSON --out $S/gates/G7_schnet_rmd17.json
+python3 -m baselines.repro.gate G7 --run-dir $S/runs/phase2_train_calibration/schnet_rmd17-aspirin_rmd17_split_0_val50_s0 --baseline-metrics $S/Eq-FSA/src/baselines/repro/g7_baselines/schnet_rmd17-aspirin.json --out $S/gates/G7_schnet_rmd17.json
 ```
-Repeat the gate line for each of the 12 run directories, each with its own pilot file. Expected: `[check] 12/12 jobs complete` and exit 0; a test MAE more than 5% above the pilot is FAIL: it points at a code change to diagnose, and it never removes the model or the data set from the experiments.
+Repeat the gate line for each of the 12 run directories with its own `<model>_<dataset>.json`. Expected: `[check] 12/12 jobs complete` and exit 0; a test MAE more than 5% above the stored baseline is FAIL: it points at a code change to diagnose, and it never removes the model or the data set from the experiments.
 
 ## 8. Tuning and cost estimate (opt-in, recommended)
 Hyperparameters and epoch counts are placeholders. Tuning runs a short grid on one representative instance per data-set family (QM9, rMD17, MD22, ANI-1x, SPICE) and writes `<model>_<family>.json` files. It does not cover the E2 and E4 data sets: the campaign says so and renders nothing for them (open item 10).
@@ -1085,21 +1099,21 @@ Save for any report: the last 60 lines of the log, the queue `status` line of se
 | # | Item | Who | What to do |
 |---|---|---|---|
 | 1 | Hyperparameters, epochs and loss weights are placeholders (`--epochs` defaults to 1; the E2 and E4 settings were never tuned) | Adithya | after section 8; send `EP` per family |
-| 2 | No image has been built on this cluster; times and sizes of the six images are unknown; `mlip-lorem` needs a CUDA 13 driver | collaborator | section 2; **REPORT** the driver line and each build result |
+| 2 | The six images are built and verified on the test box (`docs/images.md`), not on this cluster; `mlip-lorem` needs a CUDA 13 driver | collaborator | section 2; **REPORT** the driver line and each build result |
 | 3 | G1 "published recipe" (epochs, schedule, batch size for SchNet and PaiNN on QM9) is not coded; the wrappers run placeholder defaults | Adithya | give the recipe or accept the defaults for the gate |
-| 4 | Gate tolerances are proposals (section 7), not decisions; unverified references cannot gate (G2 NequIP, all of G5, G6 GNN band: reported, not blocking); G7 has no reference values; G3 is blocked on gap 4 | Adithya | read the numbers the gates print, confirm or change the tolerances (`--tolerances`) |
-| 5 | Closed: the gate runner is merged and the document uses its real interface (`--run-dir`, `--reference-id`, `--out`, `--selftest`; G4 takes the folder with `sr/` and `lr/`) | | |
-| 6 | G7 reference values (the one-epoch pilot numbers) are not in `references.yaml`; the gate needs `--baseline-metrics` files | Adithya | decide what "no regression" means and supply the pilot `metrics.json` files |
+| 4 | Gate tolerances are proposals (section 7), not decisions; unverified references cannot gate (G2 NequIP, all of G5, G6 GNN band: reported, not blocking); G3 is blocked on gap 4 | Adithya | read the numbers the gates print, confirm or change the tolerances (`--tolerances`) |
+| 5 | Closed: gate runner merged; the document uses its interface (`--run-dir`, `--reference-id`, `--out`, `--selftest`; G4 takes the folder with `sr/` and `lr/`) | | |
+| 6 | Closed: G7 threshold is 5% (proposed, from measured rerun noise) and the 12 reference files are in `repro/g7_baselines/` | | |
 | 7 | Image digest: queue and sbatch jobs now bind `<image>.sif.sha256` to `/opt/image_digest.txt`, but this was never seen in a real container; until then `provenance.image_digest` may still be empty or `UNVERIFIED-BUILD` | collaborator | section 9.1: check the digest after the first real run |
 | 8 | 4G-HDNNP: the CUDA path is merged and the launcher passes `--device cuda`; job class is 1 GPU, 8 CPUs, 32 GB, two days (placeholders); no GPU walltime was measured (on CPU one epoch on `ko_c10_random_90_10`, 8,115 frames, ran for over 25 minutes on 20 busy cores); it needs per-atom reference charges, so only E2e sets run it | Adithya | time one gate run (G5) before queueing E2e |
 | 9 | CACE: the commit used by cace-lr-fit is not recorded; its dependencies (`numpy<2`, `ase<=3.22.1`) were not checked against the images | collaborator | **REPORT** import errors when trying G3 |
 | 10 | Tuning has no grids for E2 and E4 (the campaign says so and renders nothing); the estimate covers them only with `--timing` numbers | Adithya | after the first E2 timings |
 | 11 | E2h (phosphorene exfoliation) is dropped unless Adithya supplies the paper's source data; SN2 uses the whole data set including fragments and all halogens; G4 is qualitative | Adithya | nothing now |
-| 12 | Licenses unknown or unverified: MD22, rMD17, the SPICE data record, fairchem, Ewald-MP code (Hippocratic 3.0, nothing copied), RSA paper text; Solv@TUM carries a CC BY-SA 4.0 `LICENSE` file but `references.yaml` says unknown; ORCA 6 and openCOSMO-RS (deferred) | Adithya | section 3.0 stop lines |
+| 12 | Licenses unknown or unverified: MD22, rMD17, the SPICE data record, fairchem, Ewald-MP code (Hippocratic 3.0, nothing copied), RSA paper text; Solv@TUM is CC-BY-SA-4.0 (decided 2026-12-23; `references.yaml` keeps `verified: false`, share-alike applies to derived data); ORCA 6 and openCOSMO-RS (deferred) | Adithya | section 3.0 stop lines |
 | 13 | SPICE and MD22 caps are provisional (`config/caps.yaml`); the E2 exports have no cap flags; the cost of scoring 20,000 test frames per model is unmeasured; the SPICE file on the test box (37,485,904,252 bytes) is not the size of `SPICE-2.0.1.hdf5` (37,479,271,148) | Adithya | section 3.5 md5 check |
-| 14 | Liquid NaCl split | closed | 80/10/10 by decision of Adithya: 811 / 101 / 102, the same ratios as water and random charges |
+| 14 | Liquid NaCl split | closed | 80/10/10 (decided 2026-12-24): 811 / 101 / 102 of the 1,014 configurations, the same ratios as water and random charges |
 | 15 | Solv@TUM solvent holdout with seeds 3 and 4 picks the same test solvents (accepted; report it with E4) | Adithya | nothing now |
-| 16 | The walltime signal and the Slurm requeue have never run (section 6b); resume of the add-ons and standalone models through the queue has not run (6c) | collaborator | section 6; **REPORT PASS/FAIL** |
+| 16 | The walltime signal and the Slurm requeue were simulated on the test box and have not run on real Slurm (section 6b); resume of the add-ons and standalone models through the queue has not run (6c) | collaborator | section 6; **REPORT PASS/FAIL** |
 | 17 | Same open items as `RUNBOOK_FULL.md` section 10 that still apply: per-partition limits, MACE energy weight, NequIP energy-only QM9 rescale, classical force fields on SPICE (not scheduled) | Adithya | nothing now |
 | 18 | Eq-FSA is not in the benchmark: it is not queued until the requirements of `docs/eqfsa_requirements.md` are met (section 9.5) | Adithya | nothing now |
 
@@ -1197,7 +1211,7 @@ Closed gaps stay in the table with what closed them; open ones name the module a
 | 13 | Images on the cluster | OPEN | built on the test box; the cluster needs the six `.sif` files copied in or rebuilt (section 2) |
 | 14 | Walltime signal and `scontrol requeue` | OPEN, partially simulated | section 6b, including the six things only real Slurm can answer |
 | 15 | SPICE file on the box is 37,485,904,252 bytes, not the 37,479,271,148 of SPICE-2.0.1 | OPEN | section 3.5 md5 check |
-| 16 | NaCl export 730 / 203 / 81 instead of an 80/10/10 split | closed | `datasets/vasp_mlab.py: MLAB_SPLIT` is now 101 validation and 102 test configurations; the export no longer carves anything from the training part |
+| 16 | NaCl export split | closed | `datasets/vasp_mlab.py: MLAB_SPLIT` gives 811 / 101 / 102 (80/10/10); the export carves nothing from the training part |
 | 17 | Solv@TUM license | closed | `repro/references.yaml` records CC-BY-SA-4.0 with `verified: false`; share-alike applies to anything derived from it |
 | 18 | The commit of cace-lr-fit's CACE dependency is not recorded | OPEN | open item 9 |
 | 19 | `experiments/protocols/cli.py: build_parser` defaults `--device` to `cuda`, so a protocol step on a CPU-only machine needs `--device cpu` | OPEN | minor; the queue runs the steps on GPU nodes |

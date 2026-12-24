@@ -1,6 +1,6 @@
 # datasets_b
 
-SN2 and random-charge loaders plus the dissimilar 90/10 split (design in PLAN_WAVES.md section 4). The split lives in `datasets/splits/dissimilar.py`; `datasets/splits.py` shadows that directory until it is converted to a package.
+SN2 and random-charge loaders plus the dissimilar 90/10 split (design in PLAN_WAVES.md section 4). The split lives in `datasets/splits/dissimilar.py` (`datasets/splits/` is a package). SN2 uses all 452,709 frames with every halogen (F, Cl, Br, I) and the fragments (decided 2026-12-23).
 
 | Function | Location | Implements |
 |---|---|---|
