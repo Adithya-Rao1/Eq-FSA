@@ -1,6 +1,9 @@
 # slurm_addons
 
-Campaign support for the add-on models (LES, RSA, Ewald-MP on MACE and PaiNN) and the E4 solvation heads: model specs, resource classes, tuning grids, placeholder cost estimates and output checks. Add-ons run in the existing train phases when named in `--models`; the E4 heads form the opt-in phase `phase4_e4_heads`; export caps come from `config/caps.yaml`. `schnet_nocharge` and `painn_nocharge` are the base models run with `--charge none`. Add-on evaluation is `evaluation/run_eval.py` (`slurm/addon_eval.py` only re-exports its CLI), E4 heads queue at `E4_PRIORITY`, between the classical runs and every E1 training job.
+Campaign support for the add-on models (LES, RSA, Ewald-MP on MACE and PaiNN) and the E4 solvation heads: model specs, resource classes, tuning grids, placeholder cost estimates and output checks.
+- Add-ons run in the existing train phases when named in `--models`; the E4 heads form the opt-in phase `phase4_e4_heads`; export caps come from `config/caps.yaml`.
+- `schnet_nocharge` and `painn_nocharge` are the base models run with `--charge none`.
+- Add-on evaluation is `evaluation/run_eval.py` (`slurm/addon_eval.py` only re-exports its CLI); E4 heads queue at `E4_PRIORITY`, between the classical runs and every E1 training job.
 
 The standalone baselines 4G-HDNNP, LODE and LOREM (`slurm/standalone.py`; images `mlip-mpnn` for 4G-HDNNP, `mlip-lode`, `mlip-lorem`) follow the add-on rule: they run in the train phases when named in `--models`, finish with `model.pt` or `lode.pt` plus `TRAIN_DONE`, and have their own grids (`slurm/standalone_grids.py`). Resource classes, walltimes and cost estimates of these three are placeholders until a timed run.
 

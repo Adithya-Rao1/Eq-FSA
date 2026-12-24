@@ -72,7 +72,7 @@ The conformance file needs rdkit and ase (the `mlip-mpnn` environment); without 
 - Which backbone Eq-FSA means for the paper (`lr_restructure` default in `train_spice.py`, or `production`) is not stated in the code; both were tested and agree.
 - Whether `mol_props` should carry the net charge (RDKit descriptors such as the partial-charge extremes respond to it) is not stated; the model has no explicit charge input.
 
-## main re-run (2026-12-23)
+## main re-run
 
 The same suite against `stage_1` on `main` (01eb7e2), through a scratch copy of the adapter without the three constructor keywords `main` dropped; 30 passed, 8 failed, 7 strict xfails, 1 skipped. Details and design notes are in `docs/eqfsa_requirements.md`.
 

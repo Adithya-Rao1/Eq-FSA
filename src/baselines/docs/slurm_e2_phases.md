@@ -7,7 +7,7 @@ Phases, in the order to run them (each also takes `--models`, `--datasets`, `--s
 | Phase | Tasks | Notes |
 |---|---|---|
 | `phase5_e2_export` | 16 CPU tasks, one per registry export name | needs `$S/data/longrange/...`; marker `exports/<name>/split.json` |
-| `phase5_e2g` `phase5_e2c` `phase5_e2d` `phase5_e2a` `phase5_e2b` `phase5_e2e` `phase5_e2f` `phase5_e2k` | 70, 70, 70, 420, 80, 320, 1120, 480 GPU tasks | each count equals `python -m baselines.experiments.run --list` |
+| `phase5_e2g` `phase5_e2c` `phase5_e2d` `phase5_e2a` `phase5_e2b` `phase5_e2e` `phase5_e2f` `phase5_e2k` | 70, 70, 70, 420, 80, 320, 1120, 480 GPU tasks | each count equals the `--list` option of `baselines.experiments.run` |
 | `phase5_e2f_curve` | 28 CPU tasks (model x water set) | learning-curve protocol, claimable once all 40 member runs have `metrics.json` |
 | `phase5_e2k_sweep` | 4 CPU tasks (one per data set) | cutoff-sweep protocol over 6 models x 4 cutoffs x 5 seeds |
 | `phase5_e3`, `phase5_e5` | 480 and 0 | refused without `--allow-deferred`; priority below every E1 task |
@@ -20,16 +20,18 @@ CLIs the E2 phases call:
 
 | Call | Used for |
 |---|---|
-| `python -m baselines.export.longrange_cli <name> --data-root DIR --out DIR` | `phase5_e2_export`; no cap flags exist, so E2 exports are uncapped |
-| `python -m baselines.experiments.protocols.cli <protocol> --run-dir RUN --data-dir EXPORT --model M --seed S --dataset-id NAME --out RUN/protocol_<protocol>.json` | E2a, E2b, E2g, appended to the train task |
-| `python -m baselines.experiments.protocols.cli learning_curve --run-dir RUN... --dataset-id NAME --out FILE` | `phase5_e2f_curve` |
-| `python -m baselines.experiments.protocols.cli cutoff_sweep --run-dir RUN... --dataset-id NAME --out FILE` | `phase5_e2k_sweep`; run directories end in `_cutoff<value>_s<seed>` |
+| `baselines.export.longrange_cli` with name, `--data-root` and `--out` | `phase5_e2_export`; no cap flags exist, so E2 exports are uncapped |
+| `baselines.experiments.protocols.cli` with protocol, run directory, export, model, seed, dataset id and `--out` | E2a, E2b, E2g, appended to the train task |
+| `baselines.experiments.protocols.cli learning_curve` over the run directories | `phase5_e2f_curve` |
+| `baselines.experiments.protocols.cli cutoff_sweep` over the run directories | `phase5_e2k_sweep`; run directories end in `_cutoff<value>_s<seed>` |
 
 `--model` carries the registry name; the CLI must map `schnet_nocharge` and `painn_nocharge` to their backbone when it builds the calculator (it passes the name to `run_eval.build_calculator`, which refuses them).
 
 Image digest: a queue task binds `<image>.sif.sha256` to `/opt/image_digest.txt` when the file exists at run time. Without it the script prints a warning and binds an empty file, so `provenance.image_digest` is empty instead of the image's baked placeholder. The sbatch template does the same.
 
-`--only` takes model names, dataset ids and experiment ids (`E1`, `E2c`, `E4`); alternatives within a kind, AND across kinds; smoke tests are kept. `check_outputs` and `run_local` use the same filter. `phase0_smoke` covers six images including `mlip-lode` and `mlip-lorem` (`--base-images-only` drops them); in queue mode the smoke tests are rendered as sbatch scripts with `submit_phase0_smoke.sh`. `estimate` accepts the families `e2a` ... `e2k` and `e4` (runs = data sets x sweep points x seeds, only the models of that experiment) and lists every missing timing; `tuning` prints what it skips.
+- `--only` takes model names, dataset ids and experiment ids (`E1`, `E2c`, `E4`): alternatives within a kind, AND across kinds; smoke tests are kept. `check_outputs` and `run_local` use the same filter.
+- `phase0_smoke` covers six images including `mlip-lode` and `mlip-lorem` (`--base-images-only` drops them); in queue mode the smoke tests are rendered as sbatch scripts with `submit_phase0_smoke.sh`.
+- `estimate` accepts the families `e2a` ... `e2k` and `e4` (runs = data sets x sweep points x seeds, only the models of that experiment) and lists every missing timing; `tuning` prints what it skips.
 
 | Function | Location | Implements |
 |---|---|---|

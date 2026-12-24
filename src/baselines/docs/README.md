@@ -16,7 +16,7 @@ Start with the plan and the commands, then the modules in the order the pipeline
 8. `export_cell.md`, `export_longrange_cli.md`: extended-XYZ export with cell, pbc and charge, and its command line.
 9. `longrange_kernels.md`, `charge_embed.md`: shared Ewald and k-vector kernels, charge embedding.
 10. `les.md`, `rsa.md`, `ewald_mp.md`: the add-ons.
-11. `standalone.md`, `hdnnp4g.md`, `lode.md`, `lorem.md`: standalone long-range models.
+11. `hdnnp4g.md`, `lode.md`, `lorem.md`: standalone long-range models.
 12. `solvation_heads.md`: E4 scalar-target heads.
 13. `experiments.md`: experiment registry, run CLI and evaluation protocols.
 14. `slurm_addons.md`, `slurm_e2_phases.md`: campaign support for add-ons, E4 and the E2 phases.
@@ -41,7 +41,6 @@ Start with the plan and the commands, then the modules in the order the pipeline
 | `longrange_kernels.md` | k-vector grids and structure factors |
 | `charge_embed.md` | total-charge embedding for SchNet and PaiNN |
 | `les.md`, `rsa.md`, `ewald_mp.md` | add-on modules and glue |
-| `standalone.md` | function index of `longrange/standalone/` |
 | `hdnnp4g.md`, `lode.md`, `lorem.md` | standalone models |
 | `solvation_heads.md` | solvation heads for six backbones |
 | `experiments.md` | registry, `run` CLI, protocols |

@@ -149,19 +149,19 @@ Tolerance precedence is the `--tolerances` file (source user), a `tolerance` fie
 | `exact` | `repro/checks/rules.py:128` | all common keys equal within a relative tolerance (G3 evaluation and retrain) |
 | `regression` | `repro/checks/rules.py:153` | no key above the baseline by more than the relative threshold (G7) |
 | `paired` | `repro/checks/rules.py:170` | LR force MAE below SR force MAE, optional ratio factor, reference ratio as context (G4) |
-| `Run.model` | `repro/checks/runs.py:24` | model name of the metrics file |
-| `Run.dataset` | `repro/checks/runs.py:28` | dataset id of the metrics file |
-| `Run.split` | `repro/checks/runs.py:32` | split name, or `split_kind` for solvation runs |
-| `Run.test` | `repro/checks/runs.py:36` | test section |
-| `Run.provenance` | `repro/checks/runs.py:40` | provenance block |
-| `Run.summary` | `repro/checks/runs.py:43` | identity and provenance fields copied into the report |
-| `test_section` | `repro/checks/runs.py:51` | test scores: the `test` section of ML runs, the flat file of a classical run |
-| `train_fraction` | `repro/checks/runs.py:58` | train fraction recorded in a provenance config (1 when absent) |
-| `metrics_path` | `repro/checks/runs.py:63` | metrics.json of a run directory, or the path itself |
-| `read_metrics_file` | `repro/checks/runs.py:67` | parsed metrics file; raises `GateError` when unreadable |
-| `non_finite` | `repro/checks/runs.py:78` | dotted paths of NaN and infinite numbers |
-| `provenance_problems` | `repro/checks/runs.py:91` | (refusals, warnings): missing block, no git sha or data checksum, dirty tree, train fraction below 1 |
-| `load_run` | `repro/checks/runs.py:114` | `Run` with its run-level refusals (provenance, empty or non-finite sections) |
+| `Run.model` | `repro/checks/runs.py:22` | model name of the metrics file |
+| `Run.dataset` | `repro/checks/runs.py:26` | dataset id of the metrics file |
+| `Run.split` | `repro/checks/runs.py:30` | split name, or `split_kind` for solvation runs |
+| `Run.test` | `repro/checks/runs.py:34` | test section |
+| `Run.provenance` | `repro/checks/runs.py:38` | provenance block |
+| `Run.summary` | `repro/checks/runs.py:41` | identity and provenance fields copied into the report |
+| `test_section` | `repro/checks/runs.py:49` | test scores: the `test` section of ML runs, the flat file of a classical run |
+| `train_fraction` | `repro/checks/runs.py:56` | train fraction recorded in a provenance config (1 when absent) |
+| `metrics_path` | `repro/checks/runs.py:61` | metrics.json of a run directory, or the path itself |
+| `read_metrics_file` | `repro/checks/runs.py:65` | parsed metrics file; raises `GateError` when unreadable |
+| `non_finite` | `repro/checks/runs.py:76` | dotted paths of NaN and infinite numbers |
+| `provenance_problems` | `repro/checks/runs.py:89` | (refusals, warnings): missing block, no git sha or data checksum, dirty tree, train fraction below 1 |
+| `load_run` | `repro/checks/runs.py:112` | `Run` with its run-level refusals (provenance, empty or non-finite sections) |
 | `write_run` | `repro/checks/selftest.py:19` | synthetic run directory with a metrics.json |
 | `write_references` | `repro/checks/selftest.py:30` | references.yaml copy with chosen entries marked verified or unverified |
 | `write_database` | `repro/checks/selftest.py:45` | synthetic FreeSolv-format file |
@@ -170,9 +170,9 @@ Tolerance precedence is the `--tolerances` file (source user), a `tolerance` fie
 | `Spec.matches_split` | `repro/checks/specs.py:32` | split name matches the spec's regex |
 | `specs_for` | `repro/checks/specs.py:66` | specs of one gate by reference id |
 | `tol` | `repro/checks/tolerances.py:11` | tolerance record with kind, source and reason |
-| `load_overrides` | `repro/checks/tolerances.py:36` | user tolerance file (JSON or YAML), entries marked source user |
-| `resolve` | `repro/checks/tolerances.py:44` | tolerance of a reference: user file, then a `tolerance` field in references.yaml, then the defaults |
-| `confirmed` | `repro/checks/tolerances.py:57` | true when the source is user, verified or references.yaml |
+| `load_overrides` | `repro/checks/tolerances.py:35` | user tolerance file (JSON or YAML), entries marked source user |
+| `resolve` | `repro/checks/tolerances.py:43` | tolerance of a reference: user file, then a `tolerance` field in references.yaml, then the defaults |
+| `confirmed` | `repro/checks/tolerances.py:56` | true when the source is user, verified or references.yaml |
 | `parse_unit` | `repro/checks/units.py:18` | meV per unit and the denominator (atom, Angstrom or none) of a unit string |
 | `unit_of_key` | `repro/checks/units.py:26` | unit of a metrics key from its suffix |
 | `convert` | `repro/checks/units.py:33` | exact conversion; total to per atom only with an atom count; raises `UnitError` otherwise |
@@ -219,7 +219,11 @@ python -m baselines.repro.cace_eval --recipe dimer_CC --lr-fit-dir $S/cace-lr-fi
 python -m baselines.repro.gate G3 --run-dir $S/gates/G3/dimer_CC.run --reference-metrics $S/gates/G3/dimer_CC.stored.json --mode eval
 ```
 
-The two files score the same frames by two code paths: `EvaluateTask` for the stored file, `CACECalculator` through `baselines.evaluation.evaluate` for the run file. The stored file also carries `cace_validation_metrics` (CACE's own `Metrics` class), which agrees to float32 rounding (about 1e-7 relative). Both CACE entry points (`EvaluateTask` and `CACECalculator`) add the per-element reference energies to the model output in float32: on NaCl, where |E| is about 1.4e5 eV, that rounds every energy to about 0.016 eV and inflated the energy MAE roughly two- to threefold in the first run, with a different value on each path. The evaluator therefore asks CACE for the model output only and adds the reference energies in float64 (`WithReferenceEnergies` for the calculator path). On CUDA the evaluator switches on deterministic algorithms: with the default scatter-add two repeats of the same evaluation differ in the sixth digit (energy and force MAE by about 2e-6 relative), which would break the 1e-6 check without any bug in the evaluation. The tests (`tests/test_cace_eval.py`) run with a stub and skip the CACE-specific check when `cace` is not installed. The stored and run files produced on the test box are in `repro/g3_stored/` (`<recipe>.stored.json`, `<recipe>.run.json`; only metrics, no checkpoints or data); `tests/test_g3_stored.py` runs the exact gate on each pair.
+- The stored file (`EvaluateTask`) and the run file (`CACECalculator` through `baselines.evaluation.evaluate`) score the same frames by two code paths. The stored file also carries `cace_validation_metrics`, which agrees to float32 rounding (about 1e-7 relative).
+- Both CACE entry points add the per-element reference energies in float32, which rounds energies near 1.4e5 eV (NaCl) to about 0.016 eV. The evaluator therefore asks CACE for the model output only and adds the references in float64 (`WithReferenceEnergies` on the calculator path).
+- On CUDA the evaluator switches on deterministic algorithms, since scatter-add repeats otherwise differ in the sixth digit and would break the 1e-6 check.
+- `tests/test_cace_eval.py` runs with a stub and skips the CACE-specific check when `cace` is not installed.
+- The stored and run files from the test box are in `repro/g3_stored/` (`<recipe>.stored.json`, `<recipe>.run.json`; metrics only). `tests/test_g3_stored.py` runs the exact gate on each pair.
 
 | Recipe | Checkpoint | Held-out frames | Energy target |
 |---|---|---|---|

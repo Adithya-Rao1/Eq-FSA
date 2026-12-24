@@ -53,8 +53,14 @@ An export frame may carry `charges` (per-atom reference charges, e); they are wr
 
 ## E2e Ko et al. sets (`ko_c10`, `ko_ag3`, `ko_nacl`, `ko_aumgo`)
 
-Files from cace-lr-fit c009da6 (`fit-4hdnnp-*`), energies in eV and forces in eV/A (the repository's fit notebook labels its plots eV and eV/A). Charge arrays: `initial_charges` (carbon chain, Ag3), `charge` (NaCl, Au-MgO-Al). Total charge: header `tot_charge` for Ag3; derived from the composition for the carbon chain (C10H2 is 0, C10H3 is +1, which has no header key); the rounded charge sum for NaCl (+1) and Au-MgO-Al (0). Every value is checked against the reference charge sum (measured worst deviation 5.4e-7 e). Cell and pbc are kept as in the file: the three cluster sets carry a box with pbc F F F, Au-MgO-Al is periodic. The split is a seeded random 10% test (`ExportConfig.test_fraction`, seed `ExportConfig.seed`) and a validation set carved from train (the paper has none). cace-lr-fit uses `valid_fraction=0.1, seed=1` on the whole file instead; we do not reproduce that split.
+Files from cace-lr-fit c009da6 (`fit-4hdnnp-*`), energies in eV and forces in eV/A.
+- Charge arrays: `initial_charges` (carbon chain, Ag3), `charge` (NaCl, Au-MgO-Al).
+- Total charge: header `tot_charge` for Ag3; from the composition for the carbon chain (C10H2 is 0, C10H3 is +1); the rounded charge sum for NaCl (+1) and Au-MgO-Al (0). Every value is checked against the reference charge sum (worst deviation 5.4e-7 e).
+- Cell and pbc are kept as in the file: the three cluster sets carry a box with pbc F F F, Au-MgO-Al is periodic.
+- The split is a seeded random 10% test (`ExportConfig.test_fraction`, seed `ExportConfig.seed`) with a validation set carved from train (the paper has none); cace-lr-fit uses `valid_fraction=0.1, seed=1` on the whole file, which we do not reproduce.
 
 ## Train fraction
 
-`--train-fraction F` (default 1.0) on every training wrapper trains on `ceil(F * n)` frames of the exported train split (a seeded permutation prefix, so one seed gives nested subsets across fractions and different seeds give different subsets). The subset is written under `<run_dir>/train_subset` and the trainer is pointed at it; the export is not changed, val and test stay whole, and evaluation reads the original export. A restarted run rebuilds the identical subset. `wrapper.json` (where a wrapper writes one) and `<run_dir>/train_fraction.json` carry `train_fraction`, `seed`, `n_train`, `n_train_source`; at fraction 1 nothing is written or changed.
+`--train-fraction F` (default 1.0) on every training wrapper trains on `ceil(F * n)` frames of the exported train split (a seeded permutation prefix, so one seed gives nested subsets across fractions).
+The subset is written under `<run_dir>/train_subset`; the export is not changed, val and test stay whole, and a restarted run rebuilds the identical subset.
+`wrapper.json` and `<run_dir>/train_fraction.json` carry `train_fraction`, `seed`, `n_train`, `n_train_source`; at fraction 1 nothing is written.
