@@ -65,4 +65,21 @@ def test_dataset_ids_the_exporters_write_match_the_specs():
     from baselines.repro.checks.specs import specs_for
 
     assert specs_for("G5")["G5-c10h2-4g-energy"].dataset in {k for k, *_ in registry.KO_SETS}
+    rmse = {rid: sp for rid, sp in specs_for("G5").items() if "-rmse-" in rid}
+    assert {sp.dataset for sp in rmse.values()} == {d.key for d in registry.E2E_SETS if d.key.startswith("ko_")}
+
+
+def test_g5_rmse_specs_read_the_evaluator_rmse_keys_and_the_si_values():
+    from baselines.repro.checks.specs import specs_for
+    from baselines.repro.checks.units import convert, unit_of_key
+
+    refs = gate.load_references()
+    si = {"c10": (1.194, 78.00), "ag3": (1.323, 31.69), "nacl": (0.481, 32.78), "aumgo": (0.219, 66.00)}
+    for tag, (energy, force) in si.items():
+        for quantity, value in (("energy", energy), ("force", force)):
+            rid = f"G5-{tag}-4g-rmse-{quantity}"
+            sp, ref = specs_for("G5")[rid], refs[rid]
+            assert sp.key == ("energy_rmse_meV_per_atom" if quantity == "energy" else "force_rmse_meV_per_A") and sp.charge is None and sp.n_atoms is None
+            assert ref["value"] == value and ref["verified"] is True
+            assert convert(1.0, unit_of_key(sp.key), ref["unit"]) == 1.0
     assert any(re.fullmatch(SPECS["G3-les-shipped-checkpoints"].dataset, name) for name in ("dimer_CC", "e2a_dimers", "ko_nacl"))

@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 ENERGY, FORCE = "energy_mae_meV", "force_mae_meV_per_A"
 ENERGY_PER_ATOM = "energy_mae_meV_per_atom"
+ENERGY_RMSE_PER_ATOM, FORCE_RMSE = "energy_rmse_meV_per_atom", "force_rmse_meV_per_A"
 BASE_MODELS = ("schnet", "painn", "nequip", "allegro", "mace", "equiformerv2")
 LR_MODELS = ("mace_les", "mace_rsa", "mace_ewald")
 SOLVATION_MODELS = tuple(f"solvation_{b}" for b in ("schnet", "painn", "nequip", "allegro", "mace", "equiformer"))
@@ -50,6 +51,9 @@ def _build() -> dict[str, Spec]:
     for tag, charge, n_atoms in (("c10h2", "+0", 12), ("c10h3p", "+1", 13)):
         s[f"G5-{tag}-4g-energy"] = Spec("G5", "within", ("hdnnp4g",), "ko_c10", ENERGY_PER_ATOM, n_atoms=n_atoms, charge=charge)
         s[f"G5-{tag}-4g-force"] = Spec("G5", "within", ("hdnnp4g",), "ko_c10", FORCE, n_atoms=n_atoms, charge=charge)
+    for tag in ("c10", "ag3", "nacl", "aumgo"):
+        s[f"G5-{tag}-4g-rmse-energy"] = Spec("G5", "within", ("hdnnp4g",), f"ko_{tag}", ENERGY_RMSE_PER_ATOM)
+        s[f"G5-{tag}-4g-rmse-force"] = Spec("G5", "within", ("hdnnp4g",), f"ko_{tag}", FORCE_RMSE)
     return s
 
 

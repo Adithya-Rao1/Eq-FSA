@@ -121,7 +121,7 @@ Reproduction gates G1-G7 (`python -m baselines.repro.gate`; collaborator on the 
 | G2 | MACE and NequIP on rMD17 aspirin | original papers (all verified) | within 25%, proposed |
 | G3 | LES on the cace-lr-fit fits: evaluate the shipped checkpoint, then retrain | shipped scripts and checkpoints | evaluation equal to 1e-6 relative (plan default, FAIL on a miss); retrain within 25%, proposed; blocked until an evaluator for the shipped checkpoints exists |
 | G4 | RSA random charges and liquid NaCl, short range vs long range at equal receptive field | RSA Table 1, context only | qualitative: the long-range model beats the short-range one on force MAE |
-| G5 | 4G-HDNNP on the Ko et al. sets | Ko et al. Table 1 (verified; DFT-optimized structures) | within 50%, proposed |
+| G5 | 4G-HDNNP on the Ko et al. sets | Ko et al. Table 1 (verified; DFT-optimized structures) and Supplementary Information test RMSE per data set (verified) | within 50%, proposed |
 | G6 | FreeSolv: bundled GAFF MAE and RMSE recomputed from the file; one standard GNN on the random split | file; MoleculeNet protocol | GAFF recomputed to 1e-9 relative (plan default, FAIL on a miss); GNN RMSE in the band 0.6 to 2.0 kcal/mol, proposed |
 | G7 | six baselines on QM9 and rMD17 aspirin, rerun after a refactor | `repro/g7_baselines/` (5-epoch seed-0 runs) | no test MAE more than 5% above the baseline (proposed from measured rerun noise); a miss is FAIL |
 

@@ -61,12 +61,13 @@ def _loader(kind: str, seed: int, path: str):
 def _cases(root: str) -> list[tuple]:
     mk = lambda *a, **k: write_run(root, f"r{len(os.listdir(root))}", *a, **k)  # noqa: E731
     ok_refs = write_references(os.path.join(root, "ok.yaml"))
-    unver = write_references(os.path.join(root, "unverified.yaml"), unverified=("G2-nequip-rmd17-aspirin-energy", "G5-c10h2-4g-energy", "G6-gnn-moleculenet-random"))
+    unver = write_references(os.path.join(root, "unverified.yaml"), unverified=("G2-nequip-rmd17-aspirin-energy", "G5-c10h2-4g-energy", "G5-nacl-4g-rmse-energy", "G6-gnn-moleculenet-random"))
     qm9 = lambda e: mk("schnet", "qm9", "gilmer_110k_10k_rest", {"n_structures": 10, "energy_mae_meV": e})  # noqa: E731
     mace = lambda e, f, p=PROVENANCE: mk("mace", "rmd17:aspirin", "rmd17_split_0_val50", {"energy_mae_meV": e, "force_mae_meV_per_A": f}, p)  # noqa: E731
     les = lambda m, f: mk(m, "random_charges", "random_80_10_10", {"force_mae_meV_per_A": f, "energy_mae_meV_per_atom": 3.0})  # noqa: E731
     cace = lambda e: mk("mace_les", "dimer_CC", "fixed_train_test", {"energy_mae_meV_per_atom": e, "force_mae_meV_per_A": 20.0})  # noqa: E731
     ko = lambda e, f: mk("hdnnp4g", "ko_c10", "random_90_10", {"energy_mae_meV_by_charge": {"+0": e, "+1": 2.0}, "force_mae_meV_per_A": f, "force_mae_meV_per_A_by_charge": {"+0": f, "+1": f}})  # noqa: E731
+    ko_rmse = lambda d, e, f: mk("hdnnp4g", d, "random_90_10", {"energy_rmse_meV_per_atom": e, "force_rmse_meV_per_A": f})  # noqa: E731
     gnn = lambda r, tamper=False: mk("mace", "freesolv", None, {"rmse_kcal_per_mol": r}, split_kind="random", gaff_column_test=_stored(root, tamper))  # noqa: E731
     db = write_database(os.path.join(root, "database.txt"))
     short = write_database(os.path.join(root, "short.txt"), 10)
@@ -100,6 +101,10 @@ def _cases(root: str) -> list[tuple]:
         g("G5 within tolerance", "G5", PASS, run_dir=ko(5.4, 33.0), references=ok_refs, reference_id="G5-c10h2-4g-energy"),
         g("G5 outside tolerance", "G5", DEVIATES + ":comparability=apples_to_oranges suspiciously_better=False", run_dir=ko(5.4, 200.0), references=ok_refs, reference_id="G5-c10h2-4g-force"),
         g("G5 unverified reference", "G5", REFUSED + ":reference unverified: comparison skipped", run_dir=ko(5.4, 33.0), references=unver, reference_id="G5-c10h2-4g-energy"),
+        g("G5 RMSE within tolerance", "G5", PASS, run_dir=ko_rmse("ko_ag3", 1.4, 33.0), references=ok_refs, reference_id="G5-ag3-4g-rmse-energy"),
+        g("G5 RMSE force outside tolerance", "G5", DEVIATES + ":comparability=partly_comparable suspiciously_better=False", run_dir=ko_rmse("ko_aumgo", 0.22, 200.0), references=ok_refs, reference_id="G5-aumgo-4g-rmse-force"),
+        g("G5 RMSE dataset mismatch", "G5", REFUSED + ":dataset", run_dir=ko_rmse("ko_ag3", 1.4, 33.0), references=ok_refs, reference_id="G5-nacl-4g-rmse-force"),
+        g("G5 RMSE unverified reference", "G5", REFUSED + ":reference unverified: comparison skipped", run_dir=ko_rmse("ko_nacl", 0.5, 33.0), references=unver, reference_id="G5-nacl-4g-rmse-energy"),
         g("G6 GAFF recomputed", "G6", PASS, freesolv_file=db, reference_id="G6-gaff-recomputed"),
         g("G6 GAFF stored numbers differ", "G6", FAIL, run_dir=gnn(1.0, True), freesolv_file=db, reference_id="G6-gaff-recomputed", loader=_loader),
         g("G6 GAFF wrong file", "G6", REFUSED + ":expected 642", freesolv_file=short, reference_id="G6-gaff-recomputed"),

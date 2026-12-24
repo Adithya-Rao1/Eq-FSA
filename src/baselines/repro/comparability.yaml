@@ -76,12 +76,27 @@ entries:
     comparability_note: "The paper's Table 1 errors are on DFT-optimized structures; ours are on a random 90/10 test split of the full data set, so the structures differ."
     caveats:
       - "The reference is evaluated on DFT-optimized structures, which are low-energy and easy; our test set samples the whole data set, including strained geometries."
-      - "The paper does not say whether the Table 1 energy and force errors are MAE or RMSE; ours are MAE. Its Supplementary Information gives test RMSE over the whole data set (C10: energy 1.194 meV/atom, forces 78.00 meV/A), several times higher than Table 1."
+      - "The paper does not say whether the Table 1 energy and force errors are MAE or RMSE; ours are MAE. The G5-c10-4g-rmse entries use the Supplementary Information test RMSE over the whole data set, several times higher than Table 1."
       - "Our force MAE is pooled over both charge states of the data set, while the paper reports one value per system."
       - "The hyperparameters, number of epochs and the charge-training stage of the paper are not reproduced."
   G5-c10h2-4g-force: *g5
   G5-c10h3p-4g-energy: *g5
   G5-c10h3p-4g-force: *g5
+  G5-c10-4g-rmse-energy: &g5_rmse
+    comparability: partly_comparable
+    comparability_note: "Same data set and the same metric (test RMSE pooled over all frames); the split is ours and the model is retrained by us without the paper's unpublished hyperparameters."
+    caveats:
+      - "The paper's test structures (about 10% of the file) were chosen by a procedure the Supplementary Information does not state; ours are a seeded random 90/10 split, and we carve a validation set from the training part."
+      - "The paper trained 4G-HDNNP with its own code and unpublished hyperparameters, epoch count and charge-training stage; ours is a retraining with the repository wrapper."
+      - "The Supplementary Information does not define the RMSE (per frame or pooled, energy per atom or total divided by atoms); ours is the root mean square of per-frame energy errors divided by the atom count, and of all force components."
+      - "Reference values carry the paper's 4 significant digits and one trained network, so seed-to-seed spread of our runs is not covered by the reference."
+  G5-c10-4g-rmse-force: *g5_rmse
+  G5-ag3-4g-rmse-energy: *g5_rmse
+  G5-ag3-4g-rmse-force: *g5_rmse
+  G5-nacl-4g-rmse-energy: *g5_rmse
+  G5-nacl-4g-rmse-force: *g5_rmse
+  G5-aumgo-4g-rmse-energy: *g5_rmse
+  G5-aumgo-4g-rmse-force: *g5_rmse
   G6-gaff-recomputed:
     comparability: comparable
     comparability_note: "Exact recomputation of a column in the file with an independent formula; a mismatch is a bug, not a deviation."

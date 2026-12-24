@@ -15,7 +15,7 @@ def tol(kind: str, source: str, reason: str, **fields) -> dict:
 G1 = tol("rel", "proposed", "published values are mean +/- std over three runs with two significant digits; 15% is about two std for SchNet "
          "(14 +/- 1 meV) and the floor keeps a sub-meV band meaningless for PaiNN", value=0.15, floor=1.0)
 G2 = tol("rel", "proposed", "rMD17 aspirin errors vary by tens of percent between recipes and seeds; our hyperparameters are not the paper's", value=0.25)
-G5 = tol("rel", "proposed", "reference is the DFT-optimized structures, ours the random 90/10 test set; per-charge force errors are not resolved", value=0.5)
+G5 = tol("rel", "proposed", "Table 1 entries are on DFT-optimized structures, the RMSE entries on the paper's own test split; ours is a random 90/10 test set and per-charge force errors are not resolved", value=0.5)
 DEFAULTS = {
     "G1-schnet-qm9-u0": G1,
     "G1-painn-qm9-u0": G1,

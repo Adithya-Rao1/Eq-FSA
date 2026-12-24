@@ -23,6 +23,7 @@ Each reference has `value`, `unit`, `source` (paper, table, link), `verified` an
 | G3 | LES shipped checkpoints | computed on cluster | cace-lr-fit repository | yes (files exist) |
 | G4 | RSA random charges and NaCl, SR and LR (8 numbers) | see YAML | RSA Table I | yes |
 | G5 | 4G-HDNNP C10H2 and C10H3+ (4 numbers) | see YAML | Ko et al. Nat. Commun. 2021, Table 1 (DFT-optimized structures) | yes |
+| G5 | 4G-HDNNP test RMSE on C10, Ag3, NaCl, Au-MgO (8 numbers) | see YAML | Ko et al. Nat. Commun. 2021, Supplementary Tables 1, 5, 9, 12 (4G, test; whole data sets) | yes |
 | G5 | numbers from two later papers | not located | none | no |
 | G6 | GAFF MAE and RMSE | recomputed from file | FreeSolv v0.52 | yes |
 | G6 | GNN band, MoleculeNet random split | band 0.6 to 2.0 (proposed); published GNN test RMSE 1.15 to 1.63 | MoleculeNet, Table 8 | yes |
@@ -92,7 +93,7 @@ A deviation never removes a model/dataset pair from the queue; read possible_rea
 - `comparability` and `comparability_note` from `comparability.yaml` (the least comparable entry for a G4 pair).
 - `possible_reasons`: the gate's known causes, the entry's caveats and the generic causes for that direction (`repro/checks/reasons.py`). The top level repeats them without duplicates.
 - `suspiciously_better`: true when the error is below half the reference (below the band's lower bound for G6 GNN). Look for leakage between train and test, a shared frame or a convention that changes the error before anything else; the entry is also listed at the top level.
-- `apples_to_oranges` means the comparison itself is not fair (for example G5, whose reference is on DFT-optimized structures): the experiment still runs as our own experiment applied to that domain.
+- `apples_to_oranges` means the comparison itself is not fair (for example the G5 Table 1 entries, whose reference is on DFT-optimized structures; the G5 RMSE entries are `partly_comparable`: same data set and metric, but our split and our retraining without the paper's unpublished hyperparameters): the experiment still runs as our own experiment applied to that domain.
 
 ### Pass rules
 
@@ -164,10 +165,10 @@ Tolerance precedence is the `--tolerances` file (source user), a `tolerance` fie
 | `write_run` | `repro/checks/selftest.py:19` | synthetic run directory with a metrics.json |
 | `write_references` | `repro/checks/selftest.py:30` | references.yaml copy with chosen entries marked verified or unverified |
 | `write_database` | `repro/checks/selftest.py:45` | synthetic FreeSolv-format file |
-| `run_selftest` | `repro/checks/selftest.py:129` | every gate type with known verdicts, exit codes and `blocks_production`, including DEVIATES in each comparability class; exit 0 only if all match |
-| `Spec.matches_dataset` | `repro/checks/specs.py:28` | dataset id fullmatches the spec's regex |
-| `Spec.matches_split` | `repro/checks/specs.py:31` | split name matches the spec's regex |
-| `specs_for` | `repro/checks/specs.py:62` | specs of one gate by reference id |
+| `run_selftest` | `repro/checks/selftest.py:134` | every gate type with known verdicts, exit codes and `blocks_production`, including DEVIATES in each comparability class; exit 0 only if all match |
+| `Spec.matches_dataset` | `repro/checks/specs.py:29` | dataset id fullmatches the spec's regex |
+| `Spec.matches_split` | `repro/checks/specs.py:32` | split name matches the spec's regex |
+| `specs_for` | `repro/checks/specs.py:66` | specs of one gate by reference id |
 | `tol` | `repro/checks/tolerances.py:11` | tolerance record with kind, source and reason |
 | `load_overrides` | `repro/checks/tolerances.py:36` | user tolerance file (JSON or YAML), entries marked source user |
 | `resolve` | `repro/checks/tolerances.py:44` | tolerance of a reference: user file, then a `tolerance` field in references.yaml, then the defaults |

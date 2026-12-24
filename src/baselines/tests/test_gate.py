@@ -37,6 +37,10 @@ def _ko(tmp_path, energy_total, force, name="ko"):
     return write_run(str(tmp_path), name, "hdnnp4g", "ko_c10", "random_90_10", {"energy_mae_meV_by_charge": {"+0": energy_total, "+1": 2.0}, "force_mae_meV_per_A": force, "force_mae_meV_per_A_by_charge": {"+0": force, "+1": force}})
 
 
+def _ko_rmse(tmp_path, dataset, energy, force, name="kr"):
+    return write_run(str(tmp_path), name, "hdnnp4g", dataset, "random_90_10", {"energy_rmse_meV_per_atom": energy, "force_rmse_meV_per_A": force})
+
+
 def _gnn(tmp_path, rmse, name="g", **extra):
     return write_run(str(tmp_path), name, "mace", "freesolv", None, {"rmse_kcal_per_mol": rmse}, split_kind="random", **extra)
 
@@ -113,6 +117,27 @@ def test_g5_references_are_verified_and_an_unverified_one_is_refused(tmp_path):
     force = gate.run_gate("G5", run, references=refs, reference_id="G5-c10h2-4g-force")["checks"][0]
     assert force["status"] == PASS and force["measured"]["unit"] == "eV/Angstrom" and force["measured"]["value"] == pytest.approx(0.033)
     assert _verdict("G5", _ko(tmp_path, 5.4, 200.0, "bad"), references=refs, reference_id="G5-c10h2-4g-force") == DEVIATES
+
+
+def test_g5_rmse_entries_compare_pooled_rmse_per_data_set(tmp_path):
+    refs = write_references(str(tmp_path / "ok.yaml"))
+    for dataset, tag, energy, force in (("ko_c10", "c10", 1.194, 78.0), ("ko_ag3", "ag3", 1.323, 31.69), ("ko_nacl", "nacl", 0.481, 32.78), ("ko_aumgo", "aumgo", 0.219, 66.0)):
+        run = _ko_rmse(tmp_path, dataset, energy * 1.1, force * 0.9, f"r_{tag}")
+        e = gate.run_gate("G5", run, references=refs, reference_id=f"G5-{tag}-4g-rmse-energy")["checks"][0]
+        f = gate.run_gate("G5", run, references=refs, reference_id=f"G5-{tag}-4g-rmse-force")["checks"][0]
+        assert e["status"] == PASS and e["measured"]["unit"] == "meV/atom" and e["measured"]["value"] == pytest.approx(energy * 1.1)
+        assert f["status"] == PASS and f["measured"]["unit"] == "meV/Angstrom" and f["measured"]["value"] == pytest.approx(force * 0.9)
+    bad = _ko_rmse(tmp_path, "ko_ag3", 1.323, 31.69 * 2, "bad")
+    assert _verdict("G5", bad, references=refs, reference_id="G5-ag3-4g-rmse-force") == DEVIATES
+    assert _verdict("G5", bad, references=refs, reference_id="G5-nacl-4g-rmse-force") == REFUSED
+    assert [c["status"] for c in gate.run_gate("G5", bad, references=refs)["checks"]] == [PASS, DEVIATES]
+
+
+def test_g5_rmse_entry_refuses_a_run_without_the_rmse_key(tmp_path):
+    refs = write_references(str(tmp_path / "ok.yaml"))
+    mae_only = write_run(str(tmp_path), "m", "hdnnp4g", "ko_ag3", "random_90_10", {"energy_mae_meV_per_atom": 1.0, "force_mae_meV_per_A": 30.0})
+    check = gate.run_gate("G5", mae_only, references=refs, reference_id="G5-ag3-4g-rmse-energy")["checks"][0]
+    assert check["status"] == REFUSED and "energy_rmse_meV_per_atom" in check["reasons"][0]
 
 
 def test_g6_gaff_recomputed_and_gnn_band(tmp_path):
