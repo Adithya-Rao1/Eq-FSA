@@ -13,7 +13,7 @@ if str(_SRC_ROOT) not in sys.path:
 import pytest
 import yaml
 
-from baselines.slurm import launch, wave3
+from baselines.slurm import launch, standalone
 
 ROOT = Path(__file__).resolve().parents[1]
 MODELS = ("hdnnp4g", "lode", "lorem")
@@ -70,7 +70,7 @@ def test_every_image_has_a_definition_a_build_entry_and_a_smoke_import():
     assert set(images) <= smoke
     for name in images:
         assert (ROOT / "containers" / f"{name}.def").is_file()
-    assert set(wave3.NEW_IMAGES) <= set(images) and {s.image for s in launch.all_specs().values()} - {"mlip-classical"} <= set(images)
+    assert set(standalone.NEW_IMAGES) <= set(images) and {s.image for s in launch.all_specs().values()} - {"mlip-classical"} <= set(images)
 
 
 @pytest.mark.parametrize("image, doc", (("mlip-lode", "lode.md"), ("mlip-lorem", "lorem.md")))
@@ -84,12 +84,12 @@ def test_definition_pins_carry_every_version_recorded_in_the_doc(image, doc):
 
 
 def test_new_definitions_follow_the_other_images():
-    for name in wave3.NEW_IMAGES:
+    for name in standalone.NEW_IMAGES:
         text = (ROOT / "containers" / f"{name}.def").read_text()
         assert text.count("Bootstrap: docker") == 1 and "%post" in text and "%environment" in text and f"Family {name}" in text
         assert 'echo "UNVERIFIED-BUILD" > /opt/image_digest.txt' in text and "PYTHONPATH=/work/src" in text
         assert not re.search(r"pip install[^\n]*\b(sudo|apt)\b", text)
-    lode, lorem = ((ROOT / "containers" / f"{n}.def").read_text() for n in wave3.NEW_IMAGES)
+    lode, lorem = ((ROOT / "containers" / f"{n}.def").read_text() for n in standalone.NEW_IMAGES)
     assert "torch==2.5.0+cu124" in lode and "download.pytorch.org/whl/cu124" in lode and "From: python:3.10" in lode
     assert "torch==2.14.1" in lorem and "From: python:3.12" in lorem and 'metatrain[lorem]==2026.5' in lorem
 

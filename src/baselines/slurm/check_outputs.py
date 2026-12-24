@@ -8,7 +8,7 @@ import os
 import re
 import sys
 
-from baselines.slurm import campaign, e2_phases, only_filter, output_rules, wave4
+from baselines.slurm import campaign, e2_phases, only_filter, output_rules, addons
 from baselines.slurm.campaign import Job, job_layout
 
 EXPORT_FILES = ("split.json", "train.xyz", "val.xyz", "test.xyz")
@@ -78,7 +78,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--scratch-root", required=True)
     p.add_argument("--seeds", type=int, nargs="+", default=list(campaign.DEFAULT_SEEDS))
     p.add_argument("--models", nargs="+", default=None)
-    p.add_argument("--datasets", nargs="+", default=None, choices=[*campaign.DATASET_FAMILIES, *wave4.E4_SPLITS, *e2_phases.dataset_keys()])
+    p.add_argument("--datasets", nargs="+", default=None, choices=[*campaign.DATASET_FAMILIES, *addons.E4_SPLITS, *e2_phases.dataset_keys()])
     p.add_argument("--only", nargs="+", default=None, help="models, dataset ids and experiment ids to keep (same as campaign --only), e.g. rmd17:aspirin or E2c")
     p.add_argument("--pilot", action="store_true")
     p.add_argument("--allow-deferred", action="store_true", help="include the deferred ids E3 and E5 (phase5_e3, phase5_e5)")

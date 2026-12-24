@@ -19,7 +19,7 @@ Start with the plan and the commands, then the modules in the order the pipeline
 11. `standalone.md`, `hdnnp4g.md`, `lode.md`, `lorem.md`: standalone long-range models.
 12. `solvation_heads.md`: E4 scalar-target heads.
 13. `experiments.md`: experiment registry, run CLI and evaluation protocols.
-14. `slurm_wave4.md`, `slurm_wave5b.md`: campaign support for add-ons, E4 and the E2 phases.
+14. `slurm_addons.md`, `slurm_e2_phases.md`: campaign support for add-ons, E4 and the E2 phases.
 15. `hyperparameters.md`, `slurm_sweep.md`: literature recipes and the tuning sweep.
 16. `repro.md`: reference values, gates G1-G7, tolerances, stored G7 baselines.
 17. `report.md`: result tables and figures.
@@ -44,7 +44,7 @@ Start with the plan and the commands, then the modules in the order the pipeline
 | `hdnnp4g.md`, `lode.md`, `lorem.md` | standalone models |
 | `solvation_heads.md` | solvation heads for six backbones |
 | `experiments.md` | registry, `run` CLI, protocols |
-| `slurm_wave4.md`, `slurm_wave5b.md` | campaign phases and checks |
+| `slurm_addons.md`, `slurm_e2_phases.md` | campaign phases and checks |
 | `hyperparameters.md`, `slurm_sweep.md` | recipes, sweep, budget |
 | `repro.md` | references, gates, tolerances |
 | `report.md` | aggregation and figures |

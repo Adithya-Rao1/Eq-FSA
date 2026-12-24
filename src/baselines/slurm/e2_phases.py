@@ -5,7 +5,7 @@ import json
 import os
 from functools import lru_cache
 
-from baselines.slurm import wave3, wave4
+from baselines.slurm import standalone, addons
 from baselines.slurm.launch import EXPORT_IMAGE, all_specs, q, train_commands
 
 EXPORT_PHASE = "phase5_e2_export"
@@ -133,7 +133,7 @@ def expand(phase: str, seeds: tuple[int, ...], models, datasets, pilot: bool, cp
 
 
 def resources_for(job, default: dict) -> dict:
-    return wave3.resources_for(job.model, wave4.resources_for(job.model, default)) if job.job_type == "train" else default
+    return standalone.resources_for(job.model, addons.resources_for(job.model, default)) if job.job_type == "train" else default
 
 
 def priority(job) -> int:

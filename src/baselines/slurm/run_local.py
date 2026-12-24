@@ -11,7 +11,7 @@ import sys
 import time
 from dataclasses import asdict
 
-from baselines.slurm import campaign, e2_phases, only_filter, wave4
+from baselines.slurm import campaign, e2_phases, only_filter, addons
 from baselines.slurm.campaign import Job, job_commands, job_layout
 from baselines.slurm.launch import q
 
@@ -130,7 +130,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--epochs", type=int, default=None, help="default: the epochs in the hparams files, else 1 (pilot)")
     p.add_argument("--seeds", type=int, nargs="+", default=list(campaign.DEFAULT_SEEDS))
     p.add_argument("--models", nargs="+", default=None, help="ML models (or gaff2 / openff for phase3_classical)")
-    p.add_argument("--datasets", nargs="+", default=None, choices=[*campaign.DATASET_FAMILIES, *wave4.E4_SPLITS, *e2_phases.dataset_keys()])
+    p.add_argument("--datasets", nargs="+", default=None, choices=[*campaign.DATASET_FAMILIES, *addons.E4_SPLITS, *e2_phases.dataset_keys()])
     p.add_argument("--only", nargs="+", default=None, help="models, dataset ids and experiment ids to keep (same as campaign --only), e.g. rmd17:aspirin; smoke tests are always kept")
     p.add_argument("--cap", action="append", default=None, metavar="FAMILY=TRAIN,VAL,TEST", help="override a family's frame caps (see slurm.campaign)")
     p.add_argument("--exclude", nargs="+", default=[], metavar="DATASET", help="drop jobs for these dataset ids or MODEL@DATASET")

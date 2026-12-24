@@ -48,7 +48,7 @@ def main(argv: Optional[list[str]] = None) -> int:
             raise RegistryError("give an experiment id or --list")
         if not args.dry_run:
             get_experiment(args.experiment)
-            raise RegistryError(f"only --dry-run is available here; queue the tasks with python -m baselines.slurm.campaign --phase phase5_{args.experiment.lower()} (see docs/slurm_wave5b.md)")
+            raise RegistryError(f"only --dry-run is available here; queue the tasks with python -m baselines.slurm.campaign --phase phase5_{args.experiment.lower()} (see docs/slurm_e2_phases.md)")
         print("\n".join(dry_run_lines(args.experiment, manifest, args.json)))
     except RegistryError as err:
         print(f"error: {err}", file=sys.stderr)

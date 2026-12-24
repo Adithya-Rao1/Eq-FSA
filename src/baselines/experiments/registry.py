@@ -9,7 +9,7 @@ from typing import Optional
 
 from baselines.experiments.protocols import schema as protocol_schema
 from baselines.slurm import campaign
-from baselines.slurm import wave3, wave4
+from baselines.slurm import standalone, addons
 from baselines.slurm.launch import all_specs
 from baselines.slurm.taskqueue import Task
 
@@ -58,20 +58,20 @@ def _models() -> dict[str, ModelInfo]:
     ignored = {"mace": "MACE 0.3.9 has no charge input (batch charge is zeros)", "nequip": "no charge input", "allegro": "no charge input",
                "equiformerv2": "no charge input in the fairchem trainer"}
     for name, spec in all_specs().items():
-        base = wave4.backbone(name)
+        base = addons.backbone(name)
         sp = base in ("schnet", "painn")
         cutoff = "--cutoff" if sp or base == "equiformerv2" else "--r-max"
-        if wave4.is_solvation(name):
-            out[name] = ModelInfo(name, spec.image, wave4.head_module(name), "solvation_head", "ignored", "neutral solutes", task="scalar", periodic=False)
-        elif wave3.is_standalone(name):
+        if addons.is_solvation(name):
+            out[name] = ModelInfo(name, spec.image, addons.head_module(name), "solvation_head", "ignored", "neutral solutes", task="scalar", periodic=False)
+        elif standalone.is_standalone(name):
             charge, note = STANDALONE_CHARGE[name]
             out[name] = ModelInfo(name, spec.image, spec.module, "standalone", charge, note, cutoff_flag=STANDALONE_CUTOFF[name],
                                   requires=STANDALONE_REQUIRES.get(name, ()))
-        elif wave4.is_addon(name):
+        elif addons.is_addon(name):
             ab = name.partition("_")[0]
             note = ignored["mace"] if ab == "mace" else "no --charge flag in the add-on wrapper"
             out[name] = ModelInfo(name, spec.image, spec.module, "addon", "ignored", note, cutoff_flag=cutoff)
-        elif name in wave4.NOCHARGE_SPECS:
+        elif name in addons.NOCHARGE_SPECS:
             out[name] = ModelInfo(name, spec.image, spec.module, "charge_row", "none", "explicit no-charge-input row", cutoff_flag=cutoff)
         else:
             out[name] = ModelInfo(name, spec.image, spec.module, "baseline", "embed" if sp else "ignored",
@@ -82,10 +82,10 @@ def _models() -> dict[str, ModelInfo]:
 MODELS = _models()
 BASELINES = ("mace", "nequip", "allegro", "schnet", "painn", "equiformerv2")
 ADDONS = ("mace_les", "painn_les", "mace_rsa", "painn_rsa", "painn_ewald", "mace_ewald")
-STANDALONE = tuple(wave3.STANDALONE_SPECS)  # hdnnp4g, lode, lorem
+STANDALONE = tuple(standalone.STANDALONE_SPECS)  # hdnnp4g, lode, lorem
 LONGRANGE_STANDALONE = ("lode", "lorem")  # run on every E2 set; E1 and the cutoff sweep keep the 12 models and the six baselines
-NOCHARGE = tuple(wave4.NOCHARGE_SPECS)
-SOLVATION = tuple(wave4.SOLVATION_SPECS)
+NOCHARGE = tuple(addons.NOCHARGE_SPECS)
+SOLVATION = tuple(addons.SOLVATION_SPECS)
 
 
 @dataclass(frozen=True)

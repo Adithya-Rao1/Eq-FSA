@@ -10,7 +10,7 @@ from typing import Optional, Tuple
 from baselines.config.caps import load_caps
 from baselines.datasets.splits import RMD17_MOLECULES
 from baselines.slurm.hparams import DEFAULT_DIR as DEFAULT_HPARAMS_DIR, resolve as resolve_hparams
-from baselines.slurm import e2_phases, only_filter, sweep_jobs, sweeps, tuning, wave3, wave4
+from baselines.slurm import e2_phases, only_filter, sweep_jobs, sweeps, tuning, standalone, addons
 from baselines.slurm.launch import (
     CLASSICAL_FORCEFIELDS, CLASSICAL_IMAGE, EXPORT_IMAGE, MODEL_SPECS, SMOKE_IMAGES, all_specs, classical_commands, export_commands, render_sbatch,
     render_worker_sbatch, smoke_commands, train_commands, write_script,
@@ -35,7 +35,7 @@ PHASES: dict[str, str] = {
     "phase2_train_ani1x": "train + evaluate every ML model on the fixed seeded ANI-1x subset",
     "phase3_classical": "GAFF2 / OpenFF on the rMD17, MD22 and SPICE test sets (CPU)",
 }
-ALL_PHASES: dict[str, str] = {**PHASES, **wave4.PHASES, **e2_phases.PHASES}  # PHASES stays the E1 base set; E4 heads and the E2 phases are opt-in
+ALL_PHASES: dict[str, str] = {**PHASES, **addons.PHASES, **e2_phases.PHASES}  # PHASES stays the E1 base set; E4 heads and the E2 phases are opt-in
 TRAIN_PHASE_DATASETS = {
     "phase2_train_calibration": ("qm9", "rmd17", "md22"),
     "phase2_train_spice": ("spice",),
@@ -175,9 +175,9 @@ def _expand_base(
     cpu_partition: str, gpu_partition: str | None, caps: dict[str, Caps] | None, exclude: tuple[str, ...], tune_scope: str, tune_epochs: int | None,
     sweep: dict | None = None,
 ) -> list[Job]:
-    if phase == wave4.E4_PHASE:
-        return _drop_excluded(wave4.expand_e4(seeds, models, datasets, pilot, gpu_partition), exclude)
-    addons = tuple(m for m in (models or ()) if wave4.is_addon(m) or wave3.is_standalone(m))  # add-ons and standalone baselines run only when named in --models
+    if phase == addons.E4_PHASE:
+        return _drop_excluded(addons.expand_e4(seeds, models, datasets, pilot, gpu_partition), exclude)
+    named_addons = tuple(m for m in (models or ()) if addons.is_addon(m) or standalone.is_standalone(m))  # add-ons and standalone baselines run only when named in --models
     wanted = lambda family: datasets is None or family in datasets  # noqa: E731
     caps_for = lambda family: (caps if caps is not None else CAPS).get(family, NO_CAPS)  # noqa: E731
     jobs: list[Job] = []
@@ -186,7 +186,7 @@ def _expand_base(
     gpu = lambda kind: gpu_partition or PARTITION[kind]  # noqa: E731
 
     if phase == "phase0_smoke":
-        extra = tuple(dict.fromkeys(all_specs()[m].image for m in addons if all_specs()[m].image not in SMOKE_IMAGES))  # images of named standalone baselines
+        extra = tuple(dict.fromkeys(all_specs()[m].image for m in named_addons if all_specs()[m].image not in SMOKE_IMAGES))  # images of named standalone baselines
         return [Job(phase, "smoke_test", image, "-", "smoke", "smoke", gpu("smoke"), 0, None, "imports the wrappers and checks torch.cuda")
                 for image in (*SMOKE_IMAGES, *extra)]
 
@@ -202,7 +202,7 @@ def _expand_base(
 
     if phase == "phase1b_tune":
         epochs = tune_epochs or tuning.DEFAULT_TUNE_EPOCHS.get(tune_scope, 0)
-        for model in (*MODEL_SPECS, *addons):
+        for model in (*MODEL_SPECS, *named_addons):
             if models is not None and model not in models:
                 continue
             for family in DATASET_FAMILIES:
@@ -216,7 +216,7 @@ def _expand_base(
         return _drop_excluded(jobs, exclude)
 
     if phase in TRAIN_PHASE_DATASETS:
-        for model, families in {**TRAIN_MATRIX, **{m: DATASET_FAMILIES for m in addons}}.items():
+        for model, families in {**TRAIN_MATRIX, **{m: DATASET_FAMILIES for m in named_addons}}.items():
             if models is not None and model not in models:
                 continue
             partition = gpu("smoke") if pilot else gpu("train_large" if model == "equiformerv2" else "train")
@@ -267,8 +267,8 @@ def job_commands(job: Job, scratch_root: str, epochs: int, extra_adapter_args: s
         return export_commands(job.dataset, job.split, f"{scratch_root}/data/{job.data_subpath}", export_dir, *job.caps, SUBSET_SEED)
     if job.job_type == "classical":
         return classical_commands(job.model, export_dir, run_dir, f"{scratch_root}/classical_charges")
-    if wave4.is_solvation(job.model):
-        return wave4.solvation_commands(job.model, run_dir, job.dataset, job.split, job.seed, extra_adapter_args)
+    if addons.is_solvation(job.model):
+        return addons.solvation_commands(job.model, run_dir, job.dataset, job.split, job.seed, extra_adapter_args)
     return train_commands(job.model, export_dir, run_dir, job.seed, epochs, extra_adapter_args)
 
 
@@ -284,7 +284,7 @@ def job_hparams(job: Job, hparams_dirs: list[str] | None, cli_epochs: int | None
 def render_job(job: Job, scratch_root: str, repo_dir: str, epochs: int, extra_adapter_args: str, time: str | None) -> str:
     _, run_dir, image = job_layout(job, scratch_root)
     commands = job_commands(job, scratch_root, epochs, extra_adapter_args)
-    common = dict(partition=job.partition, image=image, run_dir=run_dir, scratch_root=scratch_root, repo_dir=repo_dir, time=time or wave3.walltime(job.model))
+    common = dict(partition=job.partition, image=image, run_dir=run_dir, scratch_root=scratch_root, repo_dir=repo_dir, time=time or standalone.walltime(job.model))
     if job.job_type == "smoke_test":
         return render_sbatch(job_name=f"eqfsa_{job.run_name}", commands=commands, smoke=True, **SMOKE_RESOURCES, **common)
     if job.job_type in ("export", "protocol_group"):
@@ -292,7 +292,7 @@ def render_job(job: Job, scratch_root: str, repo_dir: str, epochs: int, extra_ad
     if job.job_type == "classical":
         return render_sbatch(job_name=f"eqfsa_classical_{job.run_name}", commands=commands, **CPU_RESOURCES, **common)
     return render_sbatch(job_name=f"eqfsa_{job.model}_{job.phase}", commands=commands,
-                       **e2_phases.resources_for(job, wave3.resources_for(job.model, wave4.resources_for(job.model, GPU_RESOURCES))), **common)
+                       **e2_phases.resources_for(job, standalone.resources_for(job.model, addons.resources_for(job.model, GPU_RESOURCES))), **common)
 
 
 FAMILY_PRIORITY = {"rmd17": 1, "qm9": 2, "md22": 3, "ani1x": 4, "spice": 5}  # cheapest first: the order the benchmark is run in
@@ -308,8 +308,8 @@ def task_priority(job: Job) -> int:
         return 10 + FAMILY_PRIORITY.get(job.family, 5)  # E2 and E4 groups: before E2 training (16)
     if job.job_type == "classical":
         return 50
-    if wave4.is_solvation(job.model):
-        return wave4.E4_PRIORITY + job.seed  # E2, then E4 heads, then the E1 reruns
+    if addons.is_solvation(job.model):
+        return addons.E4_PRIORITY + job.seed  # E2, then E4 heads, then the E1 reruns
     return 100 * FAMILY_PRIORITY.get(job.family, 9) + job.seed
 
 
@@ -341,7 +341,7 @@ def export_queue(
         task = Task(
             id=f"{job.phase}__{job.run_name}", run_name=job.run_name, phase=job.phase, resource="gpu" if job.job_type in GPU_JOB_TYPES else "cpu",
             script=script_path, log=os.path.join(queue_dir, "logs", f"{job.run_name}.log"),
-            requires=None if job.job_type == "export" or wave4.is_solvation(job.model) else f"{export_dir}/split.json", marker=marker, priority=task_priority(job),
+            requires=None if job.job_type == "export" or addons.is_solvation(job.model) else f"{export_dir}/split.json", marker=marker, priority=task_priority(job),
             max_attempts=max_attempts, meta={"model": job.model, "dataset": job.dataset, "seed": job.seed, "epochs": epochs},
         )
         added[queue.add(task)] += 1
@@ -388,7 +388,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--epochs", type=int, default=None, help="training epochs for every job; default: the epochs in the hparams files, else 1 (pilot)")
     p.add_argument("--seeds", type=int, nargs="+", default=list(DEFAULT_SEEDS), help="training seeds (default 0-4)")
     p.add_argument("--models", nargs="+", default=None, help="ML models (or gaff2 / openff for phase3_classical)")
-    p.add_argument("--datasets", nargs="+", default=None, choices=[*DATASET_FAMILIES, *wave4.E4_SPLITS, *e2_phases.dataset_keys()],
+    p.add_argument("--datasets", nargs="+", default=None, choices=[*DATASET_FAMILIES, *addons.E4_SPLITS, *e2_phases.dataset_keys()],
                    help="dataset families; freesolv, solvtum and combined only for phase4_e4_heads; the E2 keys (dimer_CC, sn2, water, ...) only for the phase5_e2* phases")
     p.add_argument("--only", nargs="+", default=[], metavar="MODEL|DATASET|ID",
                    help="keep only these models (mace), dataset ids (rmd17:aspirin, sn2) and experiment ids (E2c); alternatives within a kind, AND across kinds; smoke tests are kept")

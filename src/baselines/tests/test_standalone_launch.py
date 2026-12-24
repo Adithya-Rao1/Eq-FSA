@@ -15,7 +15,7 @@ if str(_SRC_ROOT) not in sys.path:
 
 import pytest
 
-from baselines.slurm import campaign, check_outputs, estimate, hparams, launch, output_rules, standalone_grids, tuning, wave3
+from baselines.slurm import campaign, check_outputs, estimate, hparams, launch, output_rules, standalone_grids, tuning, standalone
 from baselines.slurm.campaign import job_layout
 from baselines.slurm.taskqueue import TaskQueue
 from baselines.slurm.worker import Worker
@@ -41,7 +41,7 @@ def _bash_ok(tmp_path, script):
 
 def test_base_and_addon_sets_are_untouched_and_standalone_models_are_opt_in():
     assert set(launch.MODEL_SPECS) == {"schnet", "painn", "nequip", "allegro", "mace", "equiformerv2"}
-    assert set(MODELS) == set(wave3.STANDALONE_SPECS) <= set(launch.all_specs())
+    assert set(MODELS) == set(standalone.STANDALONE_SPECS) <= set(launch.all_specs())
     assert {j.model for j in campaign.expand_phase("phase2_train_spice")} == set(launch.MODEL_SPECS)
     assert {j.model for j in campaign.expand_phase("phase2_train_spice", models=("lode", "mace"))} == {"lode", "mace"}
     assert not {j.model for j in campaign.expand_phase("phase1b_tune", datasets=("rmd17",))} & set(MODELS)
@@ -70,11 +70,11 @@ def test_script_trains_with_the_wrapper_and_evaluates_with_run_eval(model, tmp_p
 @pytest.mark.parametrize("model", MODELS)
 def test_resource_class_and_walltime_are_the_marked_placeholders(model):
     script = campaign.render_job(_job(model), SCRATCH, REPO, 1, "", None)
-    res = wave3.STANDALONE_RESOURCES[model]
+    res = standalone.STANDALONE_RESOURCES[model]
     assert f"#SBATCH --time={res['time']}" in script and f"#SBATCH --cpus-per-task={res['cpus_per_task']}" in script and f"#SBATCH --mem={res['mem']}" in script
-    assert "#SBATCH --time=7-" not in script and wave3.walltime("mace") is None and wave3.walltime("-") is None
+    assert "#SBATCH --time=7-" not in script and standalone.walltime("mace") is None and standalone.walltime("-") is None
     assert "--time=01:00:00" in campaign.render_job(_job(model), SCRATCH, REPO, 1, "", "01:00:00")  # --time still wins
-    assert "PLACEHOLDER" in Path(wave3.__file__).read_text()
+    assert "PLACEHOLDER" in Path(standalone.__file__).read_text()
 
 
 @pytest.mark.parametrize("model", MODELS)
@@ -89,7 +89,7 @@ def test_smoke_phase_adds_the_images_of_named_standalone_models_only():
     assert [j.image for j in campaign.expand_phase("phase0_smoke", all_images=False)] == list(launch.SMOKE_IMAGES)
     named = [j.image for j in campaign.expand_phase("phase0_smoke", models=("lode", "lorem", "hdnnp4g"))]
     assert named == [*launch.SMOKE_IMAGES, "mlip-lode", "mlip-lorem"]
-    for image in wave3.NEW_IMAGES:
+    for image in standalone.NEW_IMAGES:
         assert "baselines.trainers." in launch.smoke_commands(image)[0]
 
 

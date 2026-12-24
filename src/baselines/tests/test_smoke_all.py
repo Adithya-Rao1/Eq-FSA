@@ -13,7 +13,7 @@ if str(_SRC_ROOT) not in sys.path:
 import pytest
 
 from baselines.experiments import registry
-from baselines.slurm import campaign, check_outputs, e2_phases, smoke_all, wave4
+from baselines.slurm import campaign, check_outputs, e2_phases, smoke_all, addons
 from baselines.slurm.launch import all_specs
 
 
@@ -32,7 +32,7 @@ def test_case_ids_are_unique():
 
 @pytest.mark.parametrize("case", smoke_all.build_cases(), ids=smoke_all.case_id)
 def test_commands_use_known_phases_models_and_datasets(case):
-    choices = {*campaign.DATASET_FAMILIES, *wave4.E4_SPLITS, *e2_phases.dataset_keys()}
+    choices = {*campaign.DATASET_FAMILIES, *addons.E4_SPLITS, *e2_phases.dataset_keys()}
     for st in case.stages:
         assert st.phase in campaign.ALL_PHASES
         for flag in ("--models", "--datasets"):
