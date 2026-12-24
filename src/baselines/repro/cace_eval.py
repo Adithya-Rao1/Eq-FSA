@@ -233,6 +233,12 @@ def main(argv: list[str] | None = None) -> int:
     load_cace(args.cace_src)
     from cace.calculators import CACECalculator
 
+    if args.device.startswith("cuda"):  # CUDA scatter-add order changes the 6th digit between two runs; the exact check needs bitwise repeats
+        import torch
+
+        os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
+        torch.use_deterministic_algorithms(True)
+
     root = args.lr_fit_dir
     ckpt = os.path.join(root, recipe["checkpoint"])
     train_xyz = os.path.join(root, recipe["train_source"]) if recipe.get("train_source") else None
