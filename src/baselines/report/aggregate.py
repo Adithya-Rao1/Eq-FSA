@@ -83,7 +83,8 @@ def collect(runs_root: str, skipped: Optional[dict] = None) -> tuple[list[dict],
             continue
         row = {**info, "run": run, "path": path, "classical": classical, "n_test": test.get("n_structures", test.get("n_structures_total")),
                "n_skipped": test.get("n_structures_skipped", 0), "all_skipped": bool(test.get("all_skipped")),
-               "eval_time_s": data.get("eval_time_s")}
+               "eval_time_s": data.get("eval_time_s"), "git_sha": (data.get("provenance") or {}).get("git_sha"),
+               "image_digest": (data.get("provenance") or {}).get("image_digest")}
         for column, key, classical_key in METRICS:
             row[column] = test.get(classical_key if classical else key)
         rows.append(row)

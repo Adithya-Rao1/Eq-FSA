@@ -15,13 +15,13 @@ E4 metric names are `mae_kcal_per_mol`, `rmse_kcal_per_mol`, `mae_meV`, `rmse_me
 | `other_experiment` | report/aggregate.py:38 | phase directory of an E2/E3/E4/E5 run, counted and pointed at its own report command instead of listed as unusable |
 | `parse_run_name` | report/aggregate.py:43 | run directory name to model, family, instance, seed |
 | `collect` | report/aggregate.py:56 | metrics.json files under runs/<phase>/<run> |
-| `per_instance` | report/aggregate.py:97 | mean and sample std over seeds per (model, instance) |
-| `macro` | report/aggregate.py:115 | per-seed mean over a family's instances, common seeds only |
-| `missing` | report/aggregate.py:138 | groups with fewer than the expected seeds |
-| `markdown_table` | report/aggregate.py:149 | Markdown table of mean ± std cells |
-| `latex_table` | report/aggregate.py:161 | LaTeX table of macro averages |
-| `write_reports` | report/aggregate.py:178 | report.md, tables.tex, per_run.csv |
-| `main` | report/aggregate.py:209 | CLI |
+| `per_instance` | report/aggregate.py:98 | mean and sample std over seeds per (model, instance) |
+| `macro` | report/aggregate.py:116 | per-seed mean over a family's instances, common seeds only |
+| `missing` | report/aggregate.py:139 | groups with fewer than the expected seeds |
+| `markdown_table` | report/aggregate.py:150 | Markdown table of mean ± std cells |
+| `latex_table` | report/aggregate.py:162 | LaTeX table of macro averages |
+| `write_reports` | report/aggregate.py:179 | report.md, tables.tex, per_run.csv |
+| `main` | report/aggregate.py:210 | CLI |
 | `flatten_metrics` | report/schema_reader.py:37 | numeric metrics plus nested blocks as `<key>_<block>` |
 | `experiment_id_from_path` | report/schema_reader.py:46 | id before `__` of the nearest run directory |
 | `records_from_result` | report/schema_reader.py:72 | one result to Records, curves mapped from `details`, cutoff sweeps split per model |

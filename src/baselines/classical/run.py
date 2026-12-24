@@ -13,6 +13,7 @@ from baselines.classical.forcefield import FORCEFIELDS, ClassicalCalculator, bon
 from baselines.evaluation.evaluate import evaluate_calculator
 from baselines.export.extxyz import read_extxyz
 
+CHARGE_METHOD = "am1bcc"
 N_VERIFY_FRAMES = 10
 MAX_REPORTED_FAILURES = 20
 
@@ -32,9 +33,22 @@ def topology_drift(calc: ClassicalCalculator, frames) -> dict:
     return {"topology_frames_checked": checked, "topology_frames_mismatched": mismatched}
 
 
+def classical_config(forcefield: str, platform: str, max_structures: int | None, data_dir: str | None, seed: int | None) -> dict:
+    from baselines.evaluation.run_eval import _versions
+
+    return {"model": f"classical_{forcefield}", "forcefield": FORCEFIELDS[forcefield], "charge_method": CHARGE_METHOD, "seed": seed,
+            "platform": platform, "max_structures": max_structures, "data_dir": data_dir, "versions": _versions()}
+
+
+def classical_provenance(data_dir: str, record: dict, config: dict) -> dict:
+    from baselines.evaluation.run_eval import provenance_block
+
+    return provenance_block(data_dir, record, config)
+
+
 def evaluate_classical(
     test_xyz: str, forcefield: str, out_path: str | None = None, charge_cache: str | None = None, platform: str = "Reference",
-    max_structures: int | None = None, allow_geometry_topology: bool = True,
+    max_structures: int | None = None, allow_geometry_topology: bool = True, provenance: dict | None = None, extra: dict | None = None,
 ) -> dict:
     frames = read_extxyz(test_xyz)
     if max_structures is not None:
@@ -65,6 +79,9 @@ def evaluate_classical(
         "all_skipped": not kept, "test_file": test_xyz,
     })
     metrics.update(topology_drift(calc, kept))
+    metrics.update(extra or {})
+    if provenance is not None:
+        metrics["provenance"] = provenance
     if out_path:
         os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
         with open(out_path, "w") as f:
@@ -80,6 +97,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--charge-cache", default=None, help="directory of cached AM1-BCC charges (shared between jobs)")
     p.add_argument("--platform", default="Reference", help="OpenMM platform; Reference is double precision")
     p.add_argument("--max-structures", type=int, default=None)
+    p.add_argument("--seed", type=int, default=None, help="recorded in the provenance only; the force fields are deterministic")
     return p
 
 
@@ -89,9 +107,14 @@ def main(argv: list[str] | None = None) -> int:
         record = json.load(f)
     if record["dataset"].split(":")[0] in {"ani1x", "qm9"}:
         raise SystemExit(f"{record['dataset']} has no bond topology, so no classical baseline is defined for it")
+    from baselines.evaluation.run_eval import run_environment
+
+    config = classical_config(args.forcefield, args.platform, args.max_structures, args.data_dir, args.seed)
     metrics = evaluate_classical(
-        os.path.join(args.data_dir, record["splits"]["test"]["file"]), args.forcefield, args.out, args.charge_cache, args.platform, args.max_structures)
-    print(json.dumps({k: v for k, v in metrics.items() if k != "skipped_reasons"}, indent=1), file=sys.stdout)
+        os.path.join(args.data_dir, record["splits"]["test"]["file"]), args.forcefield, args.out, args.charge_cache, args.platform, args.max_structures,
+        provenance=classical_provenance(args.data_dir, record, config),
+        extra={"dataset": record["dataset"], "split": record["split"], "seed": args.seed, "environment": run_environment("cpu")})
+    print(json.dumps({k: v for k, v in metrics.items() if k not in ("skipped_reasons", "environment")}, indent=1), file=sys.stdout)
     return 0
 
 

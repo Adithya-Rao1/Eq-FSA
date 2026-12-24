@@ -39,9 +39,13 @@ export OMP_NUM_THREADS="$SLURM_CPUS_PER_TASK"
 # The repo checkout is bound read-only at /repo and put on PYTHONPATH; the image only carries the third-party libraries.
 export SINGULARITYENV_PYTHONPATH="/repo/src"
 export APPTAINERENV_PYTHONPATH="/repo/src"
+# --cleanenv drops the host environment, so pass the few variables the run needs
+for v in OMP_NUM_THREADS CUDA_VISIBLE_DEVICES SLURM_JOB_ID SLURM_JOB_PARTITION SLURMD_NODENAME SLURM_CPUS_PER_TASK SLURM_GPUS_ON_NODE SLURM_NTASKS; do
+    if [[ -n "${!v:-}" ]]; then export "APPTAINERENV_$v=${!v}" "SINGULARITYENV_$v=${!v}"; fi
+done
 SCRATCH_REAL="$(readlink -f "$TPL_SCRATCH_ROOT")"
 REPO_REAL="$(readlink -f "$TPL_REPO_DIR")"
-BINDS=(--no-home --bind "$SCRATCH_REAL:$TPL_SCRATCH_ROOT" --bind "$REPO_REAL:/repo:ro")
+BINDS=(--no-home --cleanenv --bind "$SCRATCH_REAL:$TPL_SCRATCH_ROOT" --bind "$REPO_REAL:/repo:ro")
 if [[ -r "$DIGEST_SIDECAR" ]]; then
     BINDS+=(--bind "$DIGEST_SIDECAR:/opt/image_digest.txt:ro")
 else

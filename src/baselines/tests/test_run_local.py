@@ -66,6 +66,15 @@ def test_scripts_are_valid_bash_and_use_nv_only_for_gpu_jobs(env):
         assert f"{scratch}:{scratch}" in text and ":/repo:ro" in text and "APPTAINERENV_PYTHONPATH=/repo/src" in text
 
 
+def test_scripts_isolate_the_container_from_the_host_home_and_environment(env):
+    scratch, _, _ = env
+    for job in campaign.expand_phase("phase2_train_calibration", models=("schnet",), datasets=("rmd17",), pilot=True):
+        for resolve in (False, True):
+            text = run_local.local_script(job, str(scratch), str(scratch / "Eq-FSA"), 1, "", "apptainer", 4, resolve_container=resolve)
+            assert "--no-home --cleanenv" in text and "/opt/image_digest.txt:ro" in text and ":/repo:ro" in text and f"{scratch}:{scratch}" in text
+            assert "APPTAINERENV_$v" in text
+
+
 def test_pilot_runs_export_then_train_then_eval_and_records_results(env, tmp_path):
     scratch, fake, log = env
     assert run_local.main(argv(scratch, fake, *PILOT)) == 0
