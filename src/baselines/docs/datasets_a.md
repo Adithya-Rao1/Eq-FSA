@@ -4,9 +4,9 @@ Loaders for the E2 sets dimers (E2a), liquid NaCl (E2d), bulk water (E2f) and SP
 
 | Function | Location | Implements |
 |---|---|---|
-| `dimer_charge` | `dimers.py:18` | total charge = chargeA + chargeB |
-| `load_dimers` | `dimers.py:22` | E2a fixed train/test files for id 0,2,3,4,5,6 |
-| `class_indices` | `dimers.py:49` | frame indices per monomer class (CC, CA, ...) |
+| `dimer_charge` | `dimers.py:19` | total charge = chargeA + chargeB |
+| `load_dimers` | `dimers.py:23` | E2a fixed train/test files for id 0,2,3,4,5,6 |
+| `class_indices` | `dimers.py:50` | frame indices per monomer class (CC, CA, ...) |
 | `data_root` | `water.py:40` | `$EQFSA_DATA_ROOT` or `$HOME/scratch/data` |
 | `load_manifest` | `water.py:44` | manifest entries keyed by relative path |
 | `file_sha256` | `water.py:48` | chunked sha256 of a file |

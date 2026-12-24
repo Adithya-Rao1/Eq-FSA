@@ -42,10 +42,10 @@ E4 metric names are `mae_kcal_per_mol`, `rmse_kcal_per_mol`, `mae_meV`, `rmse_me
 | `gaff_column_record_metrics` | report/e4_tables.py:20 | strips the gaff_ prefix from `gaff_column_metrics` keys |
 | `write_e4_reports` | report/e4_tables.py:25 | one table per dataset and split kind |
 | `curve_series` | report/figures.py:25 | mean and sample std over seeds of a named curve per model |
-| `plot_curves` | report/figures.py:46 | line plot with std bands, reference dashed, missing models in the legend, PNG and PDF |
-| `binding_curve_figure` | report/figures.py:80 | binding energy vs distance with the reference |
-| `learning_curve_figure` | report/figures.py:85 | force MAE vs n_train, log-log |
-| `cutoff_sweep_figure` | report/figures.py:90 | force MAE vs cutoff, log y |
+| `plot_curves` | report/figures.py:44 | line plot with std bands, reference dashed, missing models in the legend, PNG and PDF |
+| `binding_curve_figure` | report/figures.py:78 | binding energy vs distance with the reference |
+| `learning_curve_figure` | report/figures.py:83 | force MAE vs n_train, log-log |
+| `cutoff_sweep_figure` | report/figures.py:88 | force MAE vs cutoff, log y |
 
 ### Command line (`cli.py`)
 

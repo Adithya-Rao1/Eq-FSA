@@ -35,9 +35,9 @@ Registered as `hdnnp4g` (contract model) with the native trainer module `baselin
 | `neighbor_tensors` | hdnnp4g_geometry.py:74 | padded neighbor list within the cutoff, images included |
 | `gaussian_pair_matrix` | hdnnp4g_qeq.py:17 | M_ij = k_e erf(r/(sqrt2 gamma_ij))/r, M_ii = k_e/(sigma_i sqrt(pi)) (eqs 3, 4, 6) |
 | `ewald_gaussian_matrix` | hdnnp4g_qeq.py:28 | periodic M: Ewald minus Gaussian erfc correction plus Gaussian self term |
-| `coulomb_matrix` | hdnnp4g_qeq.py:68 | direct for molecules, Ewald for graphs with pbc |
-| `solve_qeq` | hdnnp4g_qeq.py:78 | bordered linear system of eq 7 |
-| `electrostatic_energy` | hdnnp4g_qeq.py:88 | E_elec = q^T M q / 2 |
+| `coulomb_matrix` | hdnnp4g_qeq.py:66 | direct for molecules, Ewald for graphs with pbc |
+| `solve_qeq` | hdnnp4g_qeq.py:76 | bordered linear system of eq 7 |
+| `electrostatic_energy` | hdnnp4g_qeq.py:86 | E_elec = q^T M q / 2 |
 | `epoch_order` | hdnnp4g_train.py:34 | permutation depending only on (seed, epoch) |
 | `loss_terms` | hdnnp4g_train.py:39 | per-atom energy, force and reference-charge mean squared errors |
 | `weighted` | hdnnp4g_train.py:52 | weighted sum of the loss terms |
