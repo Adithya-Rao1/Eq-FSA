@@ -43,15 +43,15 @@ Registered as `hdnnp4g` (contract model) with the native trainer module `baselin
 | `weighted` | hdnnp4g_train.py:52 | weighted sum of the loss terms |
 | `set_charge_trainable` | hdnnp4g_train.py:58 | freeze or unfreeze chi network and hardness |
 | `train` | hdnnp4g_train.py:81 | epochs with checkpoint, exact resume and best-validation state |
-| `model_path` | trainers/hdnnp4g_wrapper.py:27 | model.pt location |
-| `resolve_configs` | trainers/hdnnp4g_wrapper.py:31 | CLI to model and training configs |
-| `resolve_device` | trainers/hdnnp4g_wrapper.py:43 | `auto` to cuda when available, else cpu; an unavailable cuda is an error |
-| `initialize` | trainers/hdnnp4g_wrapper.py:51 | input scaling and energy offsets from the training set |
-| `evaluate` | trainers/hdnnp4g_wrapper.py:64 | shared evaluator on val and test, writes metrics.json |
-| `load_calculator` | trainers/hdnnp4g_wrapper.py:87 | ASE calculator from a run directory |
-| `run` | trainers/hdnnp4g_wrapper.py:93 | train (on the `--train-fraction` subset when below 1) then evaluate on the full val and test files |
-| `build_parser` | trainers/hdnnp4g_wrapper.py:134 | CLI parser |
-| `main` | trainers/hdnnp4g_wrapper.py:159 | CLI entry |
+| `model_path` | trainers/hdnnp4g_wrapper.py:28 | model.pt location |
+| `resolve_configs` | trainers/hdnnp4g_wrapper.py:32 | CLI to model and training configs |
+| `resolve_device` | trainers/hdnnp4g_wrapper.py:44 | `auto` to cuda when available, else cpu; an unavailable cuda is an error |
+| `initialize` | trainers/hdnnp4g_wrapper.py:52 | input scaling and energy offsets from the training set |
+| `evaluate` | trainers/hdnnp4g_wrapper.py:65 | shared evaluator on val and test, writes metrics.json |
+| `load_calculator` | trainers/hdnnp4g_wrapper.py:88 | ASE calculator from a run directory |
+| `run` | trainers/hdnnp4g_wrapper.py:94 | train (on the `--train-fraction` subset when below 1) then evaluate on the full val and test files |
+| `build_parser` | trainers/hdnnp4g_wrapper.py:136 | CLI parser |
+| `main` | trainers/hdnnp4g_wrapper.py:161 | CLI entry |
 
 ## Sources (verified: true unless marked)
 

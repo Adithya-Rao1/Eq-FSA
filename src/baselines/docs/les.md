@@ -11,18 +11,18 @@ Latent Ewald summation add-on (arXiv:2408.15165 Eq. 4): an MLP maps each atom's 
 | `isolated_energy` | `les.py:75` | k_e / 2 sum_{i != j} q_i q_j erf(r / (sqrt(2) sigma)) / r, same self-term convention |
 | `LatentEwald.latent_charges` | `les.py:97` | latent charges from node features |
 | `LatentEwald.forward` | `les.py:100` | add-on interface: (node_feats, positions, graph_index, cell columns, pbc, total_charge) to energy (B,) |
-| `attach_pbc` | `mace_les.py:28` | adds a (1,3) `pbc` field to every MACE `AtomicData` (0.3.9 batches carry none) |
-| `scalar_columns` | `mace_les.py:46` | columns of the concatenated MACE node features that are 0e |
-| `ScaleShiftMACELES.forward` | `mace_les.py:64` | MACE forward plus E_lr before forces, virials and stress; cell strained for the stress |
-| `install` | `mace_les.py:98` | makes MACE's builder return `ScaleShiftMACELES` |
-| `final_model_path` | `mace_les.py:105` | `<run_dir>/mace_les.model` |
-| `build_command` | `mace_les.py:109` | native MACE trainer command through the LES entry point |
-| `run` | `mace_les.py:117` | launch, skip when the final model exists |
-| `load_calculator` | `mace_les.py:129` | MACE ASE calculator |
-| `les_config_from_args` | `mace_les.py:133` | CLI flags to `LesConfig` |
-| `build_parser` | `mace_les.py:138` | MACE wrapper flags plus `--les-*` |
-| `train_entry` | `mace_les.py:151` | patches the builder, then runs `mace.cli.run_train` |
-| `main` | `mace_les.py:163` | CLI |
+| `attach_pbc` | `mace_les.py:29` | adds a (1,3) `pbc` field to every MACE `AtomicData` (0.3.9 batches carry none) |
+| `scalar_columns` | `mace_les.py:47` | columns of the concatenated MACE node features that are 0e |
+| `ScaleShiftMACELES.forward` | `mace_les.py:65` | MACE forward plus E_lr before forces, virials and stress; cell strained for the stress |
+| `install` | `mace_les.py:99` | makes MACE's builder return `ScaleShiftMACELES` |
+| `final_model_path` | `mace_les.py:106` | `<run_dir>/mace_les.model` |
+| `build_command` | `mace_les.py:110` | native MACE trainer command through the LES entry point |
+| `run` | `mace_les.py:118` | launch, skip when the final model exists |
+| `load_calculator` | `mace_les.py:131` | MACE ASE calculator |
+| `les_config_from_args` | `mace_les.py:135` | CLI flags to `LesConfig` |
+| `build_parser` | `mace_les.py:140` | MACE wrapper flags plus `--les-*` |
+| `train_entry` | `mace_les.py:153` | patches the builder, then runs `mace.cli.run_train` |
+| `main` | `mace_les.py:165` | CLI |
 | `LesOutput.forward` | `painn_les.py:29` | adds E_lr to `energy` after Atomwise, before Forces |
 | `build_les_nnp` | `painn_les.py:48` | SchNetPack model target; `les_mode` none returns the plain model |
 | `run` | `painn_les.py:65` | SchNetPack wrapper run with the LES model target |

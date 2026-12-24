@@ -13,7 +13,9 @@ import yaml
 
 from baselines.export.extxyz import ENERGY_KEY, FORCES_KEY
 from baselines.trainers import train_fraction as tf
+from baselines.trainers.batch_clamp import clamp_batch_size
 from baselines.trainers.ckpt_guard import drop_unreadable
+from baselines.trainers.reference_fit import rank_deficient_references
 
 ARCHITECTURE = "experimental.lorem"
 TRAIN_DONE = "TRAIN_DONE"
@@ -113,7 +115,11 @@ def run(data_dir: str, run_dir: str, seed: int, dry_run: bool = False, train_fra
         print(f"[lorem] {marker} exists; nothing to do")
         return 0
     data_dir = tf.prepare_data_dir(data_dir, run_dir, train_fraction, seed)
+    clamp_batch_size(kw, 8, data_dir, run_dir)
     kw.setdefault("has_forces", split_has_forces(data_dir))
+    baseline = rank_deficient_references(os.path.join(data_dir, "train.xyz"))
+    if baseline:  # metatrain's own fit solves XTX + 1e-14 trace I here, so the null-space part is numerical noise
+        kw["overrides"] = {"architecture.training.atomic_baseline": {"energy": baseline}, **(kw.get("overrides") or {})}
     opts_path = write_options(build_options(data_dir, seed, **kw), run_dir)
     with open(os.path.join(run_dir, "wrapper.json"), "w") as f:
         json.dump({"model": "lorem", "architecture": ARCHITECTURE, "versions": package_versions(), "seed": seed, **tf.record_fields(run_dir, train_fraction)}, f)

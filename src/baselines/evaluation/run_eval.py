@@ -8,6 +8,7 @@ import time
 
 from baselines.evaluation.evaluate import evaluate_file
 from baselines.provenance.host import host_label
+from baselines.trainers.batch_clamp import read_batch_size
 
 BASE_MODELS = ("schnet", "painn", "nequip", "allegro", "mace", "equiformerv2")
 ADDON_MODELS = tuple(f"{base}_{kind}" for base in ("mace", "painn") for kind in ("les", "rsa", "ewald"))
@@ -135,6 +136,8 @@ def evaluate_run(model: str, data_dir: str, run_dir: str, device: str = "cuda", 
     config = {"model": model, "seed": seed, "device": device, "data_dir": data_dir, "run_dir": run_dir}
     if (fraction := read_train_fraction(run_dir)) is not None:
         config["train_fraction"] = fraction
+    if (batch := read_batch_size(run_dir)) is not None:
+        config["batch_size"] = batch
     result["provenance"] = provenance_block(data_dir, record, config)
     if out_path:
         os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)

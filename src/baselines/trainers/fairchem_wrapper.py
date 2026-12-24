@@ -12,6 +12,7 @@ import numpy as np
 import yaml
 
 from baselines.trainers import train_fraction as tf
+from baselines.trainers.batch_clamp import clamp_batch_size
 from baselines.trainers.ckpt_guard import drop_unreadable
 from baselines.trainers.schnetpack_wrapper import fit_atomrefs
 
@@ -182,6 +183,7 @@ def run(data_dir: str, run_dir: str, seed: int, dry_run: bool = False, cutoff: f
         return 0
     os.makedirs(run_dir, exist_ok=True)
     data_dir = tf.prepare_data_dir(data_dir, run_dir, train_fraction, seed)
+    clamp_batch_size(kw, 8, data_dir, run_dir)
     summary = build_databases(data_dir, os.path.join(run_dir, "fc_data"), cutoff)
     cfg = build_config(summary, run_dir, device=device, cutoff=cutoff, **kw)
     cfg_path = write_config(cfg, run_dir)

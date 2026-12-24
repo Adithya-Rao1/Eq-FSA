@@ -12,6 +12,7 @@ Behavior of the third-party libraries that the trainer wrappers and classical ba
 - `task.py` calls `load_checkpoint` without `inference_only`, so resume fails its `is False` test and never restores step, epoch, optimizer or scheduler; `fc_launch.py` patches this.
 - The library casts the target energy to float32 before normalizing (1 meV grid at 1e4 eV), so the wrapper subtracts per-element reference energies fitted in float64 before writing the databases, and the calculator adds them back in float64.
 - A one-frame validation split crashes `create_dataset` unless `no_shuffle` is set on the validation and test splits.
+- `fit_linear_references` solves with `np.linalg.lstsq` (minimum norm) on the nonzero columns, so rank-deficient compositions are deterministic and absent elements get 0.
 
 ## metatrain 2026.5 LOREM (`trainers/lorem_wrapper.py`)
 
@@ -19,19 +20,22 @@ Behavior of the third-party libraries that the trainer wrappers and classical ba
 - `mtt train` writes `<cwd>/outputs/<date>/<time>/model_<epoch>.ckpt` every `checkpoint_interval` epochs with optimizer, scheduler and epoch; `--restart <ckpt>` restores them.
 - The exported TorchScript model is `<cwd>/model.pt`; the final evaluation of `mtt train` is off and the shared evaluator scores the model.
 - Registering the sphericart ops twice aborts the process, so the exported copy is not loaded a second time.
+- The composition baseline solves `XTX + 1e-14 trace(XTX) I` in float64, which on a rank-deficient train split (one composition, or two compositions over four elements) leaves the null-space part to rounding; the wrapper then passes the minimum-norm references as `atomic_baseline`.
 
 ## mace-torch 0.3.9 (`trainers/mace_wrapper.py`, `trainers/mace_rsa.py`)
 
 - Frames without `REF_forces` get `forces_weight` 0, so energy-only QM9 needs no flag.
 - `--restart_latest` is a no-op without a checkpoint, so it is always passed and a requeued job resumes by itself.
 - The final model is `<model_dir>/<name>.model`; checkpoints go to `<work_dir>/checkpoints`.
-- `--E0s average` fits per-element reference energies by least squares, the atomization-style referencing that totals near 1e4 eV need; it is the default here.
+- `--E0s average` fits per-element reference energies with `np.linalg.lstsq` (gelsd, minimum norm), the atomization-style referencing that totals near 1e4 eV need; it is the default here, is deterministic on rank-deficient compositions, and gives an element absent from training exactly 0.
+- A batch size above the number of train frames leaves the train loader empty (`torch.cat` of an empty list); every wrapper (`trainers/batch_clamp.py`) caps it at the train frame count and write the requested and effective values to `<run_dir>/batch_size.json`, which `metrics.json` copies into its provenance config.
 - Batches carry no pbc and no total charge: `get_neighborhood` overwrites each non-periodic lattice vector with `(max|r| + 1) * 5 * r_max * e_i`, so the RSA add-on recovers pbc by matching that value, and the charge input is zero.
 
 ## nequip 0.6.1 and allegro 0.3.0 (`trainers/nequip_wrapper.py`)
 
 - The default builders include `StressForceOutput`, which needs a cell and virial; the data are non-periodic, so `ForceOutput` is used.
 - The default shift is the per-atom mean energy, which is poor when composition varies, so a regression shift is used.
+- `dataset_per_species_total_energy_mean` is a ridge fit (alpha 1e-3, Cholesky), deterministic and defined for rank-deficient compositions, but it fails on a species with no atom in the train split; the wrapper then passes the minimum-norm references as an explicit list.
 
 ## Seeding (`provenance/seeding.py`)
 

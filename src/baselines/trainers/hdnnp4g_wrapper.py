@@ -17,6 +17,7 @@ from baselines.longrange.standalone.hdnnp4g_descriptors import SymmetryConfig
 from baselines.longrange.standalone.hdnnp4g_train import TrainConfig, train
 from baselines.provenance.seeding import set_seed
 from baselines.trainers import train_fraction as tf
+from baselines.trainers.batch_clamp import clamp_batch_size
 
 TRAIN_DONE = "TRAIN_DONE"
 MODEL_FILE = "model.pt"
@@ -94,9 +95,10 @@ def run(a: argparse.Namespace) -> int:
     a.device = resolve_device(a.device)
     with open(os.path.join(a.data_dir, "split.json")) as f:
         record = json.load(f)
+    train_dir = tf.prepare_data_dir(a.data_dir, a.run_dir, a.train_fraction, a.seed)
+    a.batch_size = clamp_batch_size({"batch_size": a.batch_size}, 8, train_dir, a.run_dir, write=not a.dry_run)
     cfg, tcfg = resolve_configs(record, a)
     charge_key = CHARGES_KEY if a.charge_key == "default" else a.charge_key
-    train_dir = tf.prepare_data_dir(a.data_dir, a.run_dir, a.train_fraction, a.seed)
     summary = {"model": MODEL_NAME, "config": cfg.to_dict(), "train": tcfg.__dict__, "charge_key": charge_key, **tf.record_fields(a.run_dir, a.train_fraction)}
     if a.dry_run:
         print(json.dumps(summary, indent=1))

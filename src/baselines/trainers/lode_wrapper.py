@@ -17,6 +17,7 @@ from baselines.longrange.standalone.lode_basis import RadialConfig
 from baselines.longrange.standalone.lode_lr import LongRangeConfig
 from baselines.longrange.standalone.lode_sr import ShortRangeConfig
 from baselines.trainers import train_fraction as tf
+from baselines.trainers.batch_clamp import clamp_batch_size
 from baselines.trainers.ckpt_guard import drop_unreadable
 
 TRAIN_DONE = "TRAIN_DONE"
@@ -120,6 +121,7 @@ def run(a: argparse.Namespace) -> int:
         record = json.load(f)
     dtype, device = getattr(torch, a.dtype), a.device
     train_dir = tf.prepare_data_dir(a.data_dir, a.run_dir, a.train_fraction, a.seed)
+    a.batch_size = clamp_batch_size({"batch_size": a.batch_size}, 16, train_dir, a.run_dir, write=not a.dry_run)
     train, val = load_split(train_dir, "train"), load_split(train_dir, "val")
     cfg = config_from_args(a, record["atomic_numbers"])
     model = LodeModel(cfg).to(device)
