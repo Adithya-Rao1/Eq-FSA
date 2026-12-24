@@ -16,6 +16,7 @@ import yaml
 pytest.importorskip("ase")
 
 from baselines.trainers import lorem_wrapper as lw  # noqa: E402
+from baselines.trainers.ckpt_guard import is_readable  # noqa: E402
 from baselines.trainers.lorem_fixture import TINY_MODEL, logged_epochs, write_tiny_export  # noqa: E402
 
 CLI_MODEL = [f"--{k.replace('_', '-')}={v}" for k, v in TINY_MODEL.items()]
@@ -137,7 +138,8 @@ def test_kill_then_rerun_restores_optimizer_scheduler_and_epoch(data_dir, tmp_pa
     proc = subprocess.Popen(argv, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)})
     deadline = time.time() + 300
     try:
-        while not glob.glob(os.path.join(run, "outputs", "*", "*", "model_2.ckpt")):
+        # metatrain writes model_<epoch>.ckpt in place, so the file exists before it is complete; a kill in that window leaves epoch 1 as the newest readable checkpoint
+        while not any(is_readable(p) for p in glob.glob(os.path.join(run, "outputs", "*", "*", "model_2.ckpt"))):
             assert proc.poll() is None and time.time() < deadline, "run ended or timed out before the epoch-2 checkpoint"
             time.sleep(0.2)
     finally:

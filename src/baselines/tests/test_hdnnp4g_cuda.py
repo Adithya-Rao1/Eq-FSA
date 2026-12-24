@@ -202,25 +202,46 @@ def test_wrapper_cuda_two_epochs_writes_metrics_and_reloads_on_both_devices(tmp_
     assert max(d) < 1e-12
 
 
+# The child stops itself right after the epoch-1 checkpoint is on disk, so the kill lands at a fixed point instead of racing a run of milliseconds-long epochs.
+STALL_AFTER_EPOCH_1 = (
+    "import sys, time\n"
+    "from baselines.longrange.standalone import hdnnp4g_train as t\n"
+    "from baselines.trainers import hdnnp4g_wrapper as w\n"
+    "real = t._save\n"
+    "def stalled(path, payload):\n"
+    "    real(path, payload)\n"
+    "    if payload['epoch'] == 1:\n"
+    "        open(sys.argv[1], 'w').close()\n"
+    "        time.sleep(600)\n"
+    "t._save = stalled\n"
+    "raise SystemExit(w.main(sys.argv[2:]))\n"
+)
+
+
 @needs_cuda
 def test_wrapper_sigkill_then_restart_on_cuda_resumes(tmp_path):
     data = write_export(tmp_path / "data")
     full, killed = str(tmp_path / "full"), str(tmp_path / "killed")
     args = ("--epochs", "8", "--skip-eval", "--device", "cuda")
     subprocess.run(_cmd(data, full, *args), check=True, env=_env(), cwd=SRC)
-    proc = subprocess.Popen(_cmd(data, killed, *args), env=_env(), cwd=SRC, stdout=subprocess.DEVNULL)
+    marker = str(tmp_path / "stalled")
+    proc = subprocess.Popen([sys.executable, "-c", STALL_AFTER_EPOCH_1, marker, *_cmd(data, killed, *args)[3:]], env=_env(), cwd=SRC, stdout=subprocess.DEVNULL)
+    deadline = time.time() + 600
+    try:
+        while not os.path.exists(marker):
+            assert proc.poll() is None and time.time() < deadline, "run ended or timed out before the epoch-1 checkpoint"
+            time.sleep(0.05)
+    finally:
+        proc.send_signal(signal.SIGKILL)
+        proc.wait()
     log = f"{killed}/train_log.jsonl"
-    deadline = time.time() + 240
-    while time.time() < deadline and not (os.path.exists(log) and len(open(log).read().splitlines()) >= 2):
-        time.sleep(0.02)
-    proc.send_signal(signal.SIGKILL)
-    proc.wait()
     done = len(open(log).read().splitlines())
-    assert proc.returncode == -signal.SIGKILL and not os.path.exists(f"{killed}/TRAIN_DONE") and done < 8, "process finished before the kill"
+    assert proc.returncode == -signal.SIGKILL and not os.path.exists(f"{killed}/TRAIN_DONE") and done == 1
+    assert torch.load(f"{killed}/checkpoint_latest.pt", map_location="cpu", weights_only=True)["epoch"] == 1
     out = subprocess.run(_cmd(data, killed, *args), check=True, env=_env(), cwd=SRC, capture_output=True, text=True).stdout
     ck = torch.load(f"{killed}/checkpoint_latest.pt", map_location="cpu", weights_only=True)
     a, b = load_model(f"{full}/model.pt"), load_model(f"{killed}/model.pt")
     diff = max(float((x - y).abs().max()) for x, y in zip(a.state_dict().values(), b.state_dict().values()))
     steps = {s["step"].item() for s in ck["optimizer"]["state"].values()}
-    print(f"cuda: killed after {done} logged epochs; {[l for l in out.splitlines() if 'resumed' in l]}; Adam steps {steps}; max parameter diff {diff:.2e}")
-    assert "resumed at epoch" in out and ck["epoch"] == 7 and steps == {ck["step"]} and ck["step"] == 16 and diff <= GPU_RESUME_TOL  # bound: see GPU_RESUME_TOL
+    print(f"cuda: killed after the epoch-1 checkpoint ({done} logged epoch); {[l for l in out.splitlines() if 'resumed' in l]}; Adam steps {steps}; max parameter diff {diff:.2e}")
+    assert "resumed at epoch 2, step 4" in out and ck["epoch"] == 7 and steps == {ck["step"]} and ck["step"] == 16 and diff <= GPU_RESUME_TOL  # bound: see GPU_RESUME_TOL

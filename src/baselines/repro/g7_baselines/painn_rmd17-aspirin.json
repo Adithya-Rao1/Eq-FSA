@@ -1,0 +1,56 @@
+{
+ "model": "painn",
+ "dataset": "rmd17:aspirin",
+ "split": "rmd17_split_0_val50",
+ "seed": 0,
+ "export_dir": "$HOME/scratch/exports/rmd17-aspirin_rmd17_split_0_val50",
+ "val": {
+  "n_structures": 50,
+  "energy_mae_meV": 49.02761416407884,
+  "energy_rmse_meV": 64.04668706975946,
+  "energy_mae_meV_per_atom": 2.334648293527564,
+  "energy_rmse_meV_per_atom": 3.049842241417117,
+  "force_mae_meV_per_A": 83.78088412850236,
+  "force_rmse_meV_per_A": 114.36220438014533,
+  "n_force_components": 3150,
+  "test_file": "$HOME/scratch/exports/rmd17-aspirin_rmd17_split_0_val50/val.xyz"
+ },
+ "test": {
+  "n_structures": 1000,
+  "energy_mae_meV": 49.372015206874494,
+  "energy_rmse_meV": 64.69628711120151,
+  "energy_mae_meV_per_atom": 2.3510483431844995,
+  "energy_rmse_meV_per_atom": 3.080775576723882,
+  "force_mae_meV_per_A": 81.79816981645111,
+  "force_rmse_meV_per_A": 112.2345257073906,
+  "n_force_components": 63000,
+  "test_file": "$HOME/scratch/exports/rmd17-aspirin_rmd17_split_0_val50/test.xyz"
+ },
+ "eval_time_s": 178.0,
+ "environment": {
+  "host": "box",
+  "device": "cuda",
+  "versions": {
+   "torch": "2.5.0+cu124",
+   "schnetpack": "2.0.4",
+   "ase": "3.29.0"
+  },
+  "gpu": "NVIDIA A100-SXM4-40GB"
+ },
+ "train_time_s": 401.0,
+ "train_invocations": 1,
+ "train_invocations_failed": 0,
+ "provenance": {
+  "git_sha": "05a2352feba4126e99f3d153702e8bd5013e7fdd",
+  "git_dirty": false,
+  "image_digest": null,
+  "data_checksum": "f7c5dcac3329d37e012ddf78d82479cf0976b19efe01d6feba7ca2bce7fb2b28",
+  "config": {
+   "model": "painn",
+   "seed": 0,
+   "device": "cuda",
+   "data_dir": "$HOME/scratch/exports/rmd17-aspirin_rmd17_split_0_val50",
+   "run_dir": "$HOME/scratch/runs/phase2_train_calibration/painn_rmd17-aspirin_rmd17_split_0_val50_s0"
+  }
+ }
+}

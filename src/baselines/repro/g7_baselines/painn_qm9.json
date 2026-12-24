@@ -1,0 +1,50 @@
+{
+ "model": "painn",
+ "dataset": "qm9",
+ "split": "gilmer_110k_10k_rest",
+ "seed": 0,
+ "export_dir": "$HOME/scratch/exports/qm9_gilmer_110k_10k_rest_n5000_v500_t500",
+ "val": {
+  "n_structures": 500,
+  "energy_mae_meV": 146.24280082997396,
+  "energy_rmse_meV": 229.1625006533482,
+  "energy_mae_meV_per_atom": 8.67776394419588,
+  "energy_rmse_meV_per_atom": 14.153555982472534,
+  "test_file": "$HOME/scratch/exports/qm9_gilmer_110k_10k_rest_n5000_v500_t500/val.xyz"
+ },
+ "test": {
+  "n_structures": 500,
+  "energy_mae_meV": 126.35384385281395,
+  "energy_rmse_meV": 179.438328624771,
+  "energy_mae_meV_per_atom": 7.532263491025511,
+  "energy_rmse_meV_per_atom": 11.58688673602645,
+  "test_file": "$HOME/scratch/exports/qm9_gilmer_110k_10k_rest_n5000_v500_t500/test.xyz"
+ },
+ "eval_time_s": 53.9,
+ "environment": {
+  "host": "box",
+  "device": "cuda",
+  "versions": {
+   "torch": "2.5.0+cu124",
+   "schnetpack": "2.0.4",
+   "ase": "3.29.0"
+  },
+  "gpu": "NVIDIA A100-SXM4-40GB"
+ },
+ "train_time_s": 1239.0,
+ "train_invocations": 1,
+ "train_invocations_failed": 0,
+ "provenance": {
+  "git_sha": "05a2352feba4126e99f3d153702e8bd5013e7fdd",
+  "git_dirty": false,
+  "image_digest": null,
+  "data_checksum": "b78ce435313dd45f30cdf8353de45497b506661c5650cd8ae46a8704bce0ba04",
+  "config": {
+   "model": "painn",
+   "seed": 0,
+   "device": "cuda",
+   "data_dir": "$HOME/scratch/exports/qm9_gilmer_110k_10k_rest_n5000_v500_t500",
+   "run_dir": "$HOME/scratch/runs/phase2_train_calibration/painn_qm9_gilmer_110k_10k_rest_n5000_v500_t500_s0"
+  }
+ }
+}
