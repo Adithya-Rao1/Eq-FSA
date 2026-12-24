@@ -234,7 +234,7 @@ def main(argv: list[str] | None = None) -> int:
     load_cace(args.cace_src)
     from cace.calculators import CACECalculator
 
-    if args.device.startswith("cuda"):  # CUDA scatter-add order changes the 6th digit; the exact check needs bitwise repeats
+    if args.device.startswith("cuda"):  # CUDA scatter-add order changes the 6th digit
         import torch
 
         os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")

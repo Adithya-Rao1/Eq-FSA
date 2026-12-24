@@ -218,7 +218,7 @@ def main(argv: list[str] | None = None) -> int:
         status, secs, values = run_case(c, a)
         row_path = f"{rows_dir}/{case_id(c)}.json"
         if status == "PASS" and os.path.exists(row_path) and json.load(open(row_path))["status"] == "PASS":
-            secs = max(secs, json.load(open(row_path))["seconds"])  # a finished case is skipped on rerun; keep the time of the run that did the work
+            secs = max(secs, json.load(open(row_path))["seconds"])  # a finished case is skipped on rerun; keep the time of the run that did it
         with open(row_path, "w") as f:
             json.dump({"exp": c.exp, "model": c.model, "dataset": c.dataset, "status": status, "seconds": secs, "values": values}, f)
         print(f"[smoke] {case_id(c)} {status} {secs:.0f}s", flush=True)

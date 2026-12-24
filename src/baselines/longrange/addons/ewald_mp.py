@@ -19,7 +19,7 @@ class EwaldMPConfig:
 
 
 class EwaldMP(nn.Module):
-    # Periodic: M_i = (1/V) sum_k Re[exp(ik.x_i) s_k] Phi(|k|); molecules: its orientation average.
+    # Periodic: M_i = (1/V) sum_k Re[exp(ik.x_i) s_k] Phi(|k|); molecules: average.
     def __init__(self, n_features: int, cfg: EwaldMPConfig = EwaldMPConfig()):
         super().__init__()
         self.n_features = n_features

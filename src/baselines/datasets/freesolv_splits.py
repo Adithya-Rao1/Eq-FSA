@@ -44,7 +44,7 @@ def murcko_scaffold(smiles: str) -> str:
 
 
 def scaffold_split(scaffolds: Sequence[str], seed: int, cfg: SplitConfig = SplitConfig()) -> Split:
-    # Scaffold groups move together; groups too big for val or test go to train, the rest are shuffled by seed.
+    # Scaffold groups move together; oversize groups go to train, the rest shuffle.
     n = len(scaffolds)
     _, n_val, n_test = split_sizes(n, cfg)
     groups: dict[str, list[int]] = defaultdict(list)

@@ -15,7 +15,7 @@ BOX_PADDING = 12.0
 
 
 def import_stage1():
-    # stage_1.model writes sh1/sh2_cartesian.pt into the working directory on first import
+    # stage_1.model writes sh1/sh2_cartesian.pt into the cwd on first import
     with tempfile.TemporaryDirectory() as tmp:
         cwd = os.getcwd()
         os.chdir(tmp)
@@ -133,7 +133,7 @@ def make_calculator(adapter: Stage1Adapter):
                 "positions": atoms.get_positions(), "atomic_numbers": atoms.get_atomic_numbers(), "cell": atoms.get_cell()[:],
                 "pbc": atoms.get_pbc(), "charge": float(atoms.info.get("total_charge", 0.0)),
             }], adapter.dtype)
-            # collate stores cell rows as given; the contract wants lattice vectors as columns
+            # collate keeps cell rows as given; the contract wants columns
             batch = batch.replace(cell=batch.cell.transpose(1, 2).contiguous())
             out = adapter(batch)
             self.results = {"energy": float(out.energy[0]), "forces": out.forces.detach().numpy()}

@@ -1,4 +1,4 @@
-# GAFF-column evaluator against an independent hand calculation on a four-molecule fixture.
+# GAFF-column evaluator against a hand calculation on a four-molecule fixture.
 from __future__ import annotations
 
 import sys

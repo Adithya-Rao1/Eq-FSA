@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-# Only pilot-measured minutes per epoch are built in; other combinations are unknown. Stdlib only.
+# Only pilot-measured minutes per epoch are built in. Stdlib only.
 
 import argparse
 from typing import Optional
@@ -11,10 +11,10 @@ EPOCH_MINUTES = {
     ("schnet", "spice"): 2.0, ("painn", "spice"): 2.3, ("mace", "spice"): 17.0,
     ("mace", "md22"): 28.0,   # Ac-Ala3-NHMe: 39,554 validation frames per epoch uncapped dominate the cost
 }
-# PLACEHOLDER until timed: add-on minutes per epoch = base-model minutes times a guessed cost factor.
+# PLACEHOLDER until timed: add-on minutes = base minutes times a guessed factor.
 ADDON_COST_FACTOR = {"les": 1.3, "rsa": 1.6, "ewald": 1.5}
 ADDON_MODELS = tuple(f"{base}_{kind}" for base in ("mace", "painn") for kind in ADDON_COST_FACTOR)
-# PLACEHOLDER until timed: standalone minutes per epoch per 1000 training frames (guessed).
+# PLACEHOLDER until timed: standalone minutes per epoch per 1000 frames.
 STANDALONE_MIN_PER_KFRAME = {"hdnnp4g": 1.0, "lode": 0.6, "lorem": 0.4}
 STANDALONE_TRAIN_KFRAMES = {"qm9": 110.0, "rmd17": 0.95, "md22": 6.0, "ani1x": 100.0, "spice": 200.0}
 STANDALONE_MODELS = tuple(STANDALONE_MIN_PER_KFRAME)

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 # schnetpack 2.0.4:
-#  - RemoveOffsets(remove_atomrefs=True) reads per-element reference energies from the database
+#  - RemoveOffsets(remove_atomrefs=True) reads per-element references from db
 
 import argparse
 import json
@@ -46,7 +46,7 @@ def read_split_record(data_dir: str) -> dict:
 
 
 def fit_atomrefs(frames, zmax: int = 100) -> list[float]:
-    # Per-element reference energies (eV) by minimum-norm least squares on element counts; absent elements are 0.
+    # Per-element reference energies (eV), minimum-norm least squares; absent: 0.
     from baselines.export.extxyz import ENERGY_KEY
     from baselines.trainers.reference_fit import min_norm_references
 
@@ -58,7 +58,7 @@ def fit_atomrefs(frames, zmax: int = 100) -> list[float]:
 
 
 def build_database(data_dir: str, out_dir: str, charge: str = "none") -> dict:
-    # Writes data.db and split.npz (train, val, test in exported order); returns a summary.
+    # Writes data.db and split.npz (train, val, test in exported order).
     from baselines.trainers.spk_launch import ensure_schnetpack_importable
 
     ensure_schnetpack_importable()  # must precede any schnetpack import in this process
@@ -189,7 +189,7 @@ def run(model: str, data_dir: str, run_dir: str, seed: int, dry_run: bool = Fals
     exp = build_experiment(summary, run_dir, seed, **kw)
     last = last_checkpoint_path(run_dir)
     if os.path.exists(last):
-        # last.ckpt is rewritten every epoch; as run.ckpt_path it restores model, optimizer and epoch
+        # last.ckpt is rewritten every epoch; as ckpt_path it restores model, optimizer
         exp["run"]["ckpt_path"] = last
         print(f"[{model}] resuming from {last}")
     cfg_dir = write_experiment(exp, run_dir)

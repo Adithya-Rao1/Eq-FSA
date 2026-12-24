@@ -2,7 +2,9 @@
 
 This continues `RUNBOOK_FULL.md` (task queue, workers, safety tests) and adds the long-range baselines, the E2 data sets, the E4 solvation heads and the reproduction gates G1-G7.
 Follow the sections in order; each section ends only when its check prints what is written under **Expected**.
-Run every command from `$HOME/scratch/Eq-FSA/src` (after section 1) unless a step says otherwise. Copy the commands exactly. When a step says **REPORT**, paste the output back to Adithya. A step that says **STOP** means do not continue until Adithya answers.
+- Run every command from `$HOME/scratch/Eq-FSA/src` (after section 1) unless a step says otherwise, and copy the commands exactly.
+- When a step says **REPORT**, paste the output back to Adithya.
+- A step that says **STOP** means do not continue until Adithya answers.
 
 How to read the status of this document: every command was tried on a single Ubuntu box with a fake Slurm (`sbatch`, `squeue`, `scancel` stand-ins, no `scontrol`, no `sacctmgr`, no real `apptainer`) before it was written down. The table in section 14 says per command what was tried and what could not be; anything marked `no` or `partially` is the first place to look if it fails on the cluster. Section 15 lists the gaps (closed and open) and section 12 the open items.
 
@@ -66,7 +68,10 @@ Expected: each tool prints a version or a path.
 - **REPORT** all of it.
 Each worker asks for 2 GPUs, 12 CPUs and 80G of memory. If a `gpu_v100s` node shows `%m` below about 85000 (MB), add `--worker-mem-per-gpu 30G` to `COMMON`. If it shows fewer than 12 CPUs per 2 GPUs, add `--worker-gpus 1 --workers 4`.
 
-Space: the free space in `df -h $HOME/scratch` must cover what is measured below plus the unmeasured items. Measured: SPICE 37.5 GB, ANI-1x 5.6 GB, rMD17 tarball 1.1 GB, QM9 tarball 86 MB (133,885 small files once extracted), SN2 119 MB, the other E2 files under 0.3 GB in total. NOT measured: the six images, the MD22 files (DHA alone is 126 MB), the E1 exports (ANI-1x, SPICE and MD22 capped) and the training outputs. **STOP** and tell Adithya if free space is below 500 GB.
+Space: the free space in `df -h $HOME/scratch` must cover what is measured below plus the unmeasured items.
+- Measured: SPICE 37.5 GB, ANI-1x 5.6 GB, rMD17 tarball 1.1 GB, QM9 tarball 86 MB (133,885 small files once extracted), SN2 119 MB, the other E2 files under 0.3 GB in total.
+- NOT measured: the six images, the MD22 files (DHA alone is 126 MB), the E1 exports (ANI-1x, SPICE and MD22 capped) and the training outputs.
+- **STOP** and tell Adithya if free space is below 500 GB.
 
 ## 1. Get the repo and verify the commit
 Adithya sends either a git bundle (`eqfsa.bundle`, made from the branch `new/longrange`) or the branch is on GitHub. The repo must live at `$HOME/scratch/Eq-FSA`; jobs bind it read-only at `/repo`.
@@ -102,8 +107,9 @@ The six images are built on the Lambda box (`docs/images.md` has sizes, sha256 a
 for f in $S/mlip-*.sif; do [ "$(sha256sum $f | cut -d' ' -f1)" = "$(cat $f.sha256)" ] && echo "OK $f" || echo "MISMATCH $f"; done
 ```
 Expected: six `OK` lines. A `MISMATCH` means a damaged copy: copy that file again.
-If the files are not available, build them with the commands below (rootless builds worked on the test box, 3 to 9 minutes per image).
-Run an image's checks from a directory outside `$HOME` with the flags below: Apptainer binds the current directory, so `~/.local` packages leak in otherwise. Without a home directory, set `TORCHINDUCTOR_CACHE_DIR` and `TRITON_CACHE_DIR` to a writable path for `mlip-lorem`.
+- If the files are not available, build them with the commands below (rootless builds worked on the test box, 3 to 9 minutes per image).
+- Run an image's checks from a directory outside `$HOME` with the flags below: Apptainer binds the current directory, so `~/.local` packages leak in otherwise.
+- Without a home directory, set `TORCHINDUCTOR_CACHE_DIR` and `TRITON_CACHE_DIR` to a writable path for `mlip-lorem`.
 ```bash
 cd /tmp && apptainer exec --nv --no-home --cleanenv $S/mlip-legacy.sif python3 -c "import torch; print(torch.cuda.is_available())"
 ```
@@ -703,7 +709,10 @@ python3 -m baselines.repro.gate G2 --run-dir $S/runs/phase2_train_calibration/ma
 Expected: energy MAE near 2.2 meV and force MAE near 6.6 meV/A (950 train, 50 validation, `rmd17_split_0_val50`). Run the NequIP command as well, with `--reference-id G2-nequip-rmd17-aspirin-energy` (and `-force`): expect energy MAE near 2.3 meV and force MAE near 8.2 meV/A; **REPORT** the verdict and the measured values.
 
 ### G3: shipped cace-lr-fit checkpoints, evaluated with `repro/cace_eval.py` (needs the CACE code, not one of our images)
-Reference: the shipped `best_model.pth` or `model.pth`, evaluated on the frames its own fit held out. Requires CC BY-NC code: academic use only (section 3.0); the CACE checkouts and the checkpoints are never committed or put in an image. Two evaluation paths run on the same frames: CACE's own `EvaluateTask` writes the stored file, and `CACECalculator` driven by our shared ASE evaluator writes the run file; `--mode eval` checks that the two agree to 1e-6 relative (a miss is FAIL: a bug in our evaluation). A retrained LES run against the stored file is `--mode retrain` (25%, DEVIATES on a miss).
+Reference: the shipped `best_model.pth` or `model.pth`, evaluated on the frames its own fit held out. Requires CC BY-NC code: academic use only (section 3.0); the CACE checkouts and the checkpoints are never committed or put in an image.
+- Two evaluation paths run on the same frames: CACE's own `EvaluateTask` writes the stored file, and `CACECalculator` driven by our shared ASE evaluator writes the run file.
+- `--mode eval` checks that the two agree to 1e-6 relative (a miss is FAIL: a bug in our evaluation).
+- A retrained LES run against the stored file is `--mode retrain` (25%, DEVIATES on a miss).
 ```bash
 git clone https://github.com/BingqingCheng/cace-lr-fit.git $S/cace-lr-fit
 ```
@@ -744,7 +753,11 @@ PYTHONPATH=$S/Eq-FSA/src python3 -m baselines.repro.dimer_binding --model mace_l
 ```bash
 python3 -m baselines.repro.gate G3 --run-dir RUN/binding --reference-metrics $S/Eq-FSA/src/baselines/repro/g3_stored/dimer_CC.stored.json --mode retrain --out $S/gates/G3/dimer_CC_retrain.json
 ```
-Expected: exit 0 or 4 (DEVIATES), energy errors in meV/atom of the binding energy and forces in meV/A, with the possible reasons (our target is the total energy, the shipped fit used `inter_energy`; hyperparameters differ). The gate refuses a dimer retrain whose `--run-dir` is not the binding file (exit 3). The binding-scale energy errors equal the total-energy errors of the run's own `metrics.json` frame by frame. A 2-epoch test run on the box (9 training frames, batch size 5 because MACE rejects a batch larger than the training set) gave 23.8 meV/atom and 17.4 meV/A against the shipped 0.66 and 4.63: DEVIATES, as expected for 4 optimizer steps. The retraining script of the shipped NaCl fit (`fit-4hdnnp-NaCl/fit-cace-nnp.py`) expects `../cace/` and `../NaCl.xyz` next to its folder and is hard-wired to `cuda`; run it only if Adithya asks.
+Expected: exit 0 or 4 (DEVIATES), energy errors in meV/atom of the binding energy and forces in meV/A, with the possible reasons (our target is the total energy, the shipped fit used `inter_energy`; hyperparameters differ).
+- The gate refuses a dimer retrain whose `--run-dir` is not the binding file (exit 3).
+- The binding-scale energy errors equal the total-energy errors of the run's own `metrics.json` frame by frame.
+- A 2-epoch test run on the box (9 training frames, batch size 5 because MACE rejects a batch larger than the training set) gave 23.8 meV/atom and 17.4 meV/A against the shipped 0.66 and 4.63: DEVIATES, as expected for 4 optimizer steps.
+- The retraining script of the shipped NaCl fit (`fit-4hdnnp-NaCl/fit-cace-nnp.py`) expects `../cace/` and `../NaCl.xyz` next to its folder and is hard-wired to `cuda`; run it only if Adithya asks.
 
 ### G4: RSA random charges and liquid NaCl, short range (SR) against long range (LR) at equal receptive field
 - Qualitative: PASS when the long-range model has the lower force MAE than the short-range model on both data sets; RSA's published numbers are context only (comparability: partly).
@@ -770,7 +783,9 @@ python3 -m baselines.repro.gate G4 --run-dir $S/gates/G4/random_charges_random_8
 ```bash
 python3 -m baselines.repro.gate G4 --run-dir $S/gates/G4/nacl_liquid_mlab_80_10_10 --out $S/gates/G4_nacl.json
 ```
-Expected: exit 0 with `LR` below `SR` force MAE in both reports. If LR is not below SR the exit is 4 (DEVIATES): read the possible reasons; it does not remove RSA from E2. The NaCl test set has 102 frames, so its force MAE carries a sampling noise of several percent. RSA's own values (NaCl SR 175.1 and LR 141.9 meV/A) are in `references.yaml` for context only.
+Expected: exit 0 with `LR` below `SR` force MAE in both reports. If LR is not below SR the exit is 4 (DEVIATES): read the possible reasons; it does not remove RSA from E2.
+- The NaCl test set has 102 frames, so its force MAE carries a sampling noise of several percent.
+- RSA's own values (NaCl SR 175.1 and LR 141.9 meV/A) are in `references.yaml` for context only.
 
 ### G5: 4G-HDNNP on the Ko et al. sets (Table 1 entries apples to oranges; RMSE entries partly comparable; all verified)
 - Needs `ko_c10_random_90_10` (section 5.2); `ko_ag3`, `ko_nacl` and `ko_aumgo` use the same steps with their own export directory.

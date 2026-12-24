@@ -1,4 +1,4 @@
-# Schema validator, writer and reader: missing, unknown or malformed fields are rejected.
+# Schema validator, writer and reader: bad or unknown fields are rejected.
 from __future__ import annotations
 
 import sys

@@ -1,4 +1,4 @@
-# Solvation head core: invariance, overfit, kill-and-resume state, pooling and metrics by hand.
+# Solvation head core: invariance, overfit, resume state, pooling, metrics.
 from __future__ import annotations
 
 import subprocess
@@ -179,7 +179,7 @@ def real_fixture() -> list[Example]:
 
 
 def invariance_error(head: SolvationHead, examples: list[Example], seed: int = 3) -> float:
-    # largest |output change| under random rotation, translation and permutation of every solute
+    # largest |output change| under random rotation, translation, permutation
     head.to(DEVICE).eval()
     gen = torch.Generator().manual_seed(seed)
     zs, ps = [e.solute_z for e in examples], [e.solute_pos for e in examples]
@@ -198,7 +198,7 @@ def overfit_losses(head: SolvationHead, examples: list[Example], steps: int, lr:
 
 
 def interrupted_resume_state(make, examples: list[Example], run_dir: str, stop: int = 3) -> tuple[int, int, bool]:
-    # train `stop` steps, resume in a fresh trainer; returns (step, optimizer entries, exp_avg nonzero)
+    # train `stop` steps, resume in a fresh trainer; (step, optimizer, exp_avg)
     cfg = TrainConfig(lr=1e-3, batch_size=4, max_steps=stop, ckpt_every=stop, log_every=10_000)
     Trainer(make(), cfg, run_dir, examples, DEVICE).fit()
     again = Trainer(make(), cfg, run_dir, examples, DEVICE)

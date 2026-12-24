@@ -171,7 +171,7 @@ def test_spice_split_treats_same_group_name_in_different_files_as_different_mole
         train, val, test = adapter.load_spice_molecule_split("/fake/spice.hdf5")
     molecules = set(_molecules_in(train, identities)) | set(_molecules_in(test, identities))
     assert len(molecules) == 20
-    # round(0.95 * 20) = 19 training molecules x 2 conformers; 1 test molecule x 2 conformers.
+    # round(0.95 * 20) = 19 train molecules x 2 conformers; 1 test molecule x 2.
     assert (len(train), len(test)) == (38, 2)
 
 

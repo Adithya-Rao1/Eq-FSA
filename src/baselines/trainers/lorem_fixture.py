@@ -25,7 +25,7 @@ def pair_energy_forces(numbers: np.ndarray, positions: np.ndarray) -> tuple[floa
 
 
 def make_frames(n: int, rng: np.random.Generator, periodic: bool | None = None) -> list[dict]:
-    # periodic=None alternates molecule and periodic frames; periodic frames carry a total charge
+    # periodic=None alternates molecule and periodic frames (periodic have a charge)
     frames = []
     for i in range(n):
         pos = rng.normal(scale=0.9, size=(len(SPECIES), 3)) + np.arange(len(SPECIES))[:, None] * 0.7
@@ -45,7 +45,7 @@ def write_tiny_export(out_dir: str, seed: int = 0, n_train: int = 16, n_val: int
 
 
 def logged_epochs(run_dir: str) -> list[tuple[int, float, float]]:
-    # (epoch, learning rate, training loss) per logged line of every launch, oldest launch first
+    # (epoch, learning rate, training loss) per logged line, oldest launch first
     rows = []
     for log in sorted(glob.glob(os.path.join(run_dir, "outputs", "*", "*", "train.log"))):
         for line in open(log):

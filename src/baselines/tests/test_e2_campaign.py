@@ -1,4 +1,4 @@
-# E2 and E2k campaign phases: counts, queue tasks, dependencies, filters, digest binding, smoke images.
+# E2 and E2k phases: counts, tasks, dependencies, filters, digest binding.
 from __future__ import annotations
 
 import json

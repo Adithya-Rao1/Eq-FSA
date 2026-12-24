@@ -152,7 +152,7 @@ def test_subsample_is_seeded_sorted_and_capped():
 
 
 def test_caps_keep_the_same_indices_for_every_caller(tmp_path, monkeypatch):
-    # The ANI-1x requirement: every model (and EqFSA) trains on the identical subset.
+    # ANI-1x: every model (and EqFSA) trains on the identical subset.
     ds = _patch(monkeypatch, train=50)
     r1 = es.export_splits("ani1x", "s", "root", str(tmp_path / "a"), max_train=8, subset_seed=5)
     r2 = es.export_splits("ani1x", "s", "root", str(tmp_path / "b"), max_train=8, subset_seed=5)

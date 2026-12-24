@@ -1,4 +1,4 @@
-# Learning-curve protocol: exact power-law data with a known log-log slope, plus the sweep plan.
+# Learning-curve protocol: exact power-law data with a known log-log slope.
 from __future__ import annotations
 
 import sys

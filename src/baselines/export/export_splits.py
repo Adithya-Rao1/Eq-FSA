@@ -21,7 +21,7 @@ def _subsample(n: int, max_n: int | None, seed: int) -> list[int]:
 
 
 def _frames(dataset, indices: list[int], seen: dict | None = None):
-    # seen (optional) collects elements, compositions, charges and periodicity of what is written.
+    # seen (optional) collects elements, compositions, charges, periodicity written.
     for i in indices:
         item = dataset[i]
         forces = item.get("forces")
@@ -36,7 +36,7 @@ def _frames(dataset, indices: list[int], seen: dict | None = None):
             "energy": float(item["energy"]),
             "forces": forces.double().numpy() if forces is not None else None,
             "charge": float(charge) if charge is not None else None,
-            # dataset cells hold lattice vectors as columns (contract Batch); extxyz wants rows
+            # dataset cells hold lattice vectors as columns; extxyz wants rows
             "cell": np.asarray(cell, dtype=np.float64).T if cell is not None else None,
             "pbc": np.asarray(pbc, dtype=bool) if cell is not None and pbc is not None else None,
         }

@@ -1,4 +1,4 @@
-# Shipped files must not carry the box address, key names, Metis paths or real host labels.
+# Shipped files must not carry the box address, key names or Metis paths.
 from __future__ import annotations
 
 import pathlib

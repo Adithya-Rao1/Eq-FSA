@@ -1,4 +1,4 @@
-# Report CLI on tiny synthetic result trees: protocol files, solvation-head metrics.json, a bad file.
+# Report CLI on tiny synthetic result trees, incl. a bad file.
 from __future__ import annotations
 
 import json

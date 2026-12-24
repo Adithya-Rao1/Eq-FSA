@@ -17,7 +17,7 @@ from baselines.trainers.lorem_fixture import CELL_EDGE, SPECIES, TINY_MODEL, log
 
 CUTOFF = 5.0
 FAR = 8.0  # beyond the short-range cutoff
-NOISE = 0.2  # std of the weight noise that makes the "noisy" variant depend strongly on geometry
+NOISE = 0.2  # std of the weight noise that makes the "noisy" variant geometry-dependent
 VARIANTS = ("trained", "noisy")
 
 
@@ -53,7 +53,7 @@ def _checkpoint_calculator(run, zero_long_range=False):
 
 @functools.lru_cache(maxsize=None)
 def _calculator(run, variant, zero_long_range):
-    # trained: the exported model.pt; noisy: the trained checkpoint plus Gaussian weight noise
+    # trained: exported model.pt; noisy: checkpoint plus Gaussian weight noise
     return lw.load_calculator(run, "cpu") if variant == "trained" else _checkpoint_calculator(run, zero_long_range)
 
 

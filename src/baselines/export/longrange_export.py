@@ -16,7 +16,7 @@ SPLIT_NAMES = ("train", "val", "test")
 
 @dataclass(frozen=True)
 class ExportConfig:
-    # Applied only to a split the source does not provide: carved from train, seeded.
+    # Only for a split the source lacks: carved from train, seeded.
     val_fraction: float = 0.1
     test_fraction: float = 0.1
     seed: int = 0

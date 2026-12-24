@@ -35,9 +35,9 @@ Registered as `hdnnp4g` (contract model) with the native trainer module `baselin
 | `neighbor_tensors` | hdnnp4g_geometry.py:74 | padded neighbor list within the cutoff, images included |
 | `gaussian_pair_matrix` | hdnnp4g_qeq.py:17 | M_ij = k_e erf(r/(sqrt2 gamma_ij))/r, M_ii = k_e/(sigma_i sqrt(pi)) (eqs 3, 4, 6) |
 | `ewald_gaussian_matrix` | hdnnp4g_qeq.py:28 | periodic M: Ewald minus Gaussian erfc correction plus Gaussian self term |
-| `coulomb_matrix` | hdnnp4g_qeq.py:68 | direct for molecules, Ewald for graphs with pbc |
-| `solve_qeq` | hdnnp4g_qeq.py:78 | bordered linear system of eq 7 |
-| `electrostatic_energy` | hdnnp4g_qeq.py:88 | E_elec = q^T M q / 2 |
+| `coulomb_matrix` | hdnnp4g_qeq.py:66 | direct for molecules, Ewald for graphs with pbc |
+| `solve_qeq` | hdnnp4g_qeq.py:76 | bordered linear system of eq 7 |
+| `electrostatic_energy` | hdnnp4g_qeq.py:86 | E_elec = q^T M q / 2 |
 | `epoch_order` | hdnnp4g_train.py:34 | permutation depending only on (seed, epoch) |
 | `loss_terms` | hdnnp4g_train.py:39 | per-atom energy, force and reference-charge mean squared errors |
 | `weighted` | hdnnp4g_train.py:52 | weighted sum of the loss terms |
@@ -93,9 +93,9 @@ Data (cace-lr-fit c009da6, `fit-4hdnnp-*`): the xyz files carry `energy`, `force
 - NaCl `NaCl.xyz`: 5,000 frames, `charge`, 2,500 x 16 atoms Na8Cl8 and 2,500 x 17 atoms Na9Cl8, charges sum to +1.
 - Au2-MgO-Al `Au-MgO-Al.xyz`: 5,000 frames of 110 atoms, `charge`, pbc T T T, 9.05 x 9.05 x 26.46 A cell, charges sum to 0; the other three sets are non-periodic.
 - The paper counts Ag3 10,019 and organic 11,013 frames; the files have them the other way round (a likely swap in the paper, not resolved).
-Conversion is done by `datasets/ko_sets.py` and `export_ko_*` (see export_cell.md): `energy` to `REF_energy`, `forces` to `REF_forces`, the charge array to `REF_charges`, `total_charge` written, cell and pbc kept; the wrapper reads the export unchanged.
-Split (paper): 90% training, 10% independent test, random; no separate validation set is described (we carve a validation set from training, which the paper does not do; report it).
-Not stated in the paper: split seed, symmetry-function parameters (SI), epoch count, optimizer settings beyond RuNNer defaults.
+- Conversion is done by `datasets/ko_sets.py` and `export_ko_*` (see export_cell.md): `energy` to `REF_energy`, `forces` to `REF_forces`, the charge array to `REF_charges`, `total_charge` written, cell and pbc kept; the wrapper reads the export unchanged.
+- Split (paper): 90% training, 10% independent test, random; no separate validation set is described (we carve a validation set from training, which the paper does not do; report it).
+- Not stated in the paper: split seed, symmetry-function parameters (SI), epoch count, optimizer settings beyond RuNNer defaults.
 
 Numbers in the paper (arXiv 2009.06484, Table I and II; units as printed):
 

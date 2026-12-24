@@ -69,7 +69,7 @@ def evaluate_classical(
             kept.append(a)
         else:
             skipped[calc.key_for(a)] = reason
-    # nothing parameterizable still succeeds; the skip counts and reasons are the result
+    # all-skipped still succeeds; skip counts and reasons are the result
     metrics = evaluate_calculator(calc, kept, relative=True, group_key="smiles" if all(has_smiles) else None) if kept else {"n_structures": 0}
     metrics.update({
         "model": f"classical_{forcefield}", "forcefield": FORCEFIELDS[forcefield],

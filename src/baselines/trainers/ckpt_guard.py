@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-# A truncated checkpoint (died mid-write) is detected without torch (zip) and renamed aside.
+# A truncated checkpoint is detected without torch (zip) and renamed aside.
 
 import glob
 import os

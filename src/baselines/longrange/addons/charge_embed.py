@@ -9,7 +9,7 @@ CHARGE_MODES = ("none", "embed")
 
 
 class ChargeEmbedding(nn.Module):
-    # e_Q,i = Q * softmax_i(a[Z_i, s]) * v[Z_i, s] over one graph, s = sign(Q); 0 at Q = 0.
+    # e_Q,i = Q * softmax_i(a[Z_i, s]) * v[Z_i, s], s = sign(Q); 0 at Q = 0.
     def __init__(self, max_z: int, n_features: int):
         super().__init__()
         self.max_z = max_z
@@ -83,7 +83,7 @@ def build_charged_nnp(charge_mode: str = "embed", **kwargs) -> nn.Module:
 
 
 def make_charged_calculator(**kwargs):
-    # SpkCalculator that passes atoms.info["total_charge"] (default 0) as a model input.
+    # SpkCalculator passing atoms.info["total_charge"] (default 0) as a model input.
     from baselines.export.extxyz import frame_charge
     from schnetpack.interfaces import SpkCalculator
 

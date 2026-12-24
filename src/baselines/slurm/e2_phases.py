@@ -21,7 +21,7 @@ PHASES = {
     **{p: f"train + evaluate {i} (registry tasks, 5 seeds){' [deferred: needs --allow-deferred]' if i in DEFERRED else ''}" for p, i in TRAIN_PHASES.items()},
     **{p: f"{proto} protocol of {i}: one CPU task per group, queued once every member run has metrics.json" for p, (i, proto) in GROUP_PHASES.items()},
 }
-E2_PRIORITY = 16  # plus the seed; after exports and tuning, before classical (50), E4 (60) and E1 (100+)
+E2_PRIORITY = 16  # plus the seed; after exports and tuning, before classical, E4 and E1
 GROUP_PRIORITY = 40
 DEFERRED_PRIORITY = 1000
 

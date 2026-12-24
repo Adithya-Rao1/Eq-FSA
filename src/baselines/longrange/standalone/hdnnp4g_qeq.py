@@ -28,10 +28,8 @@ def gaussian_pair_matrix(pos: Tensor, mask: Tensor, sigma: Tensor, k_e: float = 
 def ewald_gaussian_matrix(
     pos: Tensor, mask: Tensor, sigma: Tensor | None, cell: Tensor, cfg: EwaldConfig, k_e: float = COULOMB_EV_ANGSTROM
 ) -> Tensor:
-    """Periodic M for tin-foil Ewald; sigma=None gives point charges (q^T M q / 2 equals ewald_energy), otherwise Gaussian charges.
-
-    Gaussian energy = point-charge Ewald - sum' q_i q_j erfc(r / (sqrt2 gamma_ij)) / (2 r) + sum_i q_i^2 / (2 sigma_i sqrt(pi)).
-    """
+    """Periodic M for tin-foil Ewald; sigma=None gives point charges (q^T M q / 2 = ewald_energy).
+    Gaussian: Ewald - sum' q_i q_j erfc(r / (sqrt2 gamma_ij)) / (2 r) + sum_i q_i^2 / (2 sigma_i sqrt(pi))."""
     cfg = resolve_ewald(cfg)
     alpha, b, n = cfg.alpha, mask.shape[0], mask.shape[1]
     full = torch.ones(b, 3, dtype=torch.bool, device=pos.device)

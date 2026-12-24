@@ -1,4 +1,4 @@
-# config/units.py against CODATA 2018 values, exact SI-2019 constants and 1 kcal = 4184 J.
+# config/units.py against CODATA 2018, exact SI-2019 constants, 1 kcal = 4184 J.
 from __future__ import annotations
 
 import math
@@ -34,7 +34,7 @@ ELECTRON_REST_ENERGY_EV = 510998.95000
 KCAL_PER_MOL_EV_EXACT = KCAL_J / (AVOGADRO_PER_MOL * ELEMENTARY_CHARGE_C)
 HARTREE_PER_BOHR_EV_PER_ANGSTROM = HARTREE_EV_CODATA / BOHR_ANGSTROM_CODATA
 
-# float64: one multiply/divide rounds by <= 1.1e-16 relative, parsing a literal adds one more
+# float64: one multiply/divide rounds by <= 1.1e-16; parsing a literal adds one
 RTOL_F64 = 1e-15
 # float32 single conversion: cast + product rounding <= 1.2e-7
 RTOL_F32_SINGLE = 2e-7
@@ -61,11 +61,11 @@ def _assert_close(actual, expected, rtol: float) -> None:
 
 
 def test_reference_constants_agree_with_first_principles_derivation():
-    # E_h = alpha^2 m_e c^2, a_0 = hbar c / (alpha m_e c^2): the literals must follow from alpha and m_e c^2
+    # E_h = alpha^2 m_e c^2, a_0 = hbar c / (alpha m_e c^2): literals follow
     hartree_ev = FINE_STRUCTURE_ALPHA**2 * ELECTRON_REST_ENERGY_EV
     hbar_c_ev_m = PLANCK_J_S * LIGHT_M_S / (2 * math.pi * ELEMENTARY_CHARGE_C)
     bohr_angstrom = hbar_c_ev_m / (FINE_STRUCTURE_ALPHA * ELECTRON_REST_ENERGY_EV) * 1e10
-    # alpha has 11 significant digits (<= 7e-12, doubled by squaring), so 1e-10 is >5x above
+    # alpha has 11 digits (<= 7e-12, doubled by squaring): 1e-10 is >5x above
     assert hartree_ev == pytest.approx(HARTREE_EV_CODATA, rel=1e-10, abs=0.0)
     assert bohr_angstrom == pytest.approx(BOHR_ANGSTROM_CODATA, rel=1e-10, abs=0.0)
 
@@ -126,7 +126,7 @@ def test_kcal_per_mol_per_angstrom_force_uses_energy_factor_only():
 
 
 def test_force_conversion_is_negative_gradient_of_converted_energy():
-    # harmonic well E = k x^2 / 2 in Hartree/Bohr; converted force = -dE_eV/dx_Angstrom
+    # harmonic well E = k x^2 / 2 in Hartree/Bohr; force = -dE_eV/dx_Angstrom
     k_hartree_bohr2, x_bohr = 0.3, 0.7
     x_angstrom = units.bohr_to_angstrom(x_bohr)
     h_angstrom = 1e-2
@@ -143,7 +143,7 @@ def test_force_conversion_is_negative_gradient_of_converted_energy():
 @pytest.mark.parametrize("forward, inverse", FORWARD_INVERSE_PAIRS)
 def test_round_trip_identity_python_float(forward, inverse):
     for x in SCALARS:
-        # forward then inverse (and the reverse order) each round at most ~3 times in float64.
+        # forward then inverse (and reverse) each round at most ~3 times in float64
         _assert_close(inverse(forward(x)), x, RTOL_F64 * 3)
         _assert_close(forward(inverse(x)), x, RTOL_F64 * 3)
 

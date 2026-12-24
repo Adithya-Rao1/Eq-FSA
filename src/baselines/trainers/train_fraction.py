@@ -34,7 +34,7 @@ def add_argument(parser: argparse.ArgumentParser) -> None:
 
 
 def subset_size(n_train: int, fraction: float) -> int:
-    # ceil(fraction * n) with the float product rounded first, so 0.1 * 30 gives 3 and not 4
+    # ceil(fraction * n) with the float product rounded first: 0.1 * 30 gives 3
     return min(n_train, max(1, math.ceil(round(fraction * n_train, 9)))) if n_train else 0
 
 
@@ -86,7 +86,7 @@ def prepare_data_dir(data_dir: str, run_dir: str, fraction: float, seed: int) ->
     path = os.path.join(out, "train.xyz")
     done = os.path.join(out, "split.json")
     if os.path.exists(done) and os.path.exists(path) and json.load(open(done)).get("train_subset") == info:
-        pass  # a pure function of (fraction, seed, n_source): a restarted run finds the identical file
+        pass  # a pure function of (fraction, seed, n_source): restart finds the same file
     else:
         write_subset_xyz(os.path.join(data_dir, record["splits"]["train"]["file"]), path, idx, n_source)
         for name in ("val", "test"):

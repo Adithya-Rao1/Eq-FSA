@@ -1,4 +1,4 @@
-# Cutoff-sweep protocol: hand-computed relative changes for a short-range and a long-range group.
+# Cutoff-sweep protocol: hand-computed changes for short- and long-range groups.
 from __future__ import annotations
 
 import sys
@@ -21,7 +21,7 @@ def _entries(model, long_range, errs, cuts=CUTS):
     return [{"model": model, "long_range": long_range, "cutoff_A": c, "seed": s, "metrics": {M: e + d}} for c, e in zip(cuts, errs) for s, d in ((0, -1.0), (1, 1.0))]
 
 
-# seed means: short_a 10, 8, 10, 12 (rises 20%); short_b flat; long err 14, 11, 8, 4 (slope -2)
+# means: short_a 10, 8, 10, 12; short_b flat; long 14, 11, 8, 4 (slope -2)
 ENTRIES = _entries("short_a", False, [10, 8, 10, 12]) + _entries("short_b", False, [10, 10, 10, 10]) + _entries("long", True, [14, 11, 8, 4])
 
 

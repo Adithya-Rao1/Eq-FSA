@@ -1,4 +1,4 @@
-# Dataset dispatch: (--dataset, --split) -> (train, val, test) from the per-dataset loaders.
+# Dataset dispatch: (--dataset, --split) -> (train, val, test).
 from __future__ import annotations
 
 import re

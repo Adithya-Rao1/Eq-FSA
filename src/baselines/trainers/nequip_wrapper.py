@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-# nequip 0.6.1 / allegro 0.3.0 wrapper; library behavior notes are in docs/library_notes.md.
+# nequip 0.6.1 / allegro 0.3.0 wrapper; library notes in docs/library_notes.md.
 
 import argparse
 import json
@@ -46,7 +46,7 @@ def read_split_record(data_dir: str) -> dict:
 
 
 def _species_shifts(data_dir: str, rec: dict):
-    # The library's ridge fit cannot factor a composition matrix with an all-zero column, so a species missing from the train split gets explicit values.
+    # the ridge fit fails on an all-zero composition column: explicit values instead
     from ase.data import atomic_numbers
 
     from baselines.trainers.reference_fit import min_norm_references, scan_composition
@@ -134,7 +134,7 @@ def run(model: str, data_dir: str, run_dir: str, seed: int, dry_run: bool = Fals
 
 
 def load_calculator(deployed_model: str, species: list[str], device: str = "cpu"):
-    # Type names equal the chemical symbols because the config uses `chemical_symbols`.
+    # Type names equal chemical symbols because the config uses `chemical_symbols`.
     from nequip.ase import NequIPCalculator
 
     return NequIPCalculator.from_deployed_model(deployed_model, device=device, species_to_type_name={s: s for s in species})

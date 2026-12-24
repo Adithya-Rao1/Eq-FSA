@@ -1,4 +1,4 @@
-# Evaluator support, container definitions and license entries of the standalone baselines.
+# Evaluator support, container definitions and licenses of the standalone ones.
 from __future__ import annotations
 
 import re

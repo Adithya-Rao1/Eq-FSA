@@ -1,4 +1,4 @@
-# Every dataset id and model in the gate specs exists in the registry or exporters.
+# Every dataset id and model in the gate specs exists in the registry.
 from __future__ import annotations
 
 import re

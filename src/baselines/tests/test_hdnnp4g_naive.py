@@ -155,7 +155,7 @@ def test_L11_ewald_gaussian_matrix_equals_naive_loops():
         ref = _naive_ewald_matrix(pos, s, CELL.T, 0.8, 7.0, kcut)
         err = np.abs(vec - ref).max()
         print(f"{'point' if s is None else 'gaussian'}: max |vectorized - naive| = {err:.2e} eV/e^2, max entry {np.abs(ref).max():.2f}")
-        assert err < 1e-9  # same truncation sets; difference is summation order over ~1e3 terms of size 1e1
+        assert err < 1e-9  # summation order over ~1e3 terms of size 1e1
 
 
 def test_point_charge_matrix_reproduces_the_ewald_kernel_energy():

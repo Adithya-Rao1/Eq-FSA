@@ -1,4 +1,4 @@
-# Solv@TUM and combined splits: random pairs, held-out solutes and solvents, farthest-point sampling.
+# Solv@TUM and combined splits: pairs, held-out solutes and solvents.
 from __future__ import annotations
 
 import sys
@@ -112,7 +112,7 @@ def test_solvent_distance_is_the_readme_formula_scaled_to_unit_interval():
     d = solvent_distance_matrix(bits, props)
     # (0,1): Tanimoto 1/3; Euclid 5 of max 10 -> 0.5 * 2/3 + 0.5 * 0.5
     assert d[0, 1] == pytest.approx(0.5 * (2 / 3) + 0.25, abs=1e-15)
-    # (2,3): two empty fingerprints count as identical; Euclid 10 of max 10 -> 0.5 * 0 + 0.5 * 1
+    # (2,3): two empty fingerprints are identical; Euclid 10 of 10 -> 0.5 * 1
     assert d[2, 3] == pytest.approx(0.5, abs=1e-15)
     assert np.allclose(d, d.T) and np.allclose(np.diag(d), 0.0) and d.min() >= 0.0 and d.max() <= 1.0
     assert solvent_distance_matrix(bits, np.zeros((4, 2)))[0, 1] == pytest.approx(0.5 * (2 / 3))

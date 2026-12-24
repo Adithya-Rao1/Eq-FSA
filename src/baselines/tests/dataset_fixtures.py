@@ -22,7 +22,7 @@ def frame_offsets(n_atoms: int) -> np.ndarray:
 
 
 def synthetic_trajectory(n_frames: int, n_atoms: int) -> dict[str, np.ndarray]:
-    # multiples of 0.25 make float64 -> float32 exact, isolating unit conversion errors
+    # multiples of 0.25 make float64 -> float32 exact
     frames = np.arange(n_frames, dtype=np.float64)
     return {
         "R": frames[:, None, None] + frame_offsets(n_atoms)[None],

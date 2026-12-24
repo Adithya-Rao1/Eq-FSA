@@ -9,7 +9,7 @@ import pytest
 
 try:
     from baselines.datasets.splits.dissimilar import DissimilarConfig, dissimilar_split, farthest_point_sample, sorted_distance_descriptor
-except ImportError:  # splits.py shadows the splits/ directory until the module is converted to a package
+except ImportError:  # splits.py shadows the splits/ directory until converted to a package
     _p = Path(__file__).resolve().parents[1] / "datasets" / "splits" / "dissimilar.py"
     _spec = importlib.util.spec_from_file_location("dissimilar", _p)
     _m = importlib.util.module_from_spec(_spec)

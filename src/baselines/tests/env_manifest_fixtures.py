@@ -13,7 +13,7 @@ FAKE_COMMIT = "0123456789abcdef0123456789abcdef01234567"
 
 
 def fake_run_factory(outputs: dict[str, str | None], calls: list[list[str]] | None = None):
-    # Dispatches on the executable / git subcommand so each probe can be answered independently.
+    # Dispatches on the executable / git subcommand so each probe is independent.
     def fake_run(cmd: list[str]) -> str | None:
         if calls is not None:
             calls.append(list(cmd))

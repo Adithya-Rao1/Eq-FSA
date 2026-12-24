@@ -116,7 +116,7 @@ def test_multi_fragment_molecule_is_charged_per_fragment_and_independent_of_atom
     calc = ff.ClassicalCalculator(name, str(tmp_path / "q"))
     atoms = Atoms(numbers=numbers, positions=pos, info={"smiles": smiles}, calculator=calc)
     assert np.isfinite(atoms.get_potential_energy()) and np.isfinite(atoms.get_forces()).all() and calc.failures == {}  # real AM1-BCC, per fragment
-    # element-only charges for the order mapping (GAFF2 gives amides an order-dependent energy)
+    # element-only charges: GAFF2 gives amides an order-dependent energy
     monkeypatch.setattr(ff, "assign_charges", _element_charges)
     smiles1, numbers1, pos1 = two_fragments(8.0)
     smiles2, numbers2, pos2 = two_fragments(8.0, perm_seed=3)
@@ -147,7 +147,7 @@ def test_multi_fragment_forces_are_the_negative_energy_gradient_and_fragments_in
                 e.append(Atoms(numbers=numbers, positions=p, info={"smiles": smiles}, calculator=calc).get_potential_energy())
             worst = max(worst, abs(analytic[i, d] + (e[0] - e[1]) / (2 * h)))
     print(f"multi-fragment: max |analytic - central difference| = {worst:.3e} eV/A")
-    assert worst < 1e-8  # same central-difference argument as test_forces_are_the_negative_energy_gradient
+    assert worst < 1e-8  # same central-difference argument as the force test
     # the fragments interact through nonbonded terms: moving one changes the energy
     far_s, far_n, far_p = two_fragments(60.0)
     near_s, near_n, near_p = two_fragments(8.0)

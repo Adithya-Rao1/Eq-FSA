@@ -1,4 +1,4 @@
-# Dipeptide protocol: only the glu-arg frames count; errors are hand-computed on a 4-frame fixture.
+# Dipeptide protocol: only glu-arg frames count; hand-computed 4-frame fixture.
 from __future__ import annotations
 
 import sys
@@ -32,7 +32,7 @@ def _run(pairs=PAIRS, tmp=None):
 
 def test_errors_match_hand_computation():
     # energy: |0.25|, |-0.5| -> 375 meV per frame; per atom (250/3 + 500/4)/2 meV
-    # forces: one component each off by 0.25 and 0.5 over 9 + 12 = 21 components -> 0.75/21 eV/A
+    # forces: components off by 0.25 and 0.5 over 21 components -> 0.75/21 eV/A
     m = _run().metrics
     assert m["n_structures"] == 2
     assert m["energy_mae_meV_per_frame"] == pytest.approx(375.0, rel=1e-12)

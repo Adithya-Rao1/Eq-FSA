@@ -37,7 +37,7 @@ def test_counts_by_hand():
     assert n("E2k") == N_BASE * 4 * SEEDS * 4 == 480  # six baselines, E2c, E2d, water, water_rpbe x 4 cutoffs
     assert n("E2b") == (N_BASE + N_ADDON + N_LR + N_NOCHARGE) * 1 * SEEDS == 80
     assert n("E2a") == (N_BASE + N_ADDON + N_LR) * 6 * SEEDS == 420
-    # charge-varying: ko_c10, ko_ag3; not: ko_nacl (+1 everywhere), ko_aumgo (neutral, periodic)
+    # charge-varying: ko_c10, ko_ag3; not: ko_nacl (+1), ko_aumgo (neutral)
     assert n("E2e") == (N_BASE + N_ADDON + N_LR + N_HD + N_NOCHARGE) * 2 * SEEDS + (N_BASE + N_ADDON + N_LR + N_HD) * 2 * SEEDS == 320
     assert n("E2f") == (N_BASE + N_ADDON + N_LR) * 2 * SEEDS * 8 == 1120
     assert n("E1") == (N_BASE + N_ADDON) * (10 + 7 + 1 + 1 + 1) * SEEDS == 1200

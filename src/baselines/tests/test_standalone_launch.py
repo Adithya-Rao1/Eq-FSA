@@ -1,4 +1,4 @@
-# Standalone baselines in the campaign: specs, scripts, queue tasks, output rules, grids, estimates.
+# Standalone baselines in the campaign: specs, scripts, tasks, grids, estimates.
 from __future__ import annotations
 
 import json

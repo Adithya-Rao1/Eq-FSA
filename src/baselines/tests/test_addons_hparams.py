@@ -1,4 +1,4 @@
-# Tuning grids and estimate entries of the add-ons; grid flags match the glue parsers where installed.
+# Tuning grids and estimates of the add-ons; grid flags match the glue parsers.
 from __future__ import annotations
 
 import json

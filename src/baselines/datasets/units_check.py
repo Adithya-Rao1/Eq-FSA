@@ -10,7 +10,7 @@ from baselines.config.units import (
 
 __all__ = ["to_ev_angstrom", "Number", "HARTREE_TO_EV", "BOHR_TO_ANGSTROM", "KCAL_PER_MOL_TO_EV"]
 
-# CODATA 2018 sanity bounds (physics.nist.gov/cuu/Constants); catches an accidental constant edit in
+# CODATA 2018 sanity bounds; catches an accidental constant edit in
 # baselines/config/units.py at import time.
 assert 27.0 < HARTREE_TO_EV < 27.3, f"HARTREE_TO_EV looks wrong: {HARTREE_TO_EV}"
 assert 0.52 < BOHR_TO_ANGSTROM < 0.53, f"BOHR_TO_ANGSTROM looks wrong: {BOHR_TO_ANGSTROM}"

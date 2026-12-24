@@ -1,4 +1,4 @@
-# MD22 loader: paper training sizes drawn at random per molecule, the rest split 50/50 into val/test.
+# MD22 loader: paper train sizes per molecule, the rest split 50/50 val/test.
 from __future__ import annotations
 
 import os

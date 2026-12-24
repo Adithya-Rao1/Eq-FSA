@@ -1,4 +1,4 @@
-# MACE-OFF23 (Kovacs et al., arXiv:2312.15211) uses molecule-level 95/5 train/test (no val split)
+# MACE-OFF23 (arXiv:2312.15211): molecule-level 95/5 train/test, no val
 from __future__ import annotations
 
 import os

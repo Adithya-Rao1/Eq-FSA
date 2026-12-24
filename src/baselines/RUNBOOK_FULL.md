@@ -2,13 +2,11 @@
 
 This continues `RUNBOOK.md`. Do steps 1-4 of that file first (repo staged, four images built, rMD17 data, unit tests); the two-node pilot already passed.
 Run every command from `$HOME/scratch/Eq-FSA/src` unless a step says otherwise, and copy the commands exactly. When a step says **REPORT**, paste the output back to Adithya.
-Run every command from `$HOME/scratch/Eq-FSA/src` unless a step says otherwise. Copy the commands exactly. When a step says **REPORT**, paste the output back to Adithya.
 
 Why a queue: the cluster lets one user hold only 4 submitted jobs on `gpu_v100s` and 8 GPUs / 48 CPUs in total, but the benchmark has about 600 runs.
-So we submit 4 long "worker" jobs; each owns 2 GPUs and pulls runs from a queue folder (`$HOME/scratch/queue`), one run per GPU.
-If a node dies, the run goes back in the queue after 20 minutes and resumes from its last checkpoint. Nothing is submitted unless you run a `submit_*.sh` file.
-So we submit 4 long "worker" jobs. Each worker owns 2 GPUs and pulls runs from a queue folder (`$HOME/scratch/queue`), one run per GPU.
-If a node dies, the run goes back in the queue after 20 minutes and resumes from its last checkpoint. Nothing is submitted unless you run a `submit_*.sh` file.
+- We submit 4 long "worker" jobs; each owns 2 GPUs and pulls runs from a queue folder (`$HOME/scratch/queue`), one run per GPU.
+- If a node dies, the run goes back in the queue after 20 minutes and resumes from its last checkpoint.
+- Nothing is submitted unless you run a `submit_*.sh` file.
 
 **Rule for submitting (important):** all phases share ONE queue, and a worker takes any waiting run of its kind (GPU or CPU), whatever phase it came from.
 - `campaign ...` only ADDS runs to the queue. It never starts anything.
@@ -30,7 +28,7 @@ cd $S/Eq-FSA/src
 ```
 
 ## 0. Before you start
-- Adithya: commit and push the new files (`git status` shows them as untracked), on branch `new/baselines`.
+- Adithya: commit and push the new files (the status output lists them as untracked), on branch `new/baselines`.
 - Collaborator: update the checkout with the first block below, show the commit with the second, and **REPORT** the commit.
 - Images do not need rebuilding (the code is bound from `$S/Eq-FSA` at run time).
 ```bash
@@ -307,7 +305,7 @@ python3 -m baselines.slurm.taskqueue --queue $Q retry-failed
 - `squeue` refuses a submit: the limit of 4 is reached; wait, or `scancel` an idle worker.
 - A run took far too long: **REPORT** the run name and the line count of its log, and do not kill the worker.
 
-Save for any report: the last 60 lines of the log, the output of the queue `status` command, and the output of `sinfo -s`.
+Save for any report: the last 60 lines of the log, the output of the queue `status` command, and the Slurm partition summary.
 
 ## 10. Open items (what is NOT decided or NOT verified yet)
 | # | Item | Who | What to do |

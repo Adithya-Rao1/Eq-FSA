@@ -1,4 +1,4 @@
-# G3 stored evaluation: held-out selection, export matching, leak guard, stored vs calculator metrics.
+# G3 stored evaluation: held-out selection, export matching, leak guard.
 from __future__ import annotations
 
 import json
@@ -152,7 +152,7 @@ def test_main_writes_stored_and_calculator_metrics_the_gate_accepts(tmp_path, st
     out, calc = _run(tmp_path)
     stored = json.loads(out.read_text())
     assert stored["model"] == "cace_les" and stored["dataset"] == "e2a_dimers" and stored["test"]["n_structures"] == 3
-    # the stub energies are float32 (the model output), so about 1e-4 meV of rounding is expected
+    # stub energies are float32: ~1e-4 meV rounding expected
     assert stored["test"]["energy_mae_meV_per_atom"] == pytest.approx(4.0 / 3, abs=1e-3)
     assert stored["test"]["energy_mae_meV"] == pytest.approx(4.0, abs=1e-3) and stored["test"]["force_mae_meV_per_A"] == pytest.approx(10.0)
     prov = stored["provenance"]

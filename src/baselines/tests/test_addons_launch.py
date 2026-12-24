@@ -1,4 +1,4 @@
-# Add-on and E4 head model names in the campaign: specs, rendered scripts, queue tasks.
+# Add-on and E4 head names in the campaign: specs, scripts, queue tasks.
 from __future__ import annotations
 
 import os

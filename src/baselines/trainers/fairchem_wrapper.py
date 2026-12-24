@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-# fairchem-core 1.2.0 wrapper; library behavior notes are in docs/library_notes.md.
+# fairchem-core 1.2.0 wrapper; library notes in docs/library_notes.md.
 
 import argparse
 import json
@@ -43,7 +43,7 @@ def reference_shift(atoms, atomrefs: dict) -> float:
 
 
 def pad_cell(atoms, pad: float):
-    # copy in an orthorhombic vacuum cell padded by `pad`, pbc on, rigid translation only
+    # copy in an orthorhombic vacuum cell padded by `pad`, pbc on, translation only
     out = atoms.copy()
     if atoms.pbc.any():
         return out  # periodic frames keep their lattice
@@ -112,7 +112,7 @@ def build_config(
     transforms["normalizer"]["fit"]["override_values"] = {FORCES: {"mean": 0.0}} if has_forces else {}  # forces: zero mean by symmetry
     if not fixed:
         transforms["element_references"] = {"fit": {"targets": [ENERGY], "batch_size": batch_size}}
-    # no_shuffle on val/test: create_dataset indexes a numpy array with a 1-element tensor on a one-frame split (the E2a val split) and crashes
+    # no_shuffle: a one-frame split crashes create_dataset (see library_notes.md)
     split = lambda name: {"format": "ase_db", "src": summary["paths"][name], "a2g_args": a2g}  # noqa: E731
     backbone = {
         "model": "equiformer_v2_backbone", "use_pbc": True, "use_pbc_single": False, "regress_forces": has_forces, "otf_graph": True,
@@ -152,7 +152,7 @@ def build_config(
         "evaluation_metrics": {"metrics": metrics, "primary_metric": "forces_mae" if has_forces else "energy_mae"},
         "model": {"name": "hydra", "backbone": backbone, "heads": heads},
         "optim": optim, "logger": "tensorboard",
-        # library test predictions are float16 (overflow beyond 65504 eV); evaluation uses the calculator instead
+        # library predictions are float16; evaluation uses the calculator instead
         "task": {"prediction_dtype": "float32"},
     }
 
@@ -207,7 +207,7 @@ def load_calculator(run_dir: str, device: str = "cpu"):
 
     with open(os.path.join(run_dir, "wrapper.json")) as f:
         meta = json.load(f)
-    # the checkpoint names a legacy trainer ("s2ef") this registry rejects, so it is passed explicitly
+    # the checkpoint names the legacy trainer "s2ef", so it is passed explicitly
     inner = OCPCalculator(checkpoint_path=best_checkpoint_path(run_dir), cpu=not device.startswith("cuda"), seed=0,
                           trainer="forces" if meta["has_forces"] else "energy", cutoff=int(np.ceil(meta["cutoff"])))
     pad, atomrefs = meta["cutoff"], meta.get("atomrefs", {})

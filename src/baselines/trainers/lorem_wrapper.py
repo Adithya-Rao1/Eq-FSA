@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-# metatrain 2026.5 `experimental.lorem` wrapper; library behavior notes are in docs/library_notes.md.
+# metatrain 2026.5 `experimental.lorem` wrapper; notes in docs/library_notes.md.
 
 import argparse
 import glob
@@ -118,7 +118,7 @@ def run(data_dir: str, run_dir: str, seed: int, dry_run: bool = False, train_fra
     clamp_batch_size(kw, 8, data_dir, run_dir)
     kw.setdefault("has_forces", split_has_forces(data_dir))
     baseline = rank_deficient_references(os.path.join(data_dir, "train.xyz"))
-    if baseline:  # metatrain's own fit solves XTX + 1e-14 trace I here, so the null-space part is numerical noise
+    if baseline:  # metatrain's own fit leaves the null-space part to rounding
         kw["overrides"] = {"architecture.training.atomic_baseline": {"energy": baseline}, **(kw.get("overrides") or {})}
     opts_path = write_options(build_options(data_dir, seed, **kw), run_dir)
     with open(os.path.join(run_dir, "wrapper.json"), "w") as f:

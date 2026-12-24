@@ -5,11 +5,11 @@ Reciprocal-space attention add-on: queries and keys get RoPE-style phases exp(i 
 | Function | Location | Implements |
 |---|---|---|
 | `effective_cell` | `rsa.py:46` | non-periodic columns replaced by padded principal axes of the atoms, length max(box_min, extent + box_pad) |
-| `mode_grid` | `rsa.py:76` | k = G n with abs(k) <= k_cutoff from the kernels, rebuilt from n so it carries the cell gradient |
-| `fourier_attention` | `rsa.py:98` | out_m = sum_k sum_n (q_m . w_k k_n) v_n cos(k.(r_m - r_n)) / (q_m . sum_n k_n) |
-| `ReciprocalSpaceAttention.set_gate` | `rsa.py:132` | gate off returns exact zeros |
-| `ReciprocalSpaceAttention.spectral_weights` | `rsa.py:135` | 2 w(abs(k)) softplus(MLP(rbf(abs(k)))) with a cosine window vanishing at k_cutoff |
-| `ReciprocalSpaceAttention.forward` | `rsa.py:142` | update = sigmoid(W [h, lr]) (lr - h), lr = W_o silu(LayerNorm(alpha attn)) |
+| `mode_grid` | `rsa.py:72` | k = G n with abs(k) <= k_cutoff from the kernels, rebuilt from n so it carries the cell gradient |
+| `fourier_attention` | `rsa.py:94` | out_m = sum_k sum_n (q_m . w_k k_n) v_n cos(k.(r_m - r_n)) / (q_m . sum_n k_n) |
+| `ReciprocalSpaceAttention.set_gate` | `rsa.py:126` | gate off returns exact zeros |
+| `ReciprocalSpaceAttention.spectral_weights` | `rsa.py:129` | 2 w(abs(k)) softplus(MLP(rbf(abs(k)))) with a cosine window vanishing at k_cutoff |
+| `ReciprocalSpaceAttention.forward` | `rsa.py:136` | update = sigmoid(W [h, lr]) (lr - h), lr = W_o silu(LayerNorm(alpha attn)) |
 | `infer_pbc` | `mace_rsa.py:32` | pbc from MACE's synthetic vacuum lattice vectors (max abs r + 1) 5 r_max e_i |
 | `model_class` | `mace_rsa.py:59` | ScaleShiftMACE subclass with forward hooks on the product blocks |
 | `final_model_path` | `mace_rsa.py:102` | run_dir/mace_rsa.model |

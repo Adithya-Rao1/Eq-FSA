@@ -1,4 +1,4 @@
-# Report reader on files written by the real protocol modules, in registry-style run directories.
+# Report reader on files written by the real protocol modules.
 from __future__ import annotations
 
 import json

@@ -23,10 +23,8 @@ class Series:
 
 
 def curve_series(records: list, experiment_id: str, curve: str, dataset: str | None = None) -> dict:
-    """Per model, the mean and sample std over seeds of a curve; runs whose x grid differs from the first run's are dropped.
-
-    A "<curve>_reference" curve, when present, becomes the series of the model "reference".
-    """
+    """Per model, mean and sample std over seeds of a curve; runs with a different x grid are dropped.
+    A "<curve>_reference" curve becomes the series of the model "reference"."""
     grouped: dict = {}
     for r in records:
         if r.experiment_id == experiment_id and (dataset is None or r.dataset == dataset):

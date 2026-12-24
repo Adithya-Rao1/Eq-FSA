@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-# One task per GPU from the queue; on SIGUSR1 or the deadline it releases tasks and requeues. Stdlib only.
+# One task per GPU from the queue; on SIGUSR1 or deadline it requeues.
 
 import argparse
 import os

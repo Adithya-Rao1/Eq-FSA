@@ -51,7 +51,7 @@ ANI1X_SPLIT = "ani1x_group"
 CAPS: dict[str, tuple[int | None, int | None, int | None]] = load_caps()  # (train, val, test) per family, from config/caps.yaml
 ANI1X_CAPS = CAPS["ani1x"]
 SUBSET_SEED = 0
-Caps = Tuple[Optional[int], Optional[int], Optional[int]]  # typing, not int | None: this runs at import on a login node of unknown Python version
+Caps = Tuple[Optional[int], Optional[int], Optional[int]]  # typing, not int | None: runs at import on a login node of unknown Python
 NO_CAPS: Caps = (None, None, None)
 
 
@@ -97,7 +97,7 @@ class Job:
     experiment: str = ""  # E2 phases: registry id (an export lists every id that uses it)
     run_id: str = ""  # E2 phases: the registry task id, which names the run directory
     export_id: str = ""  # E2 phases: export directory name (the registry's DatasetSpec.name)
-    extra: str = ""  # E2 phases: trainer flags of the registry task (cutoff, train fraction, charge handling)
+    extra: str = ""  # E2 phases: trainer flags of the registry task
     protocol: str = ""  # E2 phases: protocol_<name>.json this job must leave next to metrics.json
     group_json: str = ""  # E2 group jobs: the member runs (run name, model, seed)
 
@@ -221,7 +221,7 @@ def _expand_base(
                         break  # one dataset instance per (model, family) is enough for timing
         return _drop_excluded(jobs, exclude)
 
-    # phase3_classical: deterministic, so one run per (force field, dataset instance), no seeds
+    # phase3_classical: deterministic, one run per (force field, instance), no seeds
     for forcefield in CLASSICAL_FORCEFIELDS:
         if models is not None and forcefield not in models:
             continue

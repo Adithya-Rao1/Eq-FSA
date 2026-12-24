@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-# Resubmits worker allocations while tasks remain, where `scontrol requeue` is refused. Stdlib only.
+# Resubmits worker allocations while tasks remain and `scontrol requeue` fails.
 
 import argparse
 import glob

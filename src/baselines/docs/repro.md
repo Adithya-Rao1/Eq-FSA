@@ -241,7 +241,10 @@ The shipped Ko fits have no test set, so the held-out frames are their validatio
 
 ### Dimer retrain on the binding scale
 
-Our E2a runs train on the total energy (all-electron, about -5,400 to -14,000 eV per dimer); the shipped fits learn `inter_energy`, with total = energyA + energyB + `inter_energy` and energyA + energyB constant within a class. The E2a export keeps `energyA`, `energyB` and `inter_energy` as frame tags, and `repro/dimer_binding.py` scores our trained model on the test frames as predicted total minus (energyA + energyB) against `inter_energy`, in float64. The gate reads that file as `--run-dir`.
+Our E2a runs train on the total energy (all-electron, about -5,400 to -14,000 eV per dimer); the shipped fits learn `inter_energy`, with total = energyA + energyB + `inter_energy` and energyA + energyB constant within a class.
+- The LES, LES-charges, RSA, PSWF-LR and EquiEwald papers do not state whether their dimer models train on total or binding energy, and the shipped cace-lr-fit notebooks train on `inter_energy`; our E2a trains on the total energy as our own protocol, with the binding-scale conversion for G3 (`repro/dimer_binding.py`).
+- The E2a export keeps `energyA`, `energyB` and `inter_energy` as frame tags.
+- `repro/dimer_binding.py` scores our trained model on the test frames as predicted total minus (energyA + energyB) against `inter_energy`, in float64; the gate reads that file as `--run-dir`.
 
 ```
 python -m baselines.repro.dimer_binding --model mace_les --data-dir $S/exports/dimer_CC_fixed_train_test --run-dir <run> --out <run>/binding/metrics.json --device cuda
@@ -251,7 +254,10 @@ python -m baselines.repro.dimer_binding --model mace_les --data-dir $S/exports/d
 python -m baselines.repro.gate G3 --run-dir <run>/binding --reference-metrics repro/g3_stored/dimer_CC.stored.json --mode retrain
 ```
 
-Because energyA + energyB is the same constant in the prediction and in the reference, the energy errors equal the errors of the total energy frame by frame (the run's own `test` numbers); the step adds the per-frame identity check, the binding scale label and the `inter_energy` reference values. The reported errors are meV/atom of the binding energy and meV/A of the force, against the stored evaluation of the shipped fit. A miss is DEVIATES, with the G3 reasons plus the dimer caveat (our target is the total energy, the shipped fit used `inter_energy`; hyperparameters differ); the experiment is never dropped. The tolerance stays 25% (proposed).
+Because energyA + energyB is the same constant in the prediction and in the reference, the energy errors equal the errors of the total energy frame by frame (the run's own `test` numbers).
+- The step adds the per-frame identity check, the binding scale label and the `inter_energy` reference values.
+- The reported errors are meV/atom of the binding energy and meV/A of the force, against the stored evaluation of the shipped fit.
+- A miss is DEVIATES, with the G3 reasons plus the dimer caveat (our target is the total energy, the shipped fit used `inter_energy`; hyperparameters differ); the experiment is never dropped. The tolerance stays 25% (proposed).
 
 ### Which CACE commit
 

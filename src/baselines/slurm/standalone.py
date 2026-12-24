@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from baselines.slurm.launch import ModelSpec
 
-# hdnnp4g needs only torch, ase and numpy (in mlip-mpnn) and runs on the GPU with --device cuda.
+# hdnnp4g needs only torch, ase, numpy (mlip-mpnn) and runs with --device cuda.
 STANDALONE_SPECS: dict[str, ModelSpec] = {
     "hdnnp4g": ModelSpec("mlip-mpnn", "baselines.trainers.hdnnp4g_wrapper", False),
     "lode": ModelSpec("mlip-lode", "baselines.trainers.lode_wrapper", False),
@@ -13,7 +13,7 @@ STANDALONE_ARGS: dict[str, str] = {"hdnnp4g": "--device cuda"}
 NEW_IMAGES = ("mlip-lode", "mlip-lorem")
 FINAL_FILES = {"hdnnp4g": ("model.pt", "TRAIN_DONE"), "lode": ("lode.pt", "TRAIN_DONE"), "lorem": ("model.pt", "TRAIN_DONE")}
 
-# PLACEHOLDER resource classes and walltimes until timed (None: launch.py default).
+# PLACEHOLDER resource classes and walltimes until timed (None: launch default).
 STANDALONE_RESOURCES: dict[str, dict] = {
     "hdnnp4g": {"cpus_per_task": 8, "mem": "32G", "gpus": 1, "time": "2-00:00:00"},
     "lode": {"cpus_per_task": 8, "mem": "90G", "gpus": 1, "time": "2-00:00:00"},

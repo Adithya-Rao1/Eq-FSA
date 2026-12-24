@@ -24,7 +24,7 @@ class KoLabeled(Labeled):
 class KoSpec:
     name: str
     rel: str
-    charge_array: str  # per-atom charge array of the file; ASE exposes `charge` as the calculator result `charges`
+    charge_array: str  # per-atom charge array of the file (ASE exposes `charge` as `charges`)
     total_from: str  # "header" | "composition" | "sum" (rounded reference charges)
 
 

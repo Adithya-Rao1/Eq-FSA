@@ -153,7 +153,7 @@ def module_flags(module: str) -> set[str]:
     found = set(re.findall(r"[\"'](--[a-z][\w-]*)[\"']", source))
     try:
         found |= option_strings(importlib.import_module(module).build_parser())
-    except Exception:  # noqa: BLE001 - no parser function, or its imports are missing here: the source literals remain
+    except Exception:  # no parser function, or its imports are missing: the source literals remain
         pass
     return found
 

@@ -16,7 +16,7 @@ from baselines.export.extxyz import (  # noqa: E402
     CHARGE_KEY, ENERGY_KEY, format_frame, frame_charge, frame_is_periodic, read_extxyz, write_extxyz,
 )
 
-# multiples of 2**-10 print exactly with 10 decimals, so positions survive the writer bit for bit
+# multiples of 2**-10 print exactly with 10 decimals
 Q = 2.0 ** -10
 CELL = np.array([[6.0, 0.0, 0.0], [1.5, 5.5, 0.0], [0.25, 0.5, 7.0]])
 
@@ -183,6 +183,6 @@ def test_shared_evaluator_scores_a_periodic_export_with_the_cell(tmp_path):
     kw = dict(sigma=1.0, epsilon=1.0, rc=3.0, smooth=False)
     good = ev.evaluate_file(LennardJones(**kw), str(path))
     blind = ev.evaluate_file(_MoleculeView(**kw), str(path))
-    # forces are written with 10 decimals (0.5e-10 eV/A per component = 5e-8 meV/A); measured 2.2e-8
+    # forces use 10 decimals (5e-8 meV/A per component); measured 2.2e-8
     assert good["energy_mae_meV"] == 0.0 and good["force_mae_meV_per_A"] < 5e-8
     assert blind["energy_mae_meV"] > 1.0

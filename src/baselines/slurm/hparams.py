@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-# <dir>/<model>[_<family>].json: {"epochs": N, "args": {"--lr": x}}; later directories win.
+# <dir>/<model>[_<family>].json: {"epochs": N, "args": {"--lr": x}}; last wins.
 
 import json
 import os

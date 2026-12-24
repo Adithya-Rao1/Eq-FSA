@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-# Builds the command list per job type, rendered through slurm/templates/job.sbatch.tmpl.
+# Command list per job type, rendered through slurm/templates/job.sbatch.tmpl.
 
 import argparse
 import os
@@ -98,7 +98,7 @@ def _require_export(export_dir: str) -> str:
 
 
 def train_commands(model: str, export_dir: str, run_dir: str, seed: int, epochs: int, extra_args: str = "") -> list[str]:
-    # wrappers resume and exit when finished; set -e keeps a failed training out of the evaluation
+    # wrappers resume and exit when done; set -e keeps a failed fit from evaluation
     from baselines.slurm.standalone import STANDALONE_ARGS
     from baselines.slurm.addons import NOCHARGE_ARGS, backbone
 
@@ -115,7 +115,7 @@ def train_commands(model: str, export_dir: str, run_dir: str, seed: int, epochs:
         train.append(STANDALONE_ARGS[model])
     evaluate = ["sing", "python", "-m", spec.eval_module, "--model", backbone(model), "--data-dir", q(export_dir), "--run-dir", q(run_dir),
                 "--out", q(run_dir + "/metrics.json"), "--seed", str(seed)]
-    # one train_time.jsonl line per training invocation; run_eval sums them into metrics.json
+    # one train_time.jsonl line per training call; summed into metrics.json
     log = q(run_dir + "/train_time.jsonl")
     timed = [f"mkdir -p {q(run_dir)}", "T0=$(date +%s)",
              " ".join(train) + f" || {{ echo \"{{\\\"seconds\\\": $(( $(date +%s) - T0 )), \\\"ok\\\": false}}\" >> {log}; exit 1; }}",

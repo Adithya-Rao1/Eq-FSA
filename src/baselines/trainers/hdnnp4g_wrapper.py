@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-# Native 4G-HDNNP trainer: Adam on energies, forces, optional charges; resumes from checkpoint_latest.pt.
+# Native 4G-HDNNP trainer: Adam on energies, forces, optional charges; resumes.
 
 import argparse
 import json

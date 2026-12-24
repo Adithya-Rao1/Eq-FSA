@@ -50,7 +50,7 @@ def test_two_point_charges_reproduce_inverse_distance():
         finite_box = -2.0 * math.pi * r**2 / (3.0 * L**3)  # dipole-image term under tin-foil boundaries
         print(f"r={r}: E={e:.9f}, -1/r={-1 / r:.9f}, dev {e + 1 / r:.3e}, predicted finite-box dev {finite_box:.3e}, residual {e + 1 / r - finite_box:.3e}")
         assert abs(e * r + 1) < 3e-3  # relative 1/r error is 2.1e-3 at r=3 from the finite-box term
-        assert abs(e + 1 / r - finite_box) < 1e-2 * abs(finite_box)  # residual scales as r^4 / L^5: 0.08% of the term at r=1, 0.32% at r=2, 0.71% at r=3
+        assert abs(e + 1 / r - finite_box) < 1e-2 * abs(finite_box)  # residual ~ r^4 / L^5: 0.08% of the term at r=1, 0.71% at r=3
 
 
 def _random_neutral(seed=5, n=6):

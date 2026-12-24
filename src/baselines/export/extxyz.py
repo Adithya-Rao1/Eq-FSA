@@ -26,7 +26,7 @@ _PLAIN_TAG = re.compile(r"^[A-Za-z0-9_.+-]+$")
 
 
 def _quote(value: str) -> str:
-    # ASE's header parser reads an unquoted "[...]" as an array and silently drops the brackets
+    # ASE reads an unquoted "[...]" as an array and drops the brackets
     value = str(value)
     if _PLAIN_TAG.match(value):
         return value
@@ -36,7 +36,7 @@ def _quote(value: str) -> str:
 
 
 def _lattice_and_pbc(cell, pbc) -> tuple[str, str]:
-    # cell: (3,3) with lattice vectors as rows (ASE convention); no cell means a molecule
+    # cell: (3,3), lattice vectors as rows (ASE); no cell means a molecule
     if cell is None:
         if pbc is not None and any(pbc):
             raise ValueError("pbc is set but the frame has no cell")
@@ -71,7 +71,7 @@ def format_frame(
         if charges.shape != (n_atoms,):
             raise ValueError(f"charges must have shape ({n_atoms},), got {charges.shape}")
         properties += f":{CHARGES_KEY}:R:1"
-    # repr() round-trips float64 exactly; fixed-point would drop digits on ~1e4 eV totals
+    # repr() round-trips float64; fixed-point drops digits on ~1e4 eV totals
     lattice, pbc_flags = _lattice_and_pbc(cell, pbc)
     header = f'{lattice}Properties={properties} {ENERGY_KEY}={float(energy)!r} pbc="{pbc_flags}"'
     if charge is not None:
@@ -90,7 +90,7 @@ def format_frame(
 
 
 def write_extxyz(path: str, frames: Iterable[dict]) -> int:
-    # frames: dicts with atomic_numbers, positions, energy (eV), optional forces, tags, charge, cell, pbc.
+    # frames: dicts with atomic_numbers, positions, energy (eV), optional extras.
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     count = 0
     with open(path, "w") as f:

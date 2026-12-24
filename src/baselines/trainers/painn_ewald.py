@@ -25,7 +25,7 @@ class _Context:
 
 
 class EwaldMixing(nn.Module):
-    # Wraps a PaiNNMixing; the Ewald update is added to q after mixing, mu is untouched.
+    # Wraps a PaiNNMixing; the Ewald update is added to q after mixing.
     def __init__(self, mixing: nn.Module, ewald: EwaldMP, context: _Context):
         super().__init__()
         self.mixing = mixing

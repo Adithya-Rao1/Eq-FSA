@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-# Grid per (model, family) on one instance; selection uses validation error only. Stdlib only.
+# Grid per (model, family) on one instance; validation error picks. Stdlib only.
 
 import glob
 import itertools
@@ -18,7 +18,7 @@ ENERGY_FLAG = {"schnet": ("--energy-weight", 0.01), "painn": ("--energy-weight",
 for _model in addon_grids.ADDON_MODELS:  # an add-on trains with the learning rate and energy weight of its base model
     DEFAULT_LR[_model] = DEFAULT_LR[_model.partition("_")[0]]
     ENERGY_FLAG[_model] = ENERGY_FLAG[_model.partition("_")[0]]
-for _model in standalone_grids.MODELS:  # the standalone wrappers all take --lr and --energy-weight; defaults are their argparse defaults
+for _model in standalone_grids.MODELS:  # standalone wrappers all take --lr and --energy-weight; defaults are argparse's
     DEFAULT_LR[_model] = 1e-3
 ENERGY_FLAG.update({"hdnnp4g": ("--energy-weight", 1.0), "lode": ("--energy-weight", 10.0), "lorem": ("--energy-weight", 0.5)})
 SCOPES = ("none", "short", "full")

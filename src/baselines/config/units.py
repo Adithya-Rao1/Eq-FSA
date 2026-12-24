@@ -54,7 +54,7 @@ def ev_per_angstrom_to_hartree_per_bohr(force: Number) -> Number:
 
 
 def kcal_per_mol_per_angstrom_to_ev_per_angstrom(force: Number) -> Number:
-    # Length unit (Angstrom) is already shared on both sides, so only the energy factor applies.
+    # Length (Angstrom) is shared on both sides; only the energy factor applies.
     return force * KCAL_PER_MOL_TO_EV
 
 
