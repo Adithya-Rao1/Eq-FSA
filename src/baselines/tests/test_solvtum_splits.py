@@ -116,3 +116,16 @@ def test_solvent_distance_is_the_readme_formula_scaled_to_unit_interval():
     assert d[2, 3] == pytest.approx(0.5, abs=1e-15)
     assert np.allclose(d, d.T) and np.allclose(np.diag(d), 0.0) and d.min() >= 0.0 and d.max() <= 1.0
     assert solvent_distance_matrix(bits, np.zeros((4, 2)))[0, 1] == pytest.approx(0.5 * (2 / 3))
+
+
+def test_stub_openbabel_lets_solvatum_style_import_work_without_the_package(monkeypatch):
+    import sys
+
+    from baselines.datasets import solvtum_splits
+
+    monkeypatch.setitem(sys.modules, "openbabel", None)  # makes `import openbabel` raise ImportError
+    monkeypatch.delitem(sys.modules, "openbabel.pybel", raising=False)
+    solvtum_splits.stub_openbabel()
+    from openbabel import pybel  # noqa: F401
+
+    assert sys.modules["openbabel"].pybel is sys.modules["openbabel.pybel"]
