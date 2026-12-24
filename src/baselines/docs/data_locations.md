@@ -13,7 +13,7 @@ Where each E2 file lives, with verdicts and the exact fetch commands for the clu
 | E2e Ko et al. | in cace-lr-fit, all four systems | `fit-4hdnnp-carbon-chain/both.xyz`, `fit-4hdnnp-Ag-cluster/Ag-cluster.xyz`, `fit-4hdnnp-NaCl/NaCl.xyz`, `fit-4hdnnp-Au2-MgO-Al/Au-MgO-Al.xyz.zip` | 10019 + 11013 + 5000 + 5000 frames |
 | E2f bulk water | in cace-lr-fit (revPBE0-D3 set); RPBE-D3 set elsewhere | `fit-water/water.xyz`; `LES-BEC/water/training_set/H2O_RPBE-D3.xyz` | 1593 frames and 654 frames, 64 H2O each; H O |
 | E2g dipeptides | our SPICE export, no download | `$HOME/scratch/data/spice/SPICE.hdf5` | cace-lr-fit also has the split files: 495 train + 55 val + 50 test frames, C H N O |
-| E2h phosphorene | partly found, exfoliation curve still missing | Zenodo 10.5281/zenodo.4003703, `P_GAP_20_fitting_data.xyz` | 4798 frames, P; 87 phosphorene sheets, none is an exfoliation scan |
+| E2h phosphorene | dropped 2026-12-23 (exfoliation curve not in the public data) | Zenodo 10.5281/zenodo.4003703, `P_GAP_20_fitting_data.xyz` | 4798 frames, P; 87 phosphorene sheets, none is an exfoliation scan |
 
 ## Answers to the open questions in EXPERIMENTS.md
 
@@ -22,7 +22,7 @@ Where each E2 file lives, with verdicts and the exact fetch commands for the clu
 - Ko et al. systems are all present: C10H2 and C10H3 (`both.xyz`), Ag3 with total charge -1 and +1, Na8Cl8 and Na9Cl8, Au2 on MgO(001) undoped and Al-doped (inside the zip, 68133776 bytes unzipped).
 - `fit-water/water.xyz` is the 1593-frame, 64-molecule bulk water set (192 atoms, energies and forces), identical to `fit-water-timing/water.xyz`. The RPBE-D3 set with 604 train and 50 test is a different file, in LES-BEC (654 frames); the file does not say which frames are the 50 test frames.
 - Liquid NaCl is Zenodo 13985980 (Faller, Kaltak, Kresse). The repo README does not name a data file for it.
-- Phosphorene: Zenodo 4003703 is the GAP-20 training database. It has no interlayer-separation scan with fixed layers, so the E2h reference curve (DFT + MBD energies along [010]) is still missing. The collaborator needs the supplementary data of Deringer, Caro, Csanyi, Nat. Commun. 11, 5461 (2020), doi 10.1038/s41467-020-19168-z, or must compute the curve.
+- Phosphorene: Zenodo 4003703 is the GAP-20 training database. It has no interlayer-separation scan with fixed layers, so the E2h reference curve (DFT + MBD energies along [010]) is missing and E2h is dropped unless the source data of Deringer, Caro, Csanyi, Nat. Commun. 11, 5461 (2020), doi 10.1038/s41467-020-19168-z, is supplied.
 
 ## Licenses
 

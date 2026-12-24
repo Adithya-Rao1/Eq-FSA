@@ -1,6 +1,6 @@
 # datasets_a
 
-Loaders for the E2 sets dimers (E2a), liquid NaCl (E2d), bulk water (E2f), SPICE dipeptides (E2g) and phosphorene (E2h). Each returns `Labeled` (a contract `Batch` with total charge, energies in eV, forces in eV/A) per split, and checks sha256 and frame count against `data/manifests/e2_longrange.json`.
+Loaders for the E2 sets dimers (E2a), liquid NaCl (E2d), bulk water (E2f) and SPICE dipeptides (E2g); the phosphorene loader is kept but unused (E2h is dropped). Each returns `Labeled` (a contract `Batch` with total charge, energies in eV, forces in eV/A) per split, and checks sha256 and frame count against `data/manifests/e2_longrange.json`.
 
 | Function | Location | Implements |
 |---|---|---|
@@ -20,7 +20,7 @@ Loaders for the E2 sets dimers (E2a), liquid NaCl (E2d), bulk water (E2f), SPICE
 | `split_labeled` | `water.py:107` | non-empty splits as `Labeled` |
 | `load_water` | `water.py:111` | E2f revPBE0-D3 water, 1593 frames |
 | `load_water_rpbe` | `water.py:119` | E2f RPBE-D3 water, 654 frames, seeded 50-frame test |
-| `load_phosphorene` | `water.py:124` | E2h frames with config_type phosphorene |
+| `load_phosphorene` | `water.py:124` | frames with config_type phosphorene (E2h, dropped; not registered) |
 | `pair_of` | `spice_dipeptides.py:35` | residue pair of a SPICE group name |
 | `mbis_total_charge` | `spice_dipeptides.py:44` | round of the summed MBIS charges |
 | `read_spice_pairs` | `spice_dipeptides.py:53` | formation energy, gradient, conformations from SPICE.hdf5 |
@@ -30,5 +30,5 @@ Loaders for the E2 sets dimers (E2a), liquid NaCl (E2d), bulk water (E2f), SPICE
 | `parse_config` | `vasp_mlab.py:38` | one ML_AB configuration to a structure dict |
 | `read_mlab` | `vasp_mlab.py:59` | all configurations of an ML_AB file |
 | `write_extxyz` | `vasp_mlab.py:66` | structure dicts to extended-XYZ |
-| `load_nacl` | `vasp_mlab.py:80` | E2d 80/20 train/validation split |
+| `load_nacl` | `vasp_mlab.py:80` | E2d split 80/10/10 by `MLAB_SPLIT`: 811 / 101 / 102 of 1,014 configurations (decided 2026-12-24) |
 | `main` | `vasp_mlab.py:88` | converter CLI: ML_AB path, extxyz path |

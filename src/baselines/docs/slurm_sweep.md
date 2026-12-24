@@ -1,6 +1,6 @@
 # slurm_sweep
 
-Commands and functions of the literature-centered hyperparameter sweep: render the trials, render them as `phase1b_tune` tasks, then decide from the finished runs and write the hparams files that production reads. Design, budget and decisions are in `hyperparameters.md`; nothing here has been run.
+Commands and functions of the literature-centered hyperparameter sweep: render the trials, render them as `phase1b_tune` tasks, then decide from the finished runs and write the hparams files that production reads. Design, budget and decisions are in `hyperparameters.md`; no sweep trial has run yet.
 
 Print every trial of one model on one group, with its label (literature, wrapper default, one axis, combined):
 

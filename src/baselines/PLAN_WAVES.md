@@ -1,6 +1,19 @@
 # Build plan for ParaDev: long-range and solvation baselines
 
-Scope is `EXPERIMENTS.md` (experiments E1-E5, long-range baselines, charge handling, solvation). This file is the work plan: waves, agents, gates, briefs. No code exists yet for any of it.
+Scope is `EXPERIMENTS.md` (experiments E1-E5, long-range baselines, charge handling, solvation). This file is the work plan: waves, agents, gates, briefs. Waves 0-5 are built and merged into `new/longrange`; what is left is the cluster work.
+
+## Status
+
+| Wave | What it built | State |
+|---|---|---|
+| 0 | model contract and Eq-FSA stub, docs lint and file-size test, provenance block, `repro/references.yaml` | merged; verified on the test box |
+| 1 | E2 data loaders and exports, SN2 dissimilar split, random charges, Ewald and structure-factor kernels, charge embedding, FreeSolv and Solv@TUM splits with the GAFF column | merged; verified on the test box with the real files |
+| 2 | LES, RSA and Ewald message-passing add-ons (MACE and PaiNN), solvation heads for six backbones | merged; verified on the test box |
+| 3 | 4G-HDNNP, LODE, LOREM standalone models, Ko et al. exports | merged; verified on the test box (LOREM needs a CUDA 13 driver) |
+| 4 | `--train-fraction`, experiment registry and CLI, protocol evaluators, E2 and E4 report tables, campaign and tuning support | merged; verified at pilot scale on the test box |
+| 5 | gate runner (G1-G7), Eq-FSA conformance tests, `RUNBOOK_LONGRANGE.md`, campaign phases for E2 and E2k, export, protocol and report CLIs | merged; verified on the test box with fake Slurm; G3 blocked (no evaluator for the shipped CACE checkpoints) |
+| 6 | docs and consistency pass, stored G7 baselines, six container images built, classical provenance, NaCl 80/10/10 split | in progress; images built on the test box only |
+| 7 | collaborator on the cluster: images, safety tests, gates, tuning, 5-seed production | needs the cluster |
 
 ## 0. Start here (orchestrator briefing)
 
@@ -20,31 +33,33 @@ Scope is `EXPERIMENTS.md` (experiments E1-E5, long-range baselines, charge handl
 - RSA reference code: `https://github.com/rfhari/reciprocal_space_attention` (`mace/modules/rsa.py`). It has known bugs found by reading (argument order in `MACE.forward`, `hidden=None`, `--enable_cueq`), so reimplement rather than copy.
 - Long-range data and checkpoints: `cace-lr-fit` (dimers, water, LES reproduction); SN2 on Zenodo `10.5281/zenodo.2605341`.
 
-**What we are doing.** Build the model contract, the 8 long-range datasets, the Ewald/structure-factor kernels, charge handling for SchNet and PaiNN, the LES/RSA/Ewald-MP add-ons plus 4G-HDNNP, LODE and LOREM, the solvation heads and classical GAFF comparison, then the experiment registry, reproduction gates and docs. Everything runs on the cluster through the existing queue with 5 seeds.
+**What we are doing.** Build the model contract, the 7 long-range sets E2a-E2g, the Ewald/structure-factor kernels, charge handling for SchNet and PaiNN, the LES/RSA/Ewald-MP add-ons plus 4G-HDNNP, LODE and LOREM, the solvation heads and classical GAFF comparison, then the experiment registry, reproduction gates and docs. Everything runs on the cluster through the existing queue with 5 seeds.
 
 **Hard rules.**
-- Never train or sweep locally; tiny CPU checks only. Give cluster commands to the user's collaborator via the runbook.
+- Never train or sweep on the Mac; tiny CPU checks only, pilots on the test box. Give cluster commands to the user's collaborator via the runbook.
 - Comments sparse (one line, only where non-obvious), American English, about 300 lines per file, vectorized tensor ops with a naive reference test.
 - Do not quote literature numbers as results; run everything. Reference values are used only for gates and must be marked verified in `repro/references.yaml`.
 - Report each result as PASS or FAIL with evidence. No attribution trailers on commits.
 
-**First action.** Run Wave 0 (section 6) after the user approves the branches in section 8.
+**Next action.** Finish Wave 6, then hand `RUNBOOK_LONGRANGE.md` to the collaborator (Wave 7).
 
 ## 1. Decisions that fix this plan
 
 | Topic | Decision |
 |---|---|
-| Waves | 8 waves, 3-5 agents each; one worktree and branch per agent from `new/baselines`; disjoint files within a wave; you approve between waves |
+| Waves | waves 0-7 (7 is the collaborator), 2-5 agents each; one worktree and branch per agent from `new/baselines`; disjoint files within a wave; you approve between waves |
 | Integration | an integration agent merges each wave into `new/longrange` after tests pass; you merge `new/longrange` into `new/baselines` |
-| Reproduction | hard gate per model/dataset pair; tolerance written down before the run |
+| Reproduction | diagnostic gates for our own code, never inside a campaign and never removing an experiment or model; tolerance written down before the run (section 5) |
 | Cluster gates | collaborator runs a numbered runbook section per gate and reports back |
 | Docs | one short MD per module in `src/baselines/docs/`, with a table of public functions, file:line and the equation or paper section |
 | Layout | new subpackages under `src/baselines`; about 300 lines per file; one concept per file |
 | Reproducibility | one command per experiment id, checksummed data fetch, pinned images, fixed seeds, provenance block in `metrics.json` |
-| Eq-FSA | model contract plus a stub that fails loudly until the model is finished |
-| Sets | the 8 long-range sets as listed; OE62 dropped; 4G-HDNNP kept; all baselines run by us |
-| SN2 split | 90/10, with train and test structures kept dissimilar (section 4) |
-| Solvation | FreeSolv's bundled GAFF column only; no alchemical runs; COSMO-RS deferred until an ORCA 6 license is confirmed |
+| Eq-FSA | model contract plus a stub that fails loudly; not in the queue until `docs/eqfsa_requirements.md` is met |
+| Sets | E2a-E2g; E2h phosphorene dropped (2026-12-23), OE62 dropped; 4G-HDNNP kept; all baselines run by us; 5 seeds; every number comes from our runs |
+| Add-ons | LES, RSA, Ewald-MP on MACE and PaiNN first; LODE and LOREM standalone; SchNet add-ons only after the PaiNN versions work |
+| SN2 | all 452,709 frames, all halogens, fragments kept; 90/10 split with train and test kept dissimilar (section 4); no comparison to RSA's published numbers |
+| NaCl split | liquid NaCl 80/10/10: 811 / 101 / 102 (2026-12-24) |
+| Solvation | E4 in scope; FreeSolv's bundled GAFF column only; no alchemical runs; COSMO-RS and xtb deferred until an ORCA 6 license is confirmed; MACE-OFF23 weights (ASL, non-commercial) approved; Solv@TUM is CC-BY-SA-4.0 |
 | Charge | charge embedding for SchNet and PaiNN (option 1 in `EXPERIMENTS.md`), plus a "no charge input" row |
 
 ## 2. Target layout
@@ -73,11 +88,11 @@ Input batch: positions `(N,3)`, atomic numbers `(N,)`, graph index `(N,)`, cell 
 ## 4. SN2 dissimilar 90/10 split (design for wave 1)
 
 Goal: test generalization, not interpolation. Proposal:
-1. Subsample to a working set (size to be fixed, open item B).
+1. Subsample to a working set (20,000 frames, `SplitConfig.n_working`).
 2. Describe each structure by sorted inter-atomic distances (permutation-invariant for the same composition) or by a SOAP-like descriptor, one fixed choice.
 3. Pick the 10% test set by farthest-point sampling in descriptor space.
 4. Remove from train any structure closer to a test structure than a threshold set by a quantile of the test-to-train distance distribution, and report how many were removed.
-5. Test: the min train-to-test distance exceeds the median nearest-neighbor distance inside train; the split is deterministic given the seed; counts are reported.
+5. Test: the min train-to-test distance exceeds the median nearest-neighbor distance inside train; the split is deterministic given the seed; counts are reported. Result on the real file: train 15,325 / validation 1,703 / test 1,997, 975 removed, 432,709 unused, 39 composition groups.
 
 ## 5. Sanity checks
 
@@ -98,19 +113,19 @@ Local, CPU, seconds (tiny synthetic tensors only, per CLAUDE.md):
 | L11 | vectorized kernel equals its naive loop reference |
 | L12 | docs lint: every public function appears in its module doc; no file above the size limit |
 
-Cluster reproduction gates (collaborator). Reference values come from the cited sources and are entered in `repro/references.yaml` with a verified flag; unverified entries cannot gate.
+Reproduction gates G1-G7 (`python -m baselines.repro.gate`; collaborator on the cluster). A gate checks that our pipeline reproduces a reference; it is a diagnostic for our own code, is never run inside a campaign or training job, and never removes an experiment or a model. Reference values are in `repro/references.yaml` with a verified flag; an unverified reference is reported, not blocking. Tolerances are in `repro/checks/tolerances.py` (proposed unless marked plan default).
 
-| Id | Reproduce | Source of the reference | Pass rule |
+| Id | Reproduce | Reference | Pass rule and default tolerance |
 |---|---|---|---|
-| G1 | SchNet and PaiNN on QM9 U0 with the published recipe | original papers (values from memory, to verify) | within the tolerance set in wave 0 |
-| G2 | MACE and NequIP on rMD17 aspirin | original papers (to verify) | same |
-| G3 | LES on the cace-lr-fit dimer and NaCl-cluster fits: evaluate their shipped checkpoint, then retrain with their script | the repo ships scripts and checkpoints (verified) | evaluation matches exactly; retrain within tolerance |
-| G4 | RSA random charges and liquid NaCl, SR vs LR at equal receptive field | RSA Table 1 (verified); hyperparameters not published | LR beats SR on forces, magnitude within a factor set in advance |
-| G5 | 4G-HDNNP on the Ko et al. set | Ko et al. table (reported in two later papers) | within tolerance |
-| G6 | FreeSolv: bundled GAFF MAE and RMSE recomputed from the file; one standard GNN under the MoleculeNet random split | MoleculeNet protocol; noise floor about 0.6 kcal/mol | GAFF numbers recomputed exactly; GNN in a band set in advance |
-| G7 | Existing six baselines on QM9 and rMD17 smoke, rerun after the refactor | pilot logs | no regression |
+| G1 | SchNet and PaiNN on QM9 U0 | original papers | within 15% (1 meV floor), proposed |
+| G2 | MACE and NequIP on rMD17 aspirin | original papers (NequIP unverified) | within 25%, proposed |
+| G3 | LES on the cace-lr-fit fits: evaluate the shipped checkpoint, then retrain | shipped scripts and checkpoints | evaluation equal to 1e-6 relative (plan default, FAIL on a miss); retrain within 25%, proposed; blocked until an evaluator for the shipped checkpoints exists |
+| G4 | RSA random charges and liquid NaCl, short range vs long range at equal receptive field | RSA Table 1, context only | qualitative: the long-range model beats the short-range one on force MAE |
+| G5 | 4G-HDNNP on the Ko et al. sets | Ko et al. table (unverified) | within 50%, proposed |
+| G6 | FreeSolv: bundled GAFF MAE and RMSE recomputed from the file; one standard GNN on the random split | file; MoleculeNet protocol | GAFF recomputed to 1e-9 relative (plan default, FAIL on a miss); GNN RMSE in the band 0.6 to 2.0 kcal/mol, proposed |
+| G7 | six baselines on QM9 and rMD17 aspirin, rerun after a refactor | `repro/g7_baselines/` (5-epoch seed-0 runs) | no test MAE more than 5% above the baseline (proposed from measured rerun noise); a miss is FAIL |
 
-A failed gate blocks that model/dataset pair from the production queue until fixed.
+Verdicts: PASS (exit 0); FAIL (exit 1: an integrity check broke, e.g. the evaluator disagrees with itself or a refactor regressed); DEVIATES (exit 4: a miss against a reference); REFUSED (exit 3: unusable input or an unverified reference); exit 2 is a usage error. A miss is investigated, not acted on automatically: the report lists possible reasons (recipe, split or structures, units, unpublished hyperparameters, a reference that is hard to reproduce) and a comparability class of the reference. A comparison that is clearly apples to oranges (4G-HDNNP on a random test split against the paper's DFT-optimized structures) is not a failure: the experiment runs as our own, stated as applied to this domain. A FAIL stops that model and data-set pair until the report has been read; it is never a reason to drop it.
 
 ## 6. Waves
 
@@ -133,7 +148,7 @@ A failed gate blocks that model/dataset pair from the production queue until fix
 | W1-D charge handling | `longrange/addons/charge_embed.py`, charge field in `export/` and `evaluation/` | L7; export round trip keeps the field |
 | W1-E solvation data | `datasets/{freesolv_splits,solvtum_splits}.py`, GAFF-column evaluator | L8; GAFF MAE and RMSE equal an independent hand calculation on a fixture |
 
-Cluster gate after wave 1: fetch the real data (collaborator: NaCl, Ko et al., phosphorene; the rest by script) and run L8 and L9 on the real files.
+Cluster step after wave 1: fetch the real data by the scripts of `RUNBOOK_LONGRANGE.md` section 3 and run L8 and L9 on the real files.
 
 ### Wave 2: add-ons (3 agents)
 
@@ -183,8 +198,8 @@ Cluster gates after wave 3: G5 and G6.
 
 ### Wave 7: cluster production (collaborator, no agents)
 
-1. Run gates G1-G7 in order; each failure blocks its pair.
-2. Tuning on the representative instances, then `estimate`.
+1. Run gates G1-G7 in order; read each report (a FAIL stops its pair until read, a DEVIATES is investigated).
+2. Tuning on the representative instances (`config/hparam_sweeps.yaml`), then `estimate`.
 3. Production runs through the queue, 5 seeds, in the order of the runbook.
 4. Aggregate and archive a results tarball with provenance.
 
@@ -204,17 +219,13 @@ Rules:
 Done when: <PASS when column>. Report PASS or FAIL per check with the command and its output.
 ```
 
-## 8. Approvals needed from you before wave 0
+## 8. Open items
 
-1. Permission for agents to commit on their own worktree branches (your global rule is commit only when asked; nothing is pushed).
-2. Permission to create `new/longrange` and the per-agent branches.
-
-## 9. Open items (do not block wave 0)
-
-A. Caps for MD22 and SPICE (old item, still open).
-B. SN2 working-set size and descriptor choice (section 4); the proposal stands unless you change it.
-C. Which backbones get the long-range add-ons: proposal MACE and PaiNN for LES, RSA and Ewald MP; SchNet gets LES and RSA only if time allows.
-D. Dataset downloads the collaborator must do: liquid NaCl, Ko et al. set, phosphorene.
-E. Whether the ORCA 6 license exists (COSMO-RS stays deferred until then).
-F. Epoch counts and hyperparameters per family for the new sets (set by the tuning phase).
-G. Reference values for G1, G2 and G5 need checking against the papers (W0-B lists them).
+A. Caps for MD22 and SPICE (provisional in `config/caps.yaml`).
+B. Epoch counts and hyperparameters per family (set by the tuning phase); the G1 published recipe is not coded.
+C. Gate tolerances marked proposed in section 5; unverified references (G2 NequIP, all of G5, the G6 GNN band).
+D. Whether the ORCA 6 license exists (COSMO-RS and xtb stay deferred).
+E. Licenses not yet verified: MD22, rMD17, the SPICE data record, fairchem, RSA paper text.
+F. G3 needs an evaluator for the shipped CACE checkpoints.
+G. Real-cluster checks: Slurm requeue and walltime signal, images, digest bind.
+H. E3 and E5 are deferred.

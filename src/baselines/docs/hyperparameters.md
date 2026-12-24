@@ -1,6 +1,6 @@
 # hyperparameters
 
-Published training recipes for every model and data-set group of the benchmark, the defaults to use without tuning, and the sweep that `config/hparam_sweeps.yaml` defines for the cluster (nothing here has been run). Every source id in backticks is an entry of `sources` in that yaml with its citation and locator; a row is `verified` only if the value was read in that source (papers and config files fetched 2026-12-23), otherwise `unverified`.
+Published training recipes for every model and data-set group of the benchmark, the defaults to use without tuning, and the sweep that `config/hparam_sweeps.yaml` defines for the cluster (no sweep trial has run yet). Every source id in backticks is an entry of `sources` in that yaml with its citation and locator; a row is `verified` only if the value was read in that source (papers and config files fetched 2026-12-23), otherwise `unverified`.
 
 ## Contradictions between sources and with the wrappers
 
